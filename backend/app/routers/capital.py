@@ -11,15 +11,20 @@ POST /api/capital/investor/deposit               {amountCents, idempotencyKey}
 POST /api/capital/investor/withdraw              {amountCents | all, idempotencyKey}
 GET  /api/capital/early-pay/orders               verified orders with underwriting
 GET  /api/capital/advances                       my early payments
-POST /api/capital/advances/quote                 {orderId, principalCents?}
-POST /api/capital/advances/{id}/accept           {acceptTerms}
-POST /api/capital/advances/{id}/repay            {amountCents}
+POST /api/capital/advances/quote                 {orderId, principalCents?}  risk grade, terms, approval route
+POST /api/capital/advances/{id}/accept           {acceptTerms}  disburses, or waits for approval
+GET  /api/capital/advances/{id}                  repayment tracking: stage, due/grace, repayments, ledger, history
+POST /api/capital/advances/{id}/withdraw         withdraw a request still waiting for approval
+POST /api/capital/advances/{id}/repay            {amountCents, source: external | wallet}
+GET  /api/capital/protection/quote?orderId=      the three tiers for an order, priced by its risk score
 GET  /api/capital/coverages                      my protection
-POST /api/capital/coverages                      {orderId, coveredCents?, acceptTerms}
+POST /api/capital/coverages                      {orderId, coveredCents?, acceptTerms, tier: basic | full | high_risk}
 POST /api/capital/coverages/{id}/claim
 GET  /api/capital/coverages/offers               new orders still inside their cover window
 POST /api/capital/coverages/offers/{orderId}/dismiss
 GET  /api/capital/claims
+GET  /api/capital/disputes                       POST /api/capital/disputes {kind, reason, claimId? | coverageId?}
+GET  /api/capital/disputes/{id}                  POST .../messages {text}   POST .../withdraw
 GET  /api/capital/journal                        my ledger entries
 Platform owners:
 GET  /api/capital/admin/verifications            POST /api/capital/admin/verifications/{userId}
@@ -28,7 +33,7 @@ POST /api/capital/admin/run-jobs                 GET  /api/capital/admin/journal
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -68,6 +73,25 @@ def advance_out(adv: dict) -> dict:
     out["totalDueCents"] = out["principalDueCents"] + out["feeDueCents"] if adv["status"] in (
         "active", "overdue", "defaulted") else 0
     return out
+
+
+def advance_detail_out(detail: dict) -> dict:
+    """Repayment tracking for one early payment (service.advance_detail)."""
+    approval = detail["approval"]
+    return {
+        "advance": advance_out(detail["advance"]), "stage": detail["stage"], "dueAt": _iso(detail["due_at"]),
+        "graceEndsAt": _iso(detail["grace_ends_at"]), "daysToDue": detail["days_to_due"],
+        "daysOverdue": detail["days_overdue"], "principalDueCents": detail["principal_due_cents"],
+        "feeDueCents": detail["fee_due_cents"], "repaidCents": detail["repaid_cents"], "totalCents": detail["total_cents"],
+        "ledger": detail["ledger"],
+        "approval": None if approval is None else {
+            "id": approval["id"], "status": approval["status"], "required": approval["required"],
+            "approvals": len([d for d in approval.get("decisions") or [] if d["decision"] == "approve"]),
+            "decisions": [{"decision": d["decision"], "note": d["note"], "at": _iso(d["at"])}
+                          for d in approval.get("decisions") or []]},
+        "timeline": [{"seq": e["seq"], "at": e["at"], "action": e["action"], "actorKind": e["actor"]["kind"],
+                      "detail": e.get("detail") or {}} for e in detail["timeline"]],
+    }
 
 
 def profile_out(profile: dict) -> dict:
@@ -183,6 +207,8 @@ class AcceptBody(BaseModel):
 
 class RepayBody(BaseModel):
     amount_cents: int = Field(alias="amountCents", gt=0)
+    # "wallet" repays from the Autopilot USD balance; "external" (default) records money paid in from outside.
+    source: str = Field(default="external", max_length=10)
 
 
 @router.get("/early-pay/orders")
@@ -217,7 +243,19 @@ async def accept(advance_id: str, body: AcceptBody, user: dict = Depends(current
 
 @router.post("/advances/{advance_id}/repay")
 async def repay(advance_id: str, body: RepayBody, user: dict = Depends(current_user)):
-    result = await _call(service.repay(user["id"], advance_id, body.amount_cents))
+    result = await _call(service.repay(user["id"], advance_id, body.amount_cents, body.source))
+    return result if isinstance(result, JSONResponse) else advance_out(result)
+
+
+@router.get("/advances/{advance_id}")
+async def advance_detail(advance_id: str, user: dict = Depends(current_user)):
+    result = await _call(service.advance_detail(user["id"], advance_id))
+    return result if isinstance(result, JSONResponse) else advance_detail_out(result)
+
+
+@router.post("/advances/{advance_id}/withdraw")
+async def withdraw_advance(advance_id: str, user: dict = Depends(current_user)):
+    result = await _call(service.withdraw_request(user["id"], advance_id))
     return result if isinstance(result, JSONResponse) else advance_out(result)
 
 
@@ -228,6 +266,18 @@ class CoverBody(BaseModel):
     order_id: str = Field(alias="orderId", min_length=1, max_length=64)
     covered_cents: int | None = Field(default=None, alias="coveredCents", gt=0)
     accept_terms: bool = Field(default=False, alias="acceptTerms")
+    tier: str = Field(default="full", max_length=20)
+
+
+@router.get("/protection/quote")
+async def protection_quote(order_id: str = Query(alias="orderId", min_length=1, max_length=64),
+                           user: dict = Depends(current_user)):
+    from ..orders import store as order_store
+    result = await _call(service.protection_quote(user["id"], order_id))
+    if isinstance(result, JSONResponse):
+        return result
+    accounts = {a["id"]: a for a in await order_store.list_accounts(user["id"])}
+    return {"order": order_out(result.pop("order"), accounts), **_out(result, drop=())}
 
 
 @router.get("/coverages")
@@ -238,7 +288,7 @@ async def list_coverages(user: dict = Depends(current_user)):
 
 @router.post("/coverages")
 async def buy_cover(body: CoverBody, user: dict = Depends(current_user)):
-    result = await _call(service.buy_cover(user["id"], body.order_id, body.covered_cents, body.accept_terms))
+    result = await _call(service.buy_cover(user["id"], body.order_id, body.covered_cents, body.accept_terms, body.tier))
     return result if isinstance(result, JSONResponse) else _out(result)
 
 
@@ -273,6 +323,77 @@ async def my_journal(limit: int = Query(default=100, ge=1, le=500), user: dict =
 
 
 # --------------------------------------------------------------------------- #
+# Disputes (appeals of claim decisions, payout shortfalls, client disputes)
+# --------------------------------------------------------------------------- #
+class DisputeBody(BaseModel):
+    kind: str = Field(max_length=20)
+    reason: str = Field(min_length=1, max_length=2000)
+    claim_id: str | None = Field(default=None, alias="claimId", max_length=64)
+    coverage_id: str | None = Field(default=None, alias="coverageId", max_length=64)
+
+
+class DisputeMessageBody(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+def dispute_out(dispute: dict) -> dict:
+    out = _out(dispute, drop=("version", "live", "user_id", "subject_key", "assigned_to"))
+    # Members see who wrote as "You" or "Autopilot reviewer", not staff email addresses.
+    out["messages"] = [{"role": m["role"], "author": "You" if m["role"] == "member" else
+                        ("Autopilot" if m["role"] == "system" else "Autopilot reviewer"),
+                        "text": m["text"], "at": _iso(m["at"])} for m in dispute.get("messages") or []]
+    if dispute.get("resolution"):
+        res = dispute["resolution"]
+        out["resolution"] = {"outcome": res.get("outcome"), "note": res.get("note"), "at": _iso(res.get("at")),
+                             "amountCents": res.get("amount_cents"), "paidCents": res.get("paid_cents")}
+    return out
+
+
+async def _dispute_call(coro):
+    from ..capital.disputes import DisputeError
+    try:
+        return await coro
+    except DisputeError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+
+
+@router.get("/disputes")
+async def list_disputes(user: dict = Depends(current_user)):
+    from ..capital import disputes
+    return [dispute_out(d) for d in await disputes.listing(user_id=user["id"])]
+
+
+@router.post("/disputes")
+async def open_dispute(body: DisputeBody, user: dict = Depends(current_user)):
+    from ..capital import disputes
+    result = await _dispute_call(disputes.open_dispute(user["id"], kind=body.kind, reason=body.reason,
+                                                       claim_id=body.claim_id, coverage_id=body.coverage_id))
+    return result if isinstance(result, JSONResponse) else dispute_out(result)
+
+
+@router.get("/disputes/{dispute_id}")
+async def get_dispute(dispute_id: str, user: dict = Depends(current_user)):
+    from ..capital import disputes
+    result = await _dispute_call(disputes.get_for(user["id"], dispute_id))
+    return result if isinstance(result, JSONResponse) else dispute_out(result)
+
+
+@router.post("/disputes/{dispute_id}/messages")
+async def dispute_message(dispute_id: str, body: DisputeMessageBody, user: dict = Depends(current_user)):
+    from ..capital import disputes
+    actor = {"id": user["id"], "email": "", "kind": "user"}
+    result = await _dispute_call(disputes.add_message(actor, dispute_id, body.text, staff=False))
+    return result if isinstance(result, JSONResponse) else dispute_out(result)
+
+
+@router.post("/disputes/{dispute_id}/withdraw")
+async def withdraw_dispute(dispute_id: str, user: dict = Depends(current_user)):
+    from ..capital import disputes
+    result = await _dispute_call(disputes.withdraw(user["id"], dispute_id))
+    return result if isinstance(result, JSONResponse) else dispute_out(result)
+
+
+# --------------------------------------------------------------------------- #
 # Operator (platform owners)
 # --------------------------------------------------------------------------- #
 class ReviewBody(BaseModel):
@@ -298,8 +419,9 @@ async def admin_claims(status: str | None = Query(default=None, max_length=20), 
 
 
 @router.post("/admin/claims/{claim_id}")
-async def admin_review_claim(claim_id: str, body: ReviewBody, owner: dict = Depends(require_owner)):
-    result = await _call(service.review_claim(owner, claim_id, body.approve, body.note))
+async def admin_review_claim(claim_id: str, body: ReviewBody, request: Request, owner: dict = Depends(require_owner)):
+    result = await _call(service.review_claim(owner, claim_id, body.approve, body.note,
+                                              account=getattr(request.state, "account", None)))
     return result if isinstance(result, JSONResponse) else _out(result)
 
 

@@ -30,13 +30,16 @@ export type SessionUser = {
   modules?: { simulated?: boolean };
   /** ISO time the account will be deleted, when the owner asked for deletion (it can still be cancelled). */
   deletionScheduledFor?: string | null;
+  /** Compliance staff permissions (backend compliance/permissions.py); owners hold all of them. */
+  permissions?: string[];
+  staffRoles?: string[];
 };
 
 /** The SessionUser fields from a server `user` object (signup, login, /me, OAuth). */
 export function sessionFields(user: Record<string, any> | undefined | null): Partial<SessionUser> {
   if (!user) return {};
   const out: Partial<SessionUser> = {};
-  for (const key of ["id", "name", "email", "company", "owner", "emailVerified", "verificationRequired", "hasPassword", "profile", "needsTermsAcceptance", "modules", "deletionScheduledFor"] as const) {
+  for (const key of ["id", "name", "email", "company", "owner", "emailVerified", "verificationRequired", "hasPassword", "profile", "needsTermsAcceptance", "modules", "deletionScheduledFor", "permissions", "staffRoles"] as const) {
     if (user[key] !== undefined && user[key] !== null) (out as any)[key] = user[key];
   }
   return out;

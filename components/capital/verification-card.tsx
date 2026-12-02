@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import Link from "next/link";
 import { AlertTriangle, BadgeCheck, Clock, Loader2, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,11 +43,12 @@ const STATUS: Record<string, { label: string; variant: "success" | "warning" | "
 };
 
 export function VerificationCard({
-  profile, defaultRoles, onSaved,
+  profile, defaultRoles, onSaved, verificationHref = "/dashboard/verification",
 }: {
   profile: CapitalProfile;
   defaultRoles: ("freelancer" | "investor")[];
   onSaved: () => void;
+  verificationHref?: string;
 }) {
   const { toast } = useToast();
   const kyc = profile.kyc;
@@ -86,8 +88,10 @@ export function VerificationCard({
           Identity verification <Badge variant={status.variant}>{status.label}</Badge>
         </CardTitle>
         <CardDescription>
-          Required for early payments, protection and investing. Reviewed by the platform operator; a regulated identity
-          provider replaces this review before real money moves.
+          Required for early payments, protection and investing. Reviewed by the platform operator here, or checked
+          instantly by the (simulated) identity provider in{" "}
+          <Link href={verificationHref} className="font-medium text-primary underline-offset-2 hover:underline">Verification</Link>,
+          where you can also verify your bank account and income for better terms.
         </CardDescription>
       </CardHeader>
       <CardContent>

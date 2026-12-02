@@ -16,7 +16,7 @@ const TILES: Tile[] = [
   { icon: Bot, title: "Agent fleet", desc: "Agents that scout, write and follow up inside your rules", href: "/signup", status: "Live", for: ["agency"] },
   { icon: ShieldCheck, title: "Freelancer protection", desc: "Up to 80% of a new order covered if it's cancelled", href: "#insurance", status: "Simulated demo", for: ["freelancer", "agency"] },
   { icon: Receipt, title: "Invoices & milestones", desc: "Paid in-app by debit card, credit card or crypto", href: "#get-paid", status: "Live", for: ["freelancer", "agency"] },
-  { icon: Zap, title: "Early pay", desc: "Up to 70% of a verified order today, flat 3% fee", href: "#get-paid", status: "Simulated demo", for: ["freelancer"] },
+  { icon: Zap, title: "Early pay", desc: "Part of a verified order today; your risk grade sets the share and the fee", href: "#get-paid", status: "Simulated demo", for: ["freelancer"] },
   { icon: CreditCard, title: "Debit & credit cards", desc: "Spend earnings instantly, credit built for gig income", href: "#cards", status: "Coming soon", for: ["freelancer", "agency"] },
   { icon: Landmark, title: "Business financing", desc: "Up to $250,000, based on business performance", href: "#funding", status: "Simulated demo", for: ["agency", "freelancer"] },
   { icon: Rocket, title: "Project funding", desc: "Agencies borrow up to $10,000 to hire or expand", href: "#funding", status: "Simulated demo", for: ["agency"] },
