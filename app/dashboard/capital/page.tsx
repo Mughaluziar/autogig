@@ -73,8 +73,8 @@ export default function CapitalPage() {
                 <EarlyPayPanel orders={data.orders} advances={data.advances} verified={verified} onChanged={data.refresh} />
               </TabsContent>
               <TabsContent value="protection">
-                <ProtectionPanel orders={data.orders} coverages={data.coverages} claims={data.claims} verified={verified}
-                  policy={data.overview.pool.policy} onChanged={data.refresh} />
+                <ProtectionPanel orders={data.orders} coverages={data.coverages} claims={data.claims} disputes={data.disputes}
+                  verified={verified} policy={data.overview.pool.policy} onChanged={data.refresh} />
               </TabsContent>
               <TabsContent value="invest">
                 <InvestPanel pool={data.overview.pool} position={data.position} onChanged={data.refresh} />

@@ -33,7 +33,7 @@ export default function InvestorHome() {
         <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
       ) : (
         <>
-          <VerificationCard profile={profile} defaultRoles={["investor"]} onSaved={data.refresh} />
+          <VerificationCard profile={profile} defaultRoles={["investor"]} onSaved={data.refresh} verificationHref="/investor/verification" />
           <div className="mb-6 grid gap-3 sm:grid-cols-3">
             {NEXT.map(({ href, icon: Icon, title, desc }) => (
               <Link key={href} href={href} className="panel group flex flex-col p-4 transition-colors hover:border-primary/50">

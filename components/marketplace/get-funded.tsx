@@ -38,12 +38,15 @@ export function GetMoneyHub({
   const liveRaise = (mine.data ?? []).find((l) => ["open", "draft", "active"].includes(l.status));
   const balances = market.data?.balances;
   const policy = capital.overview?.pool.policy;
+  const grades = Object.values(policy?.advanceGrades ?? {});
   const verified = capital.overview?.profile.kyc.status === "verified";
 
   const cards = [
     {
       icon: Banknote, title: "Credit from your projects", amount: maxAdvance ? `Up to ${usd(maxAdvance)}` : "From verified orders",
-      desc: `Get up to ${policy ? pct(policy.advanceRateBps) : "70%"} of a verified fixed-price order now for a flat ${policy ? pct(policy.feeBps) : "3%"} fee. Lands in your payout bank account.`,
+      desc: grades.length
+        ? `Get up to ${pct(Math.max(...grades.map((g) => g.advanceRateBps)))} of a verified fixed-price order now, for a fee from ${pct(Math.min(...grades.map((g) => g.feeBps)))}. Your risk grade sets both. Lands in your payout bank account.`
+        : `Get up to ${policy ? pct(policy.advanceRateBps) : "70%"} of a verified fixed-price order now for a flat ${policy ? pct(policy.feeBps) : "3%"} fee. Lands in your payout bank account.`,
       status: eligible.length ? `${eligible.length} order${eligible.length === 1 ? "" : "s"} qualify` : "No qualifying orders yet",
       href: earlyPayHref ?? `${capitalHref}?tab=early`, cta: "Get paid early",
     },

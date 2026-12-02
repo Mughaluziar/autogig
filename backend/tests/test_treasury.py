@@ -98,13 +98,14 @@ def test_overview_groups_figures_and_checks_on_a_real_workflow(client, owner):
     assert set(checks(view)) == {"zero_sum", "replay_matches_head", "journal_contiguous", "entries_balanced", "non_negative", "credit_ledger"}
 
     k = view["kpis"]
-    # $15 fee on $500: $10.50 to the pool, $3.00 to protection, $1.50 to the platform. Cover: 80% of $1,000 at 4%.
+    # $15 fee on $500: $10.50 to the pool, $3.00 to protection, $1.50 to the platform. Cover: Full tier, 80% of $1,000
+    # at 2.95% (the order's risk score places it inside the tier's 2.5-4% band).
     assert k["pool"] == {"navCents": 10_010_50, "cashCents": 10_010_50, "outstandingCents": 0, "capitalCents": 10_000_00,
                          "feeIncomeCents": 10_50, "writtenOffCents": 0}
     p = k["protection"]
-    assert (p["cashCents"], p["premiumsCents"], p["feeShareCents"], p["payoutsCents"]) == (35_00, 32_00, 3_00, 0)
+    assert (p["cashCents"], p["premiumsCents"], p["feeShareCents"], p["payoutsCents"]) == (26_60, 23_60, 3_00, 0)
     assert p["activeCovers"] == 1 and p["activeExposureCents"] == 800_00          # the repaid advance's cover expired
-    assert p["coverageRatioBps"] == 35_00 * 10_000 // 800_00
+    assert p["coverageRatioBps"] == 26_60 * 10_000 // 800_00
     assert k["platform"] == {"cashCents": 1_50, "incomeCents": 1_50}
     assert k["customers"] == {"usdCents": 650_00, "usdAccounts": 1, "usdcCents": 200_00, "usdcAccounts": 1, "totalCents": 850_00}
     assert k["escrow"] == {"totalCents": 0, "listings": 0}

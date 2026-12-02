@@ -19,6 +19,7 @@ PUBLIC = {
     ("GET", "/api/pay/{token}"), ("POST", "/api/pay/{token}/checkout"),          # invoice link token
     ("POST", "/api/team/invite-preview"),                                          # invite token
     ("POST", "/api/inbox/inbound"), ("POST", "/api/orders/webhooks/nango"), ("POST", "/api/payments/stripe/webhook"),  # secrets/signatures
+    ("POST", "/api/providers/webhooks/{provider}"),                                # HMAC signature per provider
 }
 
 
@@ -50,3 +51,4 @@ def test_public_webhooks_reject_unsigned_calls(client):
     assert client.post("/api/inbox/inbound", json={"from": "a@b.c", "subject": "s", "text": "t"}).status_code in (401, 403, 503, 422)
     assert client.post("/api/payments/stripe/webhook", content=b"{}").status_code in (400, 401, 403, 503)
     assert client.post("/api/orders/webhooks/nango", json={}).status_code in (400, 401, 403, 503)
+    assert client.post("/api/providers/webhooks/simulated", content=b"{}").status_code in (401, 403, 503)
