@@ -81,6 +81,16 @@ def client():
     payments_router._checkout_hits.clear()
     capital_store.reset_memory()
     capital_ledger.reset_memory()
+    # Compliance, verification and provider records (app/records.py) and the hash-chained audit log.
+    from app import records
+    from app.compliance import audit as compliance_audit
+    from app.providers import registry as provider_registry
+    from app.verification import providers as verification_providers
+    records.reset_memory()
+    compliance_audit.reset_memory()
+    provider_registry._overrides.clear()
+    verification_providers.use(None)
+    verification_providers._pending_results.clear()
     token_state.reset_memory()
     token_service._transparency_cache.clear()
     auth._failures.clear()

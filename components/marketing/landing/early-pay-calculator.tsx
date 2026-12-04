@@ -46,12 +46,12 @@ export function EarlyPayCalculator() {
         <div className="rounded-xl bg-gradient-to-br from-primary to-purple-600 p-4 text-white">
           <p className="text-xs text-white/80">In your account today</p>
           <p className="text-xl font-bold tabular-nums sm:text-2xl">{usd(advance)}</p>
-          <p className="text-[11px] text-white/80">{capped ? "per-order maximum" : "70% of the order"}</p>
+          <p className="text-[11px] text-white/80">{capped ? "per-order maximum" : "70% of the order (grade B)"}</p>
         </div>
         <div className="rounded-xl border bg-background/60 p-4">
           <p className="text-xs text-muted-foreground">Flat fee</p>
           <p className="text-xl font-bold tabular-nums sm:text-2xl">{usd(fee)}</p>
-          <p className="text-[11px] text-muted-foreground">3% · repay within {TERM_DAYS} days</p>
+          <p className="text-[11px] text-muted-foreground">3% at grade B · repay within {TERM_DAYS} days</p>
         </div>
       </div>
       <Button variant="gradient" className="mt-5 w-full" asChild>

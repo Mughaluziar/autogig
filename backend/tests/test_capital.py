@@ -293,7 +293,10 @@ def test_claims_ignore_email_reports_and_losses_before_cover(client, owner):
     run(client, _force_order, uid(client, "fl@example.com"), old["id"], {"status": "active"},
         run(client, order_store.get_order, uid(client, "fl@example.com"), old["id"])["version"])
     cover = client.post("/api/capital/coverages", headers=fl, json={"orderId": old["id"], "acceptTerms": True}).json()
-    assert cover["coveredCents"] == 800_00 and cover["premiumCents"] == 32_00
+    # Full tier (the default): 80% of the order, priced inside its 2.5-4% band by the order's risk score
+    # (base 20 + identity-only verification 10 = 30 -> 250 + 150 * 30% = 295 bps).
+    assert cover["coveredCents"] == 800_00 and cover["tier"] == "full" and cover["premiumBps"] == 295
+    assert cover["premiumCents"] == 23_60
     assert client.post(f"/api/capital/coverages/{cover['id']}/claim", headers=fl).json()["status"] == "ineligible"
 
 
@@ -331,8 +334,10 @@ def test_new_orders_are_offered_cover_until_bought_dismissed_or_expired(client, 
     by_title = {o["order"]["title"]: o for o in offers}
     assert set(by_title) == {"Closing soon", "Just in", "Fiverr gig"}
     assert by_title["Closing soon"]["eligible"] and by_title["Closing soon"]["maxCoverCents"] == 800_00
-    assert by_title["Closing soon"]["premiumCents"] == 32_00 and by_title["Closing soon"]["identityVerified"]
-    assert by_title["Just in"]["maxCoverCents"] == 2_000_00  # capped
+    assert by_title["Closing soon"]["premiumCents"] == 23_60 and by_title["Closing soon"]["identityVerified"]
+    assert by_title["Closing soon"]["tier"] == "full"
+    # A $100,000 order scores as high-risk: only the High-risk tier is offered, capped at $1,500.
+    assert by_title["Just in"]["tier"] == "high_risk" and by_title["Just in"]["maxCoverCents"] == 1_500_00
     fiverr = by_title["Fiverr gig"]
     assert not fiverr["eligible"] and fiverr["maxCoverCents"] == 0
     assert any("no order API" in r for r in fiverr["reasons"])

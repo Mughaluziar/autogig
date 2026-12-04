@@ -92,10 +92,11 @@ async def add_bank_account(user_id: str, *, holder: str, nickname: str, routing:
     if any(a["routing"] == routing and a["last4"] == last4 for a in existing):
         raise CapitalError("This account is already linked.", 409)
     deposits = sorted(secrets.randbelow(99) + 1 for _ in range(2))
+    from ..verification.service import fingerprint  # keyed hash: spots one account linked to two users
     account = await store.insert("bank_accounts", user_id, {
         "holder": holder, "nickname": " ".join(nickname.split())[:40] or f"{kind.title()} ••{last4}",
         "routing": routing, "last4": last4, "kind": kind, "status": "pending", "micro_deposits": deposits,
-        "attempts": 0, "settlement": ledger.SETTLEMENT,
+        "attempts": 0, "settlement": ledger.SETTLEMENT, "fingerprint": fingerprint(routing, account_number),
     })
     await repo.log_activity(user_id, "Banking", f"Linked bank account ••{last4} (pending verification)")
     return account
@@ -347,6 +348,10 @@ async def payout_advance(user_id: str, advance_id: str, currency: str) -> dict:
     if accepted is None or store.now() - accepted > timedelta(hours=ADVANCE_PAYOUT_HOURS):
         raise CapitalError("Early payments can be moved to your balance only within a day of accepting them.", 409)
     principal = adv["principal_cents"]
+    # The disbursement queued a bank payout (providers/outbox.py); taking the money into the balance replaces it.
+    from ..providers import outbox
+    if not await outbox.cancel(f"advance:{advance_id}:payout", "Received in the Autopilot balance instead"):
+        raise CapitalError("This early payment was already sent to your bank.", 409)
     account = market.wallet(user_id) if currency == "usd" else usdc(user_id)
     await ledger.post("advance_payout_wallet", [line("clearing:advance_payouts", -principal), line(account, principal)],
                       memo=f"Early payment received in your {currency.upper()} balance",

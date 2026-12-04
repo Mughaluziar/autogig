@@ -193,6 +193,22 @@ class Settings(BaseSettings):
     # partner is integrated. Comma-separated ISO-2 countries investors may
     # come from; empty means no allowlist, acceptable only while simulated.
     capital_investor_jurisdictions: str = ""
+    # Finance compliance (docs/finance-compliance.md): verification checks, risk flags, approvals, protection tiers
+    # and the provider-integration layer. Every provider is "simulated" until the partner APIs and approved
+    # financial terms exist. Any other name is refused until its adapter is added AND FINANCE_PROVIDERS_APPROVED=true.
+    verification_provider: str = "simulated"
+    payment_rails_provider: str = "simulated"
+    card_issuing_provider: str = "simulated"
+    finance_providers_approved: bool = False
+    # Webhook signing secrets, "provider:secret" pairs, comma-separated. A provider without one has every webhook
+    # call rejected. The simulated provider's secret lets staging exercise the signed path end to end.
+    provider_webhook_secrets: str = ""
+    # Maker-checker: approvals over the configured thresholds and every fee/policy change need two different people.
+    # Production always enforces it; false is only for a single-person local demo.
+    finance_dual_control: bool = True
+    # HMAC key for fingerprints of identity-document and bank-account numbers, used only to spot the same document or
+    # account on two accounts (the numbers themselves are never stored). Blank derives a key from SECRET_KEY.
+    verification_fingerprint_key: str | None = None
     # Token program: pool shares as a permissioned ERC-3643 token
     # (docs/token-program.md). Off by default. Only test networks are
     # allowed until every launch-gate item is recorded AND
@@ -322,6 +338,17 @@ class Settings(BaseSettings):
             problems.append("PAYMENTS_CRYPTO_ENABLED must remain false for this release.")
         if self.token_mainnet_enabled:
             problems.append("TOKEN_MAINNET_ENABLED must remain false for this release.")
+        if not self.finance_dual_control:
+            problems.append("FINANCE_DUAL_CONTROL=false lets one person approve large payouts and fee changes alone; "
+                            "it must stay on in production.")
+        live_providers = sorted({p.strip().lower() for p in (self.verification_provider, self.payment_rails_provider,
+                                                             self.card_issuing_provider)} - {"simulated"})
+        if live_providers and not self.finance_providers_approved:
+            problems.append(f"Provider(s) {', '.join(live_providers)} selected without FINANCE_PROVIDERS_APPROVED=true; "
+                            "partner contracts and financial terms must be approved first.")
+        if self.finance_providers_approved:
+            problems.append("FINANCE_PROVIDERS_APPROVED must remain false for this release: no partner adapter is "
+                            "integrated yet.")
         if self.rate_limit_backend.strip().lower() not in ("auto", "mongo", "memory", ""):
             problems.append("RATE_LIMIT_BACKEND must be auto, mongo or memory.")
         elif self.rate_limit_backend.strip().lower() == "memory" and not self.single_instance:

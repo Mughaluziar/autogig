@@ -84,9 +84,18 @@ async def issue(user_id: str) -> dict:
         raise CapitalError("You already have a card. Cancel it to get a new one.", 409)
     now = store.now()
     name = re.sub(r"[^A-Za-z .'-]", "", profile["kyc"].get("legal_name") or "").upper()[:26].strip() or "AUTOPILOT MEMBER"
+    # The issuer adapter (simulated until a partner is approved) assigns the card's reference and last four digits;
+    # issuer authorization webhooks find the card by that reference (providers/webhooks.py).
+    from ..providers import registry as provider_registry
+    try:
+        issuer = provider_registry.card_issuer()
+    except provider_registry.ProviderUnavailable:
+        raise CapitalError("Card issuing isn't available right now.", 503)
+    issued = await issuer.create_card(user_id=user_id, name_on_card=name, idem_key=f"card:{user_id}:{secrets.token_hex(8)}")
     try:
         card = await store.insert("debit_cards", user_id, {
-            "last4": f"{secrets.randbelow(10_000):04d}", "exp_month": now.month, "exp_year": now.year + VALID_YEARS,
+            "last4": issued.last4, "provider": issuer.name, "provider_ref": issued.reference,
+            "exp_month": now.month, "exp_year": now.year + VALID_YEARS,
             "name_on_card": name, "status": "active", "live": True, "funding": "usd",
             "per_transaction_limit_cents": DEFAULT_PER_TRANSACTION_CENTS, "daily_limit_cents": DEFAULT_DAILY_CENTS,
             "online_enabled": True, "atm_enabled": False, "spend_day": None, "spend_cents": 0,

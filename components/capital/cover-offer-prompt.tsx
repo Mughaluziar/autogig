@@ -107,6 +107,8 @@ export function CoverOfferPrompt() {
               maxCents={offer.maxCoverCents}
               premiumBps={offer.premiumBps}
               termDays={offer.termDays}
+              tier={offer.tier}
+              tierLabel={offer.tierLabel}
               onDone={done}
               secondary={
                 <>
