@@ -3,10 +3,14 @@ that never reprice sold cover, claims decided through the approval queue, and di
 client disputes reported by the platform)."""
 import copy
 from datetime import timedelta
+import pytest
 
 from conftest import bearer, run, signup
 from app.capital import store as cstore
+from app.capital import ledger
 from app.compliance import finance_config
+from app.providers import outbox, registry
+from app.providers.simulated import SimulatedRails
 from test_capital import (_force, _seed_fund, assert_books_balance, freelancer, make_order, owner,  # noqa: F401
                           platform_reports, uid)
 from test_compliance_core import staff
@@ -37,6 +41,72 @@ def open_dispute(client, headers, **body):
 
 
 REASON = "The client cancelled after I delivered the first milestone; the platform shows the cancellation."
+
+
+def test_pending_cover_reserves_order_against_duplicate_purchase(client, owner):
+    fl = freelancer(client, owner)
+    order = make_order(client, "fl@example.com")
+    first = buy(client, fl, order).json()
+    assert first["status"] == "active"
+    with pytest.raises(cstore.Conflict):
+        run(client, cstore.insert, "capital_coverages", uid(client, "fl@example.com"), {
+            "order_id": order["id"], "kind": "standalone", "status": "pending_premium"})
+    assert buy(client, fl, order).status_code == 422
+
+
+def test_cover_and_fund_wait_for_confirmed_premium_settlement(client, owner):
+    fl = freelancer(client, owner)
+    registry.use("payment_rails", SimulatedRails(async_mode=True))
+    cover = buy(client, fl, make_order(client, "fl@example.com")).json()
+    assert cover["status"] == "pending_premium"
+    assert ledger.usd(run(client, ledger.balances), "protection:cash") == 0
+    op = run(client, outbox.operations.find_one, {"idem_key": f"cover:{cover['id']}:premium"})
+    assert op["status"] == "submitted"
+    run(client, outbox.apply_event, "operation.settled", op["provider_ref"], {})
+    active = client.get("/api/capital/coverages", headers=fl).json()[0]
+    assert active["status"] == "active" and active["startsAt"] >= cover["startsAt"]
+    assert ledger.usd(run(client, ledger.balances), "protection:cash") == cover["premiumCents"]
+    run(client, outbox.apply_event, "operation.settled", op["provider_ref"], {})
+    assert ledger.usd(run(client, ledger.balances), "protection:cash") == cover["premiumCents"]
+
+
+def test_returned_premium_suspends_cover_without_unapproved_ledger_reversal(client, owner):
+    fl = freelancer(client, owner)
+    order = make_order(client, "fl@example.com")
+    cover = buy(client, fl, order).json()
+    before = ledger.usd(run(client, ledger.balances), "protection:cash")
+    op = run(client, outbox.operations.find_one, {"idem_key": f"cover:{cover['id']}:premium"})
+    run(client, outbox.apply_event, "operation.returned", op["provider_ref"], {"reason": "bank return"})
+    after = client.get("/api/capital/coverages", headers=fl).json()[0]
+    assert after["status"] == "payment_returned"
+    assert ledger.usd(run(client, ledger.balances), "protection:cash") == before
+    assert buy(client, fl, order).status_code == 422
+    platform_reports(client, "fl@example.com", order, "cancelled")
+    assert client.post(f"/api/capital/coverages/{cover['id']}/claim", headers=fl).status_code == 409
+    assert run(client, outbox.has_returned_premium)
+    freelancer_id = uid(client, "fl@example.com")
+    async def queued_claim_payout():
+        return await outbox.enqueue("payout", amount_cents=100, subject_type="claim", subject_id="pending-claim",
+                                    user_id=freelancer_id, destination={"type": "bank_account"},
+                                    idem_key="pending-claim-payout")
+    queued = run(client, queued_claim_payout)
+    run(client, outbox.dispatch_due)
+    assert run(client, outbox.operations.get, queued["id"])["status"] == "queued"
+
+
+def test_returned_premium_pauses_other_claim_payouts(client, owner):
+    fl = freelancer(client, owner)
+    run(client, _seed_fund, 5_000_00)
+    returned_cover = buy(client, fl, make_order(client, "fl@example.com")).json()
+    payable_order = make_order(client, "fl@example.com")
+    payable_cover = buy(client, fl, payable_order).json()
+    platform_reports(client, "fl@example.com", payable_order, "cancelled")
+    opened = claim(client, fl, payable_cover)
+    op = run(client, outbox.operations.find_one, {"idem_key": f"cover:{returned_cover['id']}:premium"})
+    run(client, outbox.apply_event, "operation.returned", op["provider_ref"], {"reason": "bank return"})
+    result = decide(client, owner, opened["approvalId"], note="Fund accounting review is required.")
+    assert result.json()["status"] == "failed"
+    assert client.get("/api/capital/claims", headers=fl).json()[0]["paidCents"] == 0
 
 
 # ------------------------------------------------------------------------------------------------------------ tiers

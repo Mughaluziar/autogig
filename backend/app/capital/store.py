@@ -87,6 +87,10 @@ async def ensure_indexes() -> None:
         name="one_open_advance_per_order", partialFilterExpression={"open": True})
     await mdb.capital_advances.create_index([("status", ASCENDING), ("due_at", ASCENDING)])
     await mdb.capital_coverages.create_index([("user_id", ASCENDING), ("order_id", ASCENDING)])
+    await mdb.capital_coverages.create_index(
+        [("user_id", ASCENDING), ("order_id", ASCENDING)], unique=True,
+        name="one_live_standalone_cover_per_order",
+        partialFilterExpression={"kind": "standalone", "status": {"$in": ["pending_premium", "active", "payment_returned"]}})
     await mdb.capital_coverages.create_index("status")
     await mdb.capital_claims.create_index([("status", ASCENDING), ("created_at", DESCENDING)])
     await mdb.capital_claims.create_index(
@@ -150,6 +154,10 @@ async def insert(coll: str, user_id: str, fields: dict) -> dict:
         if coll == "capital_claims" and doc.get("live") and any(
                 r.get("coverage_id") == doc.get("coverage_id") and r.get("live") for r in rows):
             raise Conflict("This cover already has an open claim.")
+        if coll == "capital_coverages" and doc.get("kind") == "standalone" and doc.get("status") in ("pending_premium", "active", "payment_returned") and any(
+                r["user_id"] == user_id and r.get("order_id") == doc.get("order_id")
+                and r.get("kind") == "standalone" and r.get("status") in ("pending_premium", "active", "payment_returned") for r in rows):
+            raise Conflict("This order already has protection.")
         if coll == "capital_profiles" and any(r["user_id"] == user_id for r in rows):
             raise Conflict("Profile already exists.")
         if coll == "token_wallets" and any(r["address"] == doc["address"] or r["user_id"] == user_id for r in rows):

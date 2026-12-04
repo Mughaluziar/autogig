@@ -223,6 +223,8 @@ async def resolve(actor: dict, dispute_id: str, *, outcome: str, note: str, payo
 async def _pay_topup(claim: dict, amount: int, idem: str) -> int:
     """Pay more on a claim that was paid short, from what the fund holds now. Returns what was paid."""
     from ..providers import outbox
+    if await outbox.has_returned_premium():
+        raise approvals.ExecutionRefused("Protection payouts are paused while a returned premium awaits accounting review.")
     from .service import _bank_destination
     fund = ledger.usd(await ledger.balances(), "protection:cash")
     pay = max(0, min(amount, fund))
@@ -244,6 +246,9 @@ async def _pay_topup(claim: dict, amount: int, idem: str) -> int:
 
 async def _approve_payout(approval: dict, actor: dict) -> None:
     from .service import _pay_claim, _update
+    from ..providers import outbox
+    if await outbox.has_returned_premium():
+        raise approvals.ExecutionRefused("Protection payouts are paused while a returned premium awaits accounting review.")
     dispute = await disputes.get(approval["subject"]["id"])
     if dispute is None:
         raise approvals.ExecutionRefused("The dispute no longer exists.")

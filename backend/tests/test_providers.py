@@ -51,6 +51,18 @@ def test_outbox_records_each_operation_once_and_settles_on_dispatch(client):
     assert run(client, outbox.dispatch_due)["dispatched"] == 0                   # nothing sent twice
 
 
+def test_settlement_event_must_match_the_operations_provider(client):
+    registry.use("payment_rails", SimulatedRails(async_mode=True))
+    op = run(client, _enqueue)
+    run(client, outbox.dispatch_due)
+    submitted = run(client, _get, op["id"])
+    async def wrong_provider():
+        return await outbox.apply_event("operation.settled", submitted["provider_ref"], {},
+                                        provider="another_provider")
+    assert run(client, wrong_provider) is None
+    assert run(client, _get, op["id"])["status"] == "submitted"
+
+
 class FlakyRails:
     name, live = "flaky", False
 

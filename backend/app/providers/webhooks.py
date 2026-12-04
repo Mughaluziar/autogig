@@ -72,7 +72,7 @@ async def _bad_signature(provider: str, reason: str) -> None:
 
 async def _route(provider: str, event_type: str, data: dict) -> dict:
     if event_type in ("operation.settled", "operation.failed", "operation.returned"):
-        op = await outbox.apply_event(event_type, str(data.get("reference") or ""), data)
+        op = await outbox.apply_event(event_type, str(data.get("reference") or ""), data, provider=provider)
         return {"matched": op is not None, "status": (op or {}).get("status")}
     if event_type == "verification.completed":
         from ..verification import service as verification

@@ -108,6 +108,9 @@ async def _record(op: dict, result: RailResult) -> dict:
                          last_error="", **({"settled_at": records.now()} if result.status == "settled" else {})) or op
         await audit.record(SYSTEM, f"provider.operation_{result.status}", "provider_operation", op["id"],
                            user_id=op.get("user_id"), detail={"reference": result.reference})
+        if result.status == "settled" and op["kind"] == "collection" and op["subject"]["type"] == "coverage":
+            from ..capital.service import activate_settled_cover
+            await activate_settled_cover(op["subject"]["id"])
         return op
     attempts = op.get("attempts", 0)
     if result.retryable and attempts < MAX_ATTEMPTS:
@@ -126,6 +129,11 @@ async def _record(op: dict, result: RailResult) -> dict:
 async def dispatch_due(limit: int = 50) -> dict:
     counts = {"dispatched": 0, "settled": 0, "submitted": 0, "retrying": 0, "failed": 0, "leasesRecovered": 0}
     now = records.now()
+    from ..capital.service import activate_settled_cover, suspend_returned_cover
+    for settled in await operations.find({"status": "settled", "kind": "collection", "subject.type": "coverage"}, limit=limit):
+        await activate_settled_cover(settled["subject"]["id"])
+    for returned in await operations.find({"status": "returned", "kind": "collection", "subject.type": "coverage"}, limit=limit):
+        await suspend_returned_cover(returned["subject"]["id"])
     for stale in await operations.find({"status": "submitting", "lease_until": {"$lte": now}}, limit=limit):
         if await _move(stale, "queued", lease_until=None, next_attempt_at=now):
             counts["leasesRecovered"] += 1
@@ -135,6 +143,8 @@ async def dispatch_due(limit: int = 50) -> dict:
         return {**counts, "blocked": True}
     for op in await operations.find({"status": "queued", "next_attempt_at": {"$lte": now}}, limit=limit,
                                     sort="next_attempt_at", descending=False):
+        if op["kind"] == "payout" and op["subject"]["type"] == "claim" and await has_returned_premium():
+            continue  # no new protection settlement while the fund balance is under review
         claimed = await _claim(op)
         if claimed is None:
             continue  # another worker took it
@@ -149,9 +159,9 @@ async def dispatch_due(limit: int = 50) -> dict:
     return counts
 
 
-async def apply_event(event_type: str, reference: str, data: dict) -> dict | None:
+async def apply_event(event_type: str, reference: str, data: dict, *, provider: str | None = None) -> dict | None:
     """operation.settled / operation.failed / operation.returned from the partner's webhook."""
-    op = await operations.find_one({"provider_ref": reference})
+    op = await operations.find_one({"provider_ref": reference, **({"provider": provider} if provider else {})})
     if op is None:
         return None
     if event_type == "operation.settled" and op["status"] in ("submitted", "submitting"):
@@ -161,6 +171,9 @@ async def apply_event(event_type: str, reference: str, data: dict) -> dict | Non
                              RailResult("failed", reference, error=str(data.get("reason") or "Failed at the bank")))
     if event_type == "operation.returned" and op["status"] == "settled":
         op = await _move(op, "returned", return_reason=str(data.get("reason") or "")[:200], returned_at=records.now()) or op
+        if op["status"] == "returned" and op["kind"] == "collection" and op["subject"]["type"] == "coverage":
+            from ..capital.service import suspend_returned_cover
+            await suspend_returned_cover(op["subject"]["id"])
         await audit.record(SYSTEM, "provider.operation_returned", "provider_operation", op["id"],
                            user_id=op.get("user_id"), detail={"reason": data.get("reason")})
         await risk.raise_flag("provider.operation_returned", user_id=op.get("user_id"), subject_type="provider_operation",
@@ -168,6 +181,11 @@ async def apply_event(event_type: str, reference: str, data: dict) -> dict | Non
                                                            "reason": data.get("reason")})
         return op
     return op  # out-of-order or repeated: the operation is already past that state
+
+
+async def has_returned_premium() -> bool:
+    """An unresolved return makes the protection fund balance unreliable for payouts."""
+    return bool(await operations.find({"status": "returned", "kind": "collection", "subject.type": "coverage"}, limit=1))
 
 
 async def retry(actor: dict, op_id: str) -> dict:

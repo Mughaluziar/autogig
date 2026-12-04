@@ -900,7 +900,8 @@ async def protection_quote(user_id: str, order_id: str) -> dict:
     if (await get_profile(user_id))["kyc"].get("status") != "verified":
         reasons.insert(0, "Complete identity verification first.")
     reasons += assessment["gate"]["reasons"]
-    if await store.find("capital_coverages", {"user_id": user_id, "order_id": order_id, "status": "active"}, limit=1):
+    if await store.find("capital_coverages", {"user_id": user_id, "order_id": order_id,
+                                              "status": {"$in": ["active", "pending_premium", "payment_returned"]}}, limit=1):
         reasons.append("This order is already covered.")
     return {"order": order, "eligible": not reasons, "reasons": reasons, "score": assessment["score"],
             "factors": assessment["factors"], "high_risk": assessment["high_risk"], "tiers": assessment["tiers"],
@@ -918,7 +919,8 @@ async def buy_cover(user_id: str, order_id: str, covered_cents: int | None, acce
         raise CapitalError("Order not found.", 404)
     assessment = await underwriting.assess_protection(user_id, order)
     reasons = _cover_reasons(order) + assessment["gate"]["reasons"]
-    if await store.find("capital_coverages", {"user_id": user_id, "order_id": order_id, "status": "active"}, limit=1):
+    if await store.find("capital_coverages", {"user_id": user_id, "order_id": order_id,
+                                              "status": {"$in": ["active", "pending_premium", "payment_returned"]}}, limit=1):
         reasons.append("This order is already covered.")
     offer = next((t for t in assessment["tiers"] if t["tier"] == tier), None)
     if offer is None:
@@ -933,29 +935,69 @@ async def buy_cover(user_id: str, order_id: str, covered_cents: int | None, acce
         raise CapitalError(f"Cover between $1.00 and ${limit / 100:,.2f} on the {offer['label']} tier.")
     premium = max(1, bps_of(covered, offer["premium_bps"]))
     now = store.now()
-    cover = await store.insert("capital_coverages", user_id, {
-        "order_id": order_id, "kind": "standalone", "advance_id": None, "platform": order["platform"],
-        "order_title": order.get("title"), "covered_cents": covered, "premium_cents": premium,
-        "tier": tier, "tier_label": offer["label"], "premium_bps": offer["premium_bps"], "perils": offer["perils"],
-        "waiting_days": offer["waiting_days"], "config_version": assessment["config_version"],
-        "risk": {"score": assessment["score"], "factors": assessment["factors"], "high_risk": assessment["high_risk"]},
-        "status": "pending_premium", "starts_at": now, "ends_at": now + timedelta(days=offer["term_days"]),
-    })
-    entry = await ledger.post("protection_premium", [line("protection:cash", premium), line("protection:income", -premium)],
-                              memo=f"Protection premium ({offer['label']}) for {order['platform']} order "
-                                   f"{order.get('external_order_id')}",
-                              refs={"user_id": user_id, "coverage_id": cover["id"]}, idem=f"cover:{cover['id']}:premium")
-    cover = await _update("capital_coverages", cover, {"status": "active"})
+    try:
+        cover = await store.insert("capital_coverages", user_id, {
+            "order_id": order_id, "kind": "standalone", "advance_id": None, "platform": order["platform"],
+            "order_title": order.get("title"), "covered_cents": covered, "premium_cents": premium,
+            "tier": tier, "tier_label": offer["label"], "premium_bps": offer["premium_bps"], "perils": offer["perils"],
+            "waiting_days": offer["waiting_days"], "config_version": assessment["config_version"],
+            "risk": {"score": assessment["score"], "factors": assessment["factors"], "high_risk": assessment["high_risk"]},
+            "status": "pending_premium", "starts_at": now, "ends_at": now + timedelta(days=offer["term_days"]),
+        })
+    except store.Conflict as exc:
+        raise CapitalError("This order already has protection.", 409) from exc
     await outbox.enqueue("collection", amount_cents=premium, subject_type="coverage", subject_id=cover["id"],
                          user_id=user_id, destination=await _bank_destination(user_id),
-                         idem_key=f"cover:{cover['id']}:premium", ledger_seq=entry["seq"],
+                         idem_key=f"cover:{cover['id']}:premium",
                          memo=f"Protection premium ({offer['label']})")
+    # The simulated rail settles at once. A real asynchronous rail leaves cover pending until its signed
+    # settlement webhook arrives; neither cover nor the fund is credited merely for requesting collection.
+    await outbox.dispatch_due()
+    cover = await store.get("capital_coverages", cover["id"])
     await audit.record({"id": user_id, "kind": "user"}, "protection.cover_bought", "coverage", cover["id"],
                        user_id=user_id, detail={"tier": tier, "covered_cents": covered, "premium_cents": premium,
                                                 "premium_bps": offer["premium_bps"], "score": assessment["score"],
                                                 "config_version": assessment["config_version"]})
     await repo.log_activity(user_id, "Capital", f"Bought {offer['label']} protection on {order['platform']} order (simulated)")
     return cover
+
+
+async def activate_settled_cover(coverage_id: str) -> None:
+    """Reconcile a settled premium idempotently, including after a worker crash."""
+    cover = await store.get("capital_coverages", coverage_id)
+    if not cover or cover.get("kind") != "standalone" or cover["status"] != "pending_premium":
+        return
+    op = await outbox.operations.find_one({"idem_key": f"cover:{coverage_id}:premium"})
+    if not op or op["status"] != "settled":
+        return
+    premium = cover["premium_cents"]
+    starts = store.aware(op.get("settled_at") or store.now())
+    term = store.aware(cover["ends_at"]) - store.aware(cover["starts_at"])
+    entry = await ledger.post("protection_premium", [line("protection:cash", premium), line("protection:income", -premium)],
+                              memo=f"Settled protection premium for cover {coverage_id}",
+                              refs={"user_id": cover["user_id"], "coverage_id": coverage_id},
+                              idem=f"cover:{coverage_id}:premium")
+    await _update("capital_coverages", cover, {"status": "active", "premium_seq": entry["seq"],
+                                             "starts_at": starts, "ends_at": starts + term})
+
+
+async def suspend_returned_cover(coverage_id: str) -> None:
+    """Stop new claims after a collection return; accounting reversal needs an approved policy."""
+    cover = await store.get("capital_coverages", coverage_id)
+    if not cover or cover.get("payment_returned_at"):
+        return
+    op = await outbox.operations.find_one({"idem_key": f"cover:{coverage_id}:premium"})
+    if not op or op["status"] != "returned":
+        return
+    fields = {"payment_returned_at": op.get("returned_at") or store.now()}
+    if cover["status"] in ("active", "pending_premium"):
+        fields["status"] = "payment_returned"
+    try:
+        await _update("capital_coverages", cover, fields)
+    except CapitalError:
+        return  # the scheduled reconciliation will retry a lost compare-and-set race
+    await audit.record(SYSTEM, "protection.premium_returned", "coverage", coverage_id,
+                       user_id=cover["user_id"], detail={"provider_operation": op["id"]})
 
 
 async def cover_offers(user_id: str) -> list[dict]:
@@ -1127,6 +1169,8 @@ async def _request_claim_approval(claim: dict, cover: dict) -> dict:
 
 
 async def _approve_claim(approval: dict, actor: dict) -> None:
+    if await outbox.has_returned_premium():
+        raise approvals.ExecutionRefused("Protection payouts are paused while a returned premium awaits accounting review.")
     claim = await store.get("capital_claims", approval["subject"]["id"])
     if claim is None:
         raise approvals.ExecutionRefused("The claim no longer exists.")
@@ -1138,6 +1182,8 @@ async def _approve_claim(approval: dict, actor: dict) -> None:
     if claim["status"] != "eligible":
         raise approvals.ExecutionRefused(f"The claim is {claim['status']}.")
     cover = await store.get("capital_coverages", claim["coverage_id"])
+    if cover["status"] != "active":
+        raise approvals.ExecutionRefused(f"The cover is {cover['status']}.")
     outcome, _ = await _loss_event(cover)
     if outcome != "eligible":
         await _update("capital_claims", claim, {"status": "ineligible", "live": False,
@@ -1184,6 +1230,8 @@ approvals.register("claim_payout", approvals.Handler(permission="compliance.appr
 
 async def _pay_claim(claim: dict) -> dict:
     """Post the payout recorded on a claim in `paying` and finish it."""
+    if await outbox.has_returned_premium():
+        raise approvals.ExecutionRefused("Protection payouts are paused while a returned premium awaits accounting review.")
     cover = await store.get("capital_coverages", claim["coverage_id"])
     pay = claim["payout_cents"]
     lines = [line("protection:payouts", pay), line("protection:cash", -pay)]
@@ -1296,6 +1344,8 @@ async def reconcile() -> dict:
                     await _repaid(adv)
                 fixed += 1
     for claim in await store.find("capital_claims", {"status": "paying"}):
+        if await outbox.has_returned_premium():
+            break
         await _pay_claim(claim)
         fixed += 1
     return {"reconciled": fixed}

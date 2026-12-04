@@ -44,8 +44,8 @@ flowchart LR
 Principles carried over from the capital program and applied everywhere new:
 
 * **The ledger is the source of truth for money.** Every movement is a balanced, idempotent entry; records point at the
-  entry that moved their money. Money steps go intent → idempotent post → mark done, so the scheduled reconcile can finish
-  anything a crash interrupted.
+  entry that moved their money. Protection premiums go collection intent → confirmed settlement → idempotent ledger post
+  → active cover; the scheduled reconcile finishes a settled premium if a worker crashes before activation.
 * **Compare-and-set on every record update.** `backend/app/records.py` adds declared unique constraints that behave the
   same in memory mode and MongoDB (one live approval per subject, one in-flight check per type, one live dispute per claim…).
 * **Integer money.** Cents and basis points only.
@@ -179,6 +179,10 @@ the signed webhook, which is how real providers behave.
   key). Dispatch claims each operation with a compare-and-set and a five-minute lease, retries retryable failures with
   backoff (1m, 5m, 30m, 2h, 12h), fails permanently after six attempts with a high flag, and recovers leases from dead
   workers. Taking an early payment into the Autopilot balance cancels its queued bank payout (or is refused once sent).
+* **Returned premium policy pending approval.** A returned collection suspends its cover and raises a risk flag.
+  Protection claim and dispute payouts pause platform-wide because the fund's recorded cash may include the returned
+  premium. The system does not guess at a ledger reversal, re-collection, reinstatement, or treatment of claims already
+  paid. Finance and legal reviewers must approve those rules and reconcile the fund before any live provider is enabled.
 * **Webhooks** (`POST /api/providers/webhooks/{provider}`): header `X-Provider-Signature: t=<unix>,v1=<hex HMAC-SHA256
   of "<t>.<body>">` with the provider's secret from `PROVIDER_WEBHOOK_SECRETS`; five-minute window; constant-time
   comparison; each `(provider, event id)` processed once (a repeat answers `duplicate`). Invalid signatures raise a

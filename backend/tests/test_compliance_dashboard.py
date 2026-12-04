@@ -24,7 +24,7 @@ def test_overview_counts_every_queue_on_a_real_workflow(client, owner):
     assert view["approvals"]["open"] == 1 and view["approvals"]["byKind"] == {"advance": 1}
     assert view["advances"]["byStatus"]["pending_approval"] == 1 and view["advances"]["outstandingCents"] == 0
     assert view["protection"]["byTier"] == {"basic": 1} and view["protection"]["activeCovers"] == 1
-    assert view["providers"]["allSimulated"] and view["providers"]["operations"]["byStatus"]["queued"] == 1
+    assert view["providers"]["allSimulated"] and view["providers"]["operations"]["byStatus"]["settled"] == 1
     assert view["config"]["version"] == 0 and view["approvals"]["dualControl"] is True
     assert view["audit"]["last24h"] >= 4
 
