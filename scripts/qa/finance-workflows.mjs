@@ -13,12 +13,13 @@ const BASE = process.env.BASE || "http://localhost:3100";
 const API = process.env.API || "http://127.0.0.1:8010";
 const HOOK = process.env.HOOK || "qa-hook-secret";
 const SHOTS = process.env.SHOTS || "fw-shots";
+const captureShots = process.env.CAPTURE_SHOTS !== "false";
 const OUT = process.env.OUT || "fw-results.json";
 const RUN = Date.now().toString(36);
 const PW = "Qa-Synthetic-Pass-9182";
 const DESKTOP = { width: 1280, height: 860 };
 const PHONE = { width: 390, height: 844 };
-fs.mkdirSync(SHOTS, { recursive: true });
+if (captureShots) fs.mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
 const check = (group, name, ok, detail = "") => {
@@ -41,7 +42,9 @@ async function newPage(ctx) {
   return page;
 }
 const text = async (page) => (await page.innerText("body")).replace(/\s+/g, " ");
-const shot = async (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+const shot = async (page, name) => {
+  if (captureShots) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+};
 const api = async (ctx, method, p, data) => {
   const csrf = (await ctx.cookies()).find((c) => c.name === "autopilot_csrf")?.value ?? "";
   const res = await ctx.request.fetch(`${BASE}${p}`, { method, data, headers: { "X-Session-Mode": "cookie", Origin: BASE, "X-CSRF-Token": csrf } });
@@ -76,7 +79,7 @@ async function signup(ctx, role, u) {
 }
 
 // ---------------------------------------------------------------- accounts
-const owner = { first: "Olga", last: "Owner", email: "owner@example.test", company: "Northwind Studio" };
+const owner = { first: "Olga", last: "Owner", email: process.env.QA_OWNER_EMAIL || "owner@example.test", company: "Northwind Studio" };
 const fay = { first: "Fay", last: `Freelancer${RUN}`, email: `fay-${RUN}@example.test` };
 const gus = { first: "Gus", last: `Builder${RUN}`, email: `gus-${RUN}@example.test` };
 const ivy = { first: "Ivy", last: `Investor${RUN}`, email: `ivy-${RUN}@example.test` };
@@ -133,6 +136,7 @@ await guard("first-sale", "agency posts, freelancer bids, agency awards, deliver
   await p.getByRole("button", { name: /I paid this/ }).click(); await p.waitForTimeout(1500);
   p = pg.fay; await p.goto("/freelancer/earnings", { waitUntil: "networkidle" }); await p.waitForTimeout(600);
   const summary = (await api(ctx.fay, "GET", "/api/pool/earnings")).body?.summary;
+  await p.getByText(/does not transfer money/i).waitFor({ timeout: 15000 });
   check("first-sale", "freelancer's first sale shows $900 paid, with the records-only note", summary?.paid === 900 && /does not transfer money/i.test(await text(p)), JSON.stringify(summary));
   await shot(p, "sale-5-freelancer-earnings");
 });
@@ -163,7 +167,8 @@ await guard("messaging", "agency and freelancer conversation, plus the unified i
   const res = await fetch(`${API}/api/inbox/inbound`, { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${HOOK}` },
     body: JSON.stringify({ To: addr, From: "Upwork <donotreply@upwork.com>", Subject: "New message from Dana (client)", TextBody: "Hi! Are you available to start Monday on the dashboard project?", MessageID: `<qa-${RUN}@upwork.com>` }) });
   check("messaging", "a forwarded marketplace message is accepted", res.status === 200 || res.status === 202, res.status);
-  await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(1500);
+  await p.reload({ waitUntil: "networkidle" });
+  await p.getByText(/Dana|start Monday|New message/).first().waitFor({ timeout: 15000 });
   const after = await text(p);
   check("messaging", "the forwarded message appears in the unified inbox", /Dana|start Monday|New message/.test(after), after.slice(0, 200));
   check("messaging", "no bundled sample conversations are shown to a real account", !/Sarah Chen|Marcus|Acme/i.test(before + after), before.slice(0, 200));
@@ -179,9 +184,9 @@ await guard("agents", "create an agent from a template, customize it, and the ch
   await p.fill("#ag-name", "Coffee-brand Scout");
   if (await p.locator("#ag-query").count()) await p.fill("#ag-query", "next.js, tailwind, shopify");
   await shot(p, "agents-2-configure");
-  await p.getByRole("button", { name: /Next/ }).click(); await p.waitForTimeout(300);
+  await p.getByRole("button", { name: /^Next$/ }).click(); await p.waitForTimeout(300);
   await p.getByRole("radiogroup", { name: "Autonomy" }).getByRole("radio").nth(2).click().catch(() => {});
-  await p.getByRole("button", { name: /Next/ }).click(); await p.waitForTimeout(300);
+  await p.getByRole("button", { name: /^Next$/ }).click(); await p.waitForTimeout(300);
   await shot(p, "agents-3-review");
   await p.getByRole("button", { name: /^Deploy$/ }).click(); await p.waitForTimeout(2000);
   check("agents", "deploying opens the new agent", /\/dashboard\/agents\/[^/]+$/.test(new URL(p.url()).pathname) && /Coffee-brand Scout/.test(await text(p)), p.url());
@@ -222,6 +227,7 @@ await guard("finance", "wallet, member payment, crypto, card, history, CSV", asy
   const more = p.getByRole("button", { name: /Load more|Show more|Older/i });
   check("finance", "the history page offers more rows past the first page", (await more.count()) > 0 || all.count <= 50);
   const dl = p.getByRole("link", { name: /CSV|Export|Download/i }).or(p.getByRole("button", { name: /CSV|Export|Download/i }));
+  await dl.first().waitFor({ timeout: 15000 });
   if (await dl.count()) {
     const [file] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), dl.first().click()]);
     const body = fs.readFileSync(await file.path(), "utf8");
@@ -254,6 +260,8 @@ await guard("finance", "investor, credit withdrawal, treasury, Stripe readiness"
 });
 
 // ---------------------------------------------------------------- phone width
+// Desktop pages are no longer needed. Release their renderers before the screenshot-heavy phone pass.
+for (const page of Object.values(pg)) await page.close();
 await guard("mobile", "finance pages and the three workflows at phone width", async () => {
   const sets = [
     ["fay", fay, ["/dashboard/banking", "/dashboard/banking/transactions", "/dashboard/banking/transfers", "/dashboard/banking/cards", "/dashboard/banking/crypto", "/freelancer/specs", "/freelancer/contracts", "/freelancer/messages", "/freelancer/earnings"]],

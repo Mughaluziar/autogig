@@ -154,6 +154,7 @@ export function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   title={item.soon ? `${item.label} (coming soon)` : item.label}
                   className={cn(
                     "relative flex size-10 items-center justify-center rounded-xl transition-all",
@@ -219,7 +220,7 @@ export function DashboardShell({
             {navQuery.trim() && (
               <div className="absolute inset-x-0 top-full z-50 mt-1 rounded-md border bg-popover p-1 shadow-lg">
                 {navMatches.length ? navMatches.map((item) => (
-                  <Link key={item.href} href={item.href} onClick={() => setNavQuery("")}
+                  <Link key={item.href} href={item.href} prefetch={false} onClick={() => setNavQuery("")}
                     className="block rounded px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
                     {item.label}
                   </Link>
@@ -404,6 +405,7 @@ function NavGroup({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={false}
             onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
