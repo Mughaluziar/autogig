@@ -1,6 +1,7 @@
 """Approval workflow (maker-checker) for decisions that move money or change financial terms.
 
-An approval request names a subject (an early payment, a claim payout, a dispute payout, a fee change), how many
+An approval request names a subject (an early payment, a claim payout, a dispute payout, a fee change, a large
+crypto-pool withdrawal, an investor payout), how many
 distinct people must approve it (1, or 2 above the configured thresholds), and the risk context a reviewer needs.
 Each kind registers a handler that carries out the decision; the handler is idempotent, so an execution interrupted
 by a crash is finished by `reconcile()` from the scheduled jobs.
@@ -28,7 +29,7 @@ from ..records import Unique
 from . import audit
 from .permissions import has
 
-KINDS = ("advance", "claim_payout", "dispute_payout", "fee_config")
+KINDS = ("advance", "claim_payout", "dispute_payout", "fee_config", "pool_withdrawal", "pool_payout")
 OPEN = ("pending", "approved")
 
 approvals = records.collection(

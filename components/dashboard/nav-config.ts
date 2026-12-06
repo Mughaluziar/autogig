@@ -43,6 +43,7 @@ import {
   HandCoins,
   BadgeCheck,
   Scale,
+  CircleDollarSign,
 } from "lucide-react";
 
 export type NavItem = {
@@ -101,6 +102,7 @@ export const adminNav: NavSection[] = [
       { href: "/dashboard/credit", label: "Project credit", icon: HandCoins, simulated: true },
       { href: "/dashboard/verification", label: "Verification", icon: BadgeCheck, simulated: true },
       { href: "/dashboard/compliance", label: "Compliance", icon: Scale, permission: "compliance.view" },
+      { href: "/dashboard/crypto-pools", label: "Crypto pools", icon: CircleDollarSign, permission: "compliance.view" },
     ],
   },
   {
@@ -171,6 +173,7 @@ export const investorNav: NavSection[] = [
     title: "Invest",
     items: [
       { href: "/investor", label: "Portfolio", icon: Landmark, simulated: true },
+      { href: "/investor/pools", label: "Crypto pools", icon: CircleDollarSign, simulated: true },
       { href: "/investor/marketplace", label: "Marketplace", icon: TrendingUp, simulated: true },
       { href: "/investor/credit", label: "Funding pool", icon: HandCoins, simulated: true },
       { href: "/investor/banking", label: "Banking", icon: Wallet, simulated: true },

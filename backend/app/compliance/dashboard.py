@@ -96,6 +96,8 @@ async def ledger_integrity(*, raise_flag: bool = True) -> dict:
                    "detail": "Each disbursement is queued for (or settled by) the payment provider." if not missing else
                    f"{len(missing)} disbursement(s) have no provider operation (made before the outbox existed, or "
                    "interrupted); reconcile before switching a live provider on."})
+    from ..capital import crypto_pools
+    checks += await crypto_pools.integrity()
     result = {"ok": all(c["ok"] for c in checks if c["key"] != "payouts_recorded"), "checks": checks,
               "seq": report["seq"], "asOf": report["asOf"]}
     if raise_flag and not result["ok"]:

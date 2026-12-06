@@ -225,6 +225,11 @@ app.include_router(credit.router, prefix=settings.api_prefix, dependencies=[Depe
 from .routers import compliance as compliance_routes, providers as provider_routes, verification as verification_routes  # noqa: E402
 app.include_router(verification_routes.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
 app.include_router(compliance_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+# Crypto investment pools (docs/crypto-pools.md): simulated USDC pools on the same ledger. The operator routes are
+# gated by staff permissions like the compliance console; investor routes need simulated-module access.
+from .routers import crypto_pools as crypto_pool_routes  # noqa: E402
+app.include_router(crypto_pool_routes.admin_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(crypto_pool_routes.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
 app.include_router(provider_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
