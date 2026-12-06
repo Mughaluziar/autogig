@@ -51,7 +51,7 @@ export type Overview = {
   config: { version: number; activatedAt: string | null };
 };
 
-export type ApprovalKind = "advance" | "claim_payout" | "dispute_payout" | "fee_config";
+export type ApprovalKind = "advance" | "claim_payout" | "dispute_payout" | "fee_config" | "pool_withdrawal" | "pool_payout";
 export type Approval = {
   id: string; kind: ApprovalKind; status: "pending" | "approved" | "executed" | "failed" | "rejected" | "expired" | "cancelled";
   subject: { type: string; id: string; user_id: string | null }; summary: string; amountCents: number | null;
@@ -128,6 +128,7 @@ export const SEVERITY_VARIANT: Record<Severity, "secondary" | "default" | "warni
 
 export const KIND_LABEL: Record<ApprovalKind, string> = {
   advance: "Early payment", claim_payout: "Claim payout", dispute_payout: "Dispute payout", fee_config: "Fee change",
+  pool_withdrawal: "Pool withdrawal", pool_payout: "Investor payout",
 };
 
 export const ago = (iso: string | null | undefined) => {

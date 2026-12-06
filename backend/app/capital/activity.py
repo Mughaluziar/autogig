@@ -37,6 +37,7 @@ _CATEGORY = {
     "bank_internal_send": "member",
     "card_purchase": "card", "card_refund": "card",
     "investor_deposit": "investing", "investor_withdrawal": "investing", "advance_payout_wallet": "investing",
+    "cpool_deposit": "investing", "cpool_withdrawal": "investing", "cpool_payout": "investing",
 }
 
 _mem_rows: dict[str, dict[int, dict]] = {}

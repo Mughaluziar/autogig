@@ -16,7 +16,8 @@ from ..auth import current_user, is_owner
 PERMISSIONS = {
     "compliance.view": "See the compliance dashboard: verification statuses, risk flags, approvals, disputes, audit log.",
     "compliance.review": "Decide verification reviews, triage risk flags and work disputes.",
-    "compliance.approve": "Approve or reject early payments, claim payouts and dispute payouts.",
+    "compliance.approve": "Approve or reject early payments, claim payouts, dispute payouts, large crypto-pool "
+                          "withdrawals and investor payouts.",
     "finance.configure": "Propose and approve protection fees, advance terms and approval thresholds.",
     "audit.export": "Export the audit log and verify its hash chain.",
     "staff.manage": "Grant and remove staff roles (platform owners only).",

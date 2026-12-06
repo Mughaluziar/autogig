@@ -105,6 +105,12 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `financing_applications` | yes | **Kept, name removed** | Simulated financing applications. |
 | `credit_contributions` | yes | **Kept, name removed** | Simulated contributions to the AutoGig demo credit pool (ledger consistency). |
 | `credit_withdrawals` | yes | **Kept, name removed** | Requests to withdraw simulated credit-pool contributions (ledger consistency); notes are removed. A waiting request blocks deletion until it is paid, declined or cancelled. |
+| `crypto_pools` | no | Not applicable | Each simulated crypto pool's open/paused state. No personal data. |
+| `crypto_pool_positions` | yes | **Deleted** | The user's payout preference and when they accepted each pool's risk disclosure. Holding shares in a pool blocks deletion until they are withdrawn. |
+| `crypto_pool_deposits` | yes | **Kept, wallet removed** | Simulated pool deposits (ledger consistency); the linked wallet is removed. A deposit still confirming blocks deletion. |
+| `crypto_pool_withdrawals` | yes | **Kept, wallet removed** | Simulated pool withdrawals (ledger consistency); the linked wallet and the reviewer's note are removed. An open withdrawal blocks deletion. |
+| `crypto_pool_payouts` | no | **Kept** | Payout records: per-holder ids and amounts, no names; financial records like the ledger they mirror. |
+| `crypto_pool_allocations` | no | Not applicable | Operator records of pool capital deployed and returned; no investor data. |
 | `credit_applications` | yes | **Kept, name removed** | Simulated project-credit applications; the title, description and applicant contact fields are replaced. |
 | `credit_agreements` | yes | **Kept, name removed** | Simulated credit agreements and their repayment schedule (ledger consistency). |
 | `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). |

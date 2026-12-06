@@ -1357,9 +1357,10 @@ async def run_jobs() -> dict:
             await audit.record(SYSTEM, "advance.defaulted", "advance", adv["id"], user_id=adv["user_id"],
                                detail={"written_off_cents": loss})
     # Marketplace raises and repayment agreements share this ledger and schedule.
-    from . import disputes, market
+    from . import crypto_pools, disputes, market
     from ..verification import service as verification
     counts.update(await market.run_jobs())
+    counts.update(await crypto_pools.run_jobs())
     # Compliance: expire or finish approvals, expire verifications, platform disputes, provider operations.
     counts.update(await approvals.run_jobs())
     counts.update(await verification.run_jobs())
