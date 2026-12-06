@@ -226,6 +226,15 @@ Rejections, resolutions, flag closures and approvals over high or critical flags
 `FINANCE_DUAL_CONTROL=false` lets one person run a local demo and is refused in production; approvals made that way are
 marked `dual_control: off`.
 
+The approval queue also decides two crypto-pool kinds (added 2026-12-06, [`docs/crypto-pools.md`](crypto-pools.md)):
+
+- `pool_withdrawal`: a withdrawal at or over the pool's threshold. Two people are needed at or over its dual threshold,
+  and the investor can't decide their own.
+- `pool_payout`: an investor payout declared from realised income. Whoever declared it can't approve it.
+
+Both need `compliance.approve`. The ledger view adds three pool checks: each pool balances, declared payouts match what
+the pool owes, and no pool owes more than its cash.
+
 **Audit log** (`compliance/audit.py`). Append-only; each entry is hash-chained to the one before (SHA-256 over canonical
 JSON). "Verify hash chain" recomputes every link and names the first entry that was edited, removed or reordered.
 Exports are CSV with spreadsheet-formula neutralisation; verifying and exporting are themselves audited.

@@ -41,8 +41,13 @@ GROUPS: dict[str, tuple[str, bool]] = {
     "external": ("External counterparties", True),
     "clearing": ("Clearing and in transit", True),
     "shares": ("Pool shares", True),
+    "cpool": ("Crypto investment pools", True),
+    "cpshares": ("Crypto pool shares", True),
     "token": ("Token program", True),
 }
+# Groups whose accounts name a pool first: <prefix>:<pool slug>:<part> (cpool:early_pay_usdc:cash). Listed by name only
+# when both the slug and the part are plain words, so cpshares:<slug>:<user id> stays aggregated like shares:<user id>.
+NESTED = ("cpool", "cpshares")
 OTHER, OTHER_LABEL = "other", "Other accounts"
 _PLAIN = re.compile(r"[a-z][a-z_]{0,47}")
 _UNIT_ORDER = {"USD": 0, "SHARE": 1}
@@ -50,6 +55,7 @@ _UNIT_ORDER = {"USD": 0, "SHARE": 1}
 # Accounts that may never go below zero: program cash, and money held for customers.
 NON_NEGATIVE = ("pool:cash", "protection:cash", "credit:cash", "credit:reserved")
 NON_NEGATIVE_PREFIXES = ("wallet:", "usdc:", "escrow:")
+NON_NEGATIVE_POOL_CASH = re.compile(r"cpool:[a-z][a-z_]*:cash")  # each crypto pool's cash
 # Kinds that book a platform fee straight to platform:cash, with no platform:income line.
 PLATFORM_FEE_KINDS = ("market_disbursed",)
 
@@ -74,7 +80,12 @@ def group_of(account: str) -> str:
 def listable(account: str) -> bool:
     """True when the account may be shown by name: a platform program's plainly named account."""
     prefix, sep, rest = account.partition(":")
-    return bool(sep) and prefix in GROUPS and GROUPS[prefix][1] and bool(_PLAIN.fullmatch(rest))
+    if not (sep and prefix in GROUPS and GROUPS[prefix][1]):
+        return False
+    if prefix in NESTED:
+        slug, sep, part = rest.partition(":")
+        return bool(sep) and bool(_PLAIN.fullmatch(slug)) and bool(_PLAIN.fullmatch(part))
+    return bool(_PLAIN.fullmatch(rest))
 
 
 def safe_name(account: str) -> str:
@@ -192,7 +203,8 @@ def integrity_checks(head: dict, replay: dict, credit_ok: bool) -> list[dict]:
                          f"{replay['unbalanced']} entr{'y' if replay['unbalanced'] == 1 else 'ies'} do not balance."))
 
     usd = bal.get("USD") or {}
-    negative = [a for a, v in usd.items() if v < 0 and (a in NON_NEGATIVE or a.startswith(NON_NEGATIVE_PREFIXES))]
+    negative = [a for a, v in usd.items() if v < 0 and (a in NON_NEGATIVE or a.startswith(NON_NEGATIVE_PREFIXES)
+                                                  or NON_NEGATIVE_POOL_CASH.fullmatch(a))]
     checks.append(_check("non_negative", "No negative cash or customer balance", not negative,
                          "Program cash, reserved funds, customer balances and escrow are all zero or more." if not negative else
                          f"{len(negative)} account(s) below zero: {_names(negative)}."))

@@ -82,7 +82,10 @@ add("Security", "backend has server-side auth on data routes", /Depends\((curren
 // 4c. Funding prototype guard rails: wallet code is read-only, and no screen uses return-promising language.
 {
   const files = [...walk(path.join(root, "components/credit")), path.join(root, "lib/wallets.ts"), path.join(root, "lib/credit.ts"),
-    ...walk(path.join(root, "app/investor/credit")), ...walk(path.join(root, "app/freelancer/credit")), ...walk(path.join(root, "app/dashboard/credit"))].filter((f) => /\.tsx?$/.test(f));
+    ...walk(path.join(root, "app/investor/credit")), ...walk(path.join(root, "app/freelancer/credit")), ...walk(path.join(root, "app/dashboard/credit")),
+    // Crypto investment pools (simulated USDC): the same two rules apply.
+    ...walk(path.join(root, "components/crypto-pools")), path.join(root, "lib/crypto-pools.ts"),
+    ...walk(path.join(root, "app/investor/pools")), ...walk(path.join(root, "app/dashboard/crypto-pools"))].filter((f) => /\.tsx?$/.test(f));
   const signRe = /personal_sign|eth_sign\b|eth_signTypedData|eth_sendTransaction|eth_signTransaction|wallet_(switch|add)Ethereum|wallet_watchAsset|wallet_requestPermissions|\bsignMessage\b|\bsendTransaction\b|mnemonic|seed ?phrase\s*[:=]|privateKey/;
   const signHits = files.filter((f) => signRe.test(fs.readFileSync(f, "utf8"))).map(rel);
   add("Funding prototype", "wallet code can only read an address and chain: no signing, transactions or key/seed handling", signHits.length === 0, signHits.join("\n    "));
