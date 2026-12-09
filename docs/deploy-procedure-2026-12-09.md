@@ -14,6 +14,18 @@ All commands read `RENDER_API_KEY` from the environment; never paste keys into c
 - **Compatibility:** backend diff vs `main` removes no routes (additive, 42 files); frontend diff is additive pages/components. 920 backend tests pass.
 - **Edge secret:** Vercel hides the value of `EDGE_SHARED_SECRET` (CLI returns blank), so equality cannot be read. Prove it behaviourally (below).
 
+## Interim email (until the client's domain is verified in Resend)
+The guard rejects `resend.dev` senders, and an unverified custom sender would fail silently, so neither is used. Instead, at deploy time:
+save the current `RESEND_API_KEY` value privately (mode 600, outside the repo), then remove it from Render. With no provider, production
+signup answers `sent:false` ("we couldn't send the email") and nothing is faked; existing accounts keep working. When the domain is verified:
+set `RESEND_API_KEY` (send-only key is fine) and `RESEND_FROM=AutoGig <noreply@DOMAIN>`, redeploy.
+New users cannot verify their email in this window; use pre-created/verified accounts for the demo.
+
+## Edge proof test plan
+Vercel hides the secret, so equality is proven by behaviour on the NEW backend: (a) preferred: owner login through Vercel, `GET /api/diag/request`
+shows a valid edge proof; (b) otherwise set `REQUIRE_EDGE_PROOF=true`, then `GET https://autogig-pi.vercel.app/api/auth/me` must be 401 (reached the API),
+not 403; direct `GET <render-url>/api/auth/me` must be 403. On any 403 via Vercel, set it back to `false` at once (fast rollback).
+
 ## Deploy order (after the Atlas backup is confirmed)
 1. Set `RESEND_FROM` (owner supplies the verified sender):
    `curl -X PUT -H "Authorization: Bearer $RENDER_API_KEY" -H 'Content-Type: application/json' -d '{"value":"AutoGig <noreply@DOMAIN>"}' https://api.render.com/v1/services/$S/env-vars/RESEND_FROM`
