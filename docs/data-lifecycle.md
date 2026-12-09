@@ -117,6 +117,7 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `protection_disputes` | yes | Kept | Protection-fund claim disputes. Kept with the ledger entries they relate to. |
 | `provider_operations` | yes | Kept | Simulated provider operations (transfers, payouts) tied to a person; kept with the ledger. |
 | `compliance_approvals` | yes | Kept | Dual-control approval requests about a person's money; kept as compliance records. |
+| `compliance_audit` | no | Kept | Hash-chained staff audit log; entries cannot be edited or deleted without breaking the chain. They hold ids, not profile data. |
 | `finance_config_versions` | no | Not applicable | Versioned finance settings; no investor data. |
 | `provider_events` | no | Not applicable | Provider webhook ids and results; no personal data. |
 | `circle_events` | no | Not applicable | Circle sandbox notification ids; no personal data. |

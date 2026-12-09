@@ -114,14 +114,14 @@ def test_webhook_rejects_bad_or_missing_signature(client, sandbox):
     other = ec.generate_private_key(ec.SECP256R1())
     forged = base64.b64encode(other.sign(json.dumps(note()).encode(), ec.ECDSA(hashes.SHA256()))).decode()
     assert post(client, sandbox, note(), sig=forged).status_code == 401
-    assert asyncio.run(hook.transactions.count({})) == 0
+    assert client.portal.call(hook.transactions.count, {}) == 0
 
 
 def test_webhook_records_confirmed_once(client, sandbox):
     assert post(client, sandbox, note()).json() == {"status": "processed", "recorded": True}
     assert post(client, sandbox, note()).json() == {"status": "duplicate"}
     assert post(client, sandbox, note(nid="n-2")).json()["recorded"] is True   # redelivery under a new id: still one row
-    assert asyncio.run(hook.transactions.count({})) == 1
+    assert client.portal.call(hook.transactions.count, {}) == 1
 
 
 def test_webhook_ignores_unconfirmed_and_is_off_without_a_key(client, sandbox, monkeypatch):

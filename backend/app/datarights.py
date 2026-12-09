@@ -70,6 +70,11 @@ def _rec(name: str):
     return records._REGISTRY[name]._mem
 
 
+def _audit_mem():
+    from .compliance import audit
+    return audit._mem
+
+
 def _crypto_pools():
     from .capital import crypto_pools  # imported late: it registers approval handlers and imports the capital service
     return crypto_pools
@@ -238,6 +243,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("provider_operations", _uid(), "keep", "Simulated provider operations (transfers, payouts) tied to a person; kept with the ledger.", True, lambda: _rec("provider_operations")),
     Coll("compliance_approvals", (("subject.user_id", "id"),), "keep", "Dual-control approval requests about a person's "
          "money (staff identities and amounts). Kept as compliance records.", True, lambda: _rec("compliance_approvals")),
+    Coll("compliance_audit", (("subject.user_id", "id"),), "keep", "Hash-chained staff audit log. Editing or deleting an entry "
+         "would break the chain, so entries are kept (they hold ids, not profile data).", False, lambda: _audit_mem()),
     Coll("finance_config_versions", (), "none", "Versioned finance settings (fees, limits, protection bands); no investor data."),
     Coll("provider_events", (), "none", "Received provider webhook ids and results; no personal data."),
     Coll("circle_events", (), "none", "Circle sandbox notification ids (de-duplication); no personal data."),
