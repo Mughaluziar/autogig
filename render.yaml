@@ -160,6 +160,13 @@ services:
         sync: false
       - key: PAYMENTS_CRYPTO_ENABLED
         value: "false"
+      # Circle sandbox (testnet only): secrets are entered in the Render dashboard, never committed.
+      - key: CIRCLE_API_KEY
+        sync: false
+      - key: CIRCLE_ENTITY_SECRET
+        sync: false
+      - key: CIRCLE_WALLET_SET_ID
+        sync: false
       - key: PUBLIC_SITE_URL
         value: https://autogig-pi.vercel.app
       # Demo: free pool bidding while Stripe is unavailable. Set true only when

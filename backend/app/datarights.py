@@ -65,6 +65,21 @@ def _uid(field_name="user_id"):
     return ((field_name, "id"),)
 
 
+def _rec(name: str):
+    from . import records  # the declared record collection's in-memory rows (memory mode)
+    return records._REGISTRY[name]._mem
+
+
+def _audit_mem():
+    from .compliance import audit
+    return audit._mem
+
+
+def _crypto_pools():
+    from .capital import crypto_pools  # imported late: it registers approval handlers and imports the capital service
+    return crypto_pools
+
+
 def _bid_decision(row: dict, ctx: dict) -> str:
     return "scrub" if row.get("status") == "awarded" else "delete"
 
@@ -208,6 +223,32 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: capital_store._mem["credit_documents"], exclude=("data",)),
     Coll("credit_audit", _uid(), "keep", "Append-only audit trail of credit actions (ids and amounts, no personal text).", True,
          lambda: capital_store._mem["credit_audit"]),
+    # Simulated crypto investment pools (app/capital/crypto_pools.py; record collections from app/records.py).
+    Coll("crypto_pools", (), "none", "Each pool's open/paused state. No personal data."),
+    Coll("crypto_pool_positions", _uid(), "delete", "The user's payout preference and when they accepted each pool's "
+         "risk disclosure (their shares are in the ledger).", True, lambda: _crypto_pools().positions._mem),
+    Coll("crypto_pool_deposits", _uid(), "scrub", "Simulated pool deposits (ledger consistency); the linked wallet "
+         "is removed.", True, lambda: _crypto_pools().deposits._mem, scrub=("wallet",)),
+    Coll("crypto_pool_withdrawals", _uid(), "scrub", "Simulated pool withdrawals (ledger consistency); the linked "
+         "wallet and the reviewer's note are removed.", True, lambda: _crypto_pools().withdrawals._mem,
+         scrub=("wallet", "decline_note")),
+    Coll("crypto_pool_payouts", (), "none", "Pool payout records: per-holder ids and amounts with no names, kept as "
+         "financial records like the ledger they mirror."),
+    Coll("crypto_pool_allocations", (), "none", "Operator records of pool capital deployed and returned; no investor "
+         "data."),
+    Coll("verification_checks", _uid(), "keep", "Identity/credit/bank verification results (statuses and reasons, no documents). Kept as compliance evidence until the retention period is decided by counsel.", True, lambda: _rec("verification_checks")),
+    Coll("verification_consents", _uid(), "keep", "Records of the disclosure each person consented to before a check. Kept as proof of consent.", True, lambda: _rec("verification_consents")),
+    Coll("compliance_flags", _uid(), "keep", "Risk flags raised on the person's activity. Kept as compliance records.", True, lambda: _rec("compliance_flags")),
+    Coll("protection_disputes", _uid(), "keep", "Protection-fund claim disputes. Kept with the ledger entries they relate to.", True, lambda: _rec("protection_disputes")),
+    Coll("provider_operations", _uid(), "keep", "Simulated provider operations (transfers, payouts) tied to a person; kept with the ledger.", True, lambda: _rec("provider_operations")),
+    Coll("compliance_approvals", (("subject.user_id", "id"),), "keep", "Dual-control approval requests about a person's "
+         "money (staff identities and amounts). Kept as compliance records.", True, lambda: _rec("compliance_approvals")),
+    Coll("compliance_audit", (("subject.user_id", "id"),), "keep", "Hash-chained staff audit log. Editing or deleting an entry "
+         "would break the chain, so entries are kept (they hold ids, not profile data).", False, lambda: _audit_mem()),
+    Coll("finance_config_versions", (), "none", "Versioned finance settings (fees, limits, protection bands); no investor data."),
+    Coll("provider_events", (), "none", "Received provider webhook ids and results; no personal data."),
+    Coll("circle_events", (), "none", "Circle sandbox notification ids (de-duplication); no personal data."),
+    Coll("circle_transactions", (), "none", "Confirmed Circle sandbox testnet transactions (wallet ids, public chain data)."),
     # --- records about the data rights themselves -----------------------------------------------------------
     Coll("terms_acceptances", _uid(), "keep", "Proof of which Terms/Privacy version was accepted and when "
          "(no personal content).", True, lambda: rights_store._mem["terms_acceptances"]),
@@ -391,6 +432,7 @@ async def blockers(user_doc: dict) -> list[str]:
                                             "late", "requested", "frozen")]
         if open_rows:
             out.append(f"{len(open_rows)} simulated {label}(s) are still open. Close or settle them first.")
+    out += await _crypto_pools().deletion_blockers(ctx["id"])
     return out
 
 

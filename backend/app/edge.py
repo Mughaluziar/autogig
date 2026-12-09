@@ -30,7 +30,7 @@ HEADER_TS, HEADER_IP, HEADER_SIG, HEADER_NONCE = "x-edge-ts", "x-edge-ip", "x-ed
 
 # Machine callers that legitimately reach the API directly (their own signature or secret authenticates them) and
 # the health check. Relative to the API prefix.
-DIRECT_ALLOWED_SUFFIXES = ("/inbox/inbound", "/payments/stripe/webhook", "/orders/webhooks/nango")
+DIRECT_ALLOWED_SUFFIXES = ("/inbox/inbound", "/payments/stripe/webhook", "/orders/webhooks/nango", "/circle/webhook")
 DIRECT_ALLOWED_PREFIXES = ("/auth/oauth/",)       # provider redirects (the callback URL is configured by the operator)
 DIRECT_ALLOWED_EXACT = ("/health",)
 

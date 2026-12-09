@@ -30,6 +30,8 @@ from .routers import (
     inbox, payments, pool, upwork, upwork_leads, me, credit,
 )
 from .capital import ledger as capital_ledger, store as capital_store
+from . import records
+from .compliance import audit as compliance_audit
 from .orders import store as order_store
 from .payments import store as payments_store, subscriptions as subscriptions_store
 from .access import store as access_store
@@ -137,6 +139,8 @@ async def startup() -> None:
             await order_store.ensure_indexes()
             await capital_store.ensure_indexes()
             await capital_ledger.ensure_indexes()
+            await records.ensure_indexes()
+            await compliance_audit.ensure_indexes()
             await payments_store.ensure_indexes()
             await subscriptions_store.ensure_indexes()
             await oauth.ensure_indexes()
@@ -215,6 +219,22 @@ app.include_router(treasury_routes.router, prefix=settings.api_prefix, dependenc
 # Token program: the transparency report is public (no personal data); the
 # rest needs a session, and admin routes check for a platform owner.
 app.include_router(credit.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
+# Finance compliance (docs/finance-compliance.md). Verification is a simulated money-module feature like capital; the
+# compliance console is gated by staff permissions on every route instead (staff need no simulated-module invite);
+# provider webhooks authenticate by HMAC signature.
+from .routers import compliance as compliance_routes, providers as provider_routes, verification as verification_routes  # noqa: E402
+app.include_router(verification_routes.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
+app.include_router(compliance_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+# Crypto investment pools (docs/crypto-pools.md): simulated USDC pools on the same ledger. The operator routes are
+# gated by staff permissions like the compliance console; investor routes need simulated-module access.
+from .routers import crypto_pools as crypto_pool_routes  # noqa: E402
+app.include_router(crypto_pool_routes.admin_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(crypto_pool_routes.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
+app.include_router(provider_routes.public_router, prefix=settings.api_prefix)
+# Circle sandbox (testnet only): staff routes are permission-gated, the webhook authenticates by Circle's ECDSA signature.
+from .routers import circle as circle_routes  # noqa: E402
+app.include_router(circle_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(circle_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
 app.include_router(integrations.router, prefix=settings.api_prefix,

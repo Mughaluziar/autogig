@@ -37,7 +37,29 @@ export type PoolSummary = {
     advanceRateBps: number; feeBps: number; termDays: number; graceDays: number;
     investorShareBps: number; protectionShareBps: number; platformShareBps: number; liquidityReserveBps: number;
     protectionMaxCoverBps: number; protectionMaxCoverCents: number; protectionPremiumBps: number; protectionTermDays: number;
+    /** The three protection tiers from the active (provisional) configuration. */
+    protectionTiers?: TierPolicy[];
+    /** Early-payment terms by risk grade from the active configuration (grade E is never eligible). */
+    advanceGrades?: Record<"A" | "B" | "C" | "D", { advanceRateBps: number; feeBps: number }>;
+    configVersion?: number;
   };
+};
+
+export type ProtectionTier = "basic" | "full" | "high_risk";
+export type TierPolicy = {
+  tier: ProtectionTier; label: string; minBps: number; maxBps: number; maxCoverBps: number; maxCoverCents: number;
+  termDays: number; waitingDays: number; perils: string[];
+};
+/** One tier as offered for a specific order (GET /api/capital/protection/quote). */
+export type TierOffer = {
+  tier: ProtectionTier; label: string; available: boolean; reason: string; premium_bps: number; band: [number, number];
+  max_cover_cents: number; premium_cents: number; max_cover_bps: number; perils: string[]; term_days: number;
+  waiting_days: number;
+};
+export type RiskFactor = { code: string; label: string; points: number };
+export type ProtectionQuote = {
+  order: Order; eligible: boolean; reasons: string[]; score: number; factors: RiskFactor[]; highRisk: boolean;
+  tiers: TierOffer[]; configVersion: number; closesAt: string | null;
 };
 
 export type Overview = { settlement: "simulated"; profile: CapitalProfile; pool: PoolSummary };
@@ -47,7 +69,11 @@ export type InvestorPosition = {
   settlement: "simulated"; reasons: string[];
 };
 
-export type Underwriting = { eligible: boolean; reasons: string[]; orderCents: number; maxPrincipalCents: number; feeBps: number };
+export type Underwriting = {
+  eligible: boolean; reasons: string[]; orderCents: number; maxPrincipalCents: number; feeBps: number;
+  advanceRateBps?: number;
+  risk?: { score: number; grade: "A" | "B" | "C" | "D" | "E"; factors: RiskFactor[]; level: number; configVersion: number };
+};
 export type EligibleRow = { order: Order; underwriting: Underwriting; covered: boolean; coverClosesAt: string | null };
 
 /** A new order still inside its protection window (GET /api/capital/coverages/offers). */
@@ -61,9 +87,14 @@ export type CoverOffer = {
   premiumCents: number;
   premiumBps: number;
   termDays: number;
+  /** The tier the prompt leads with: Full, or High-risk for a high-risk order. */
+  tier?: ProtectionTier;
+  tierLabel?: string;
 };
 
-export type AdvanceStatus = "quoted" | "expired" | "disbursing" | "active" | "overdue" | "repaid" | "covered" | "defaulted" | "cancelled";
+export type AdvanceStatus = "quoted" | "expired" | "pending_approval" | "declined" | "withdrawn" | "disbursing" | "active"
+  | "overdue" | "repaid" | "covered" | "defaulted" | "cancelled";
+export type ApprovalRoute = { route: "auto" | "manual"; required: 1 | 2; reasons: string[] };
 export type Advance = {
   id: string; orderId: string; platform: string; orderExternalId: string | null; orderTitle: string | null;
   orderCents: number; currency: string; principalCents: number; feeCents: number;
@@ -74,12 +105,39 @@ export type Advance = {
   principalDueCents: number; feeDueCents: number; totalDueCents: number; createdAt: string; settlement: "simulated";
   /** Set when the early payment was received in the Autopilot balance instead of the bank. */
   payoutTo?: "usd_balance" | "usdc_balance";
+  feeBps?: number; advanceRateBps?: number;
+  risk?: { score: number; grade: string; factors: RiskFactor[]; level: number };
+  approvalRoute?: ApprovalRoute; approvalId?: string; declineNote?: string;
+  repayments?: { id: string; amountCents: number; principalCents: number; feeCents: number; source?: "external" | "wallet"; at: string }[];
+};
+
+/** GET /api/capital/advances/{id}: where an early payment stands against its due date. */
+export type AdvanceDetail = {
+  advance: Advance;
+  stage: "upcoming" | "due_soon" | "grace" | "overdue" | "defaulted" | "settled" | string;
+  dueAt: string | null; graceEndsAt: string | null; daysToDue: number; daysOverdue: number;
+  principalDueCents: number; feeDueCents: number; repaidCents: number; totalCents: number;
+  ledger: { seq: number; at: string; kind: string; memo: string }[];
+  approval: { id: string; status: string; required: number; approvals: number;
+    decisions: { decision: "approve" | "reject"; note: string; at: string }[] } | null;
+  timeline: { seq: number; at: string; action: string; actorKind: string; detail: Record<string, unknown> }[];
 };
 
 export type Coverage = {
   id: string; orderId: string; kind: "advance" | "standalone"; advanceId: string | null; platform: string;
   orderTitle: string | null; coveredCents: number; premiumCents: number;
   status: "active" | "claimed" | "paid" | "expired"; startsAt: string; endsAt: string | null; createdAt: string;
+  tier?: ProtectionTier; tierLabel?: string; premiumBps?: number; perils?: string[]; waitingDays?: number; configVersion?: number;
+};
+
+export type DisputeKind = "claim_decision" | "payout_amount" | "project";
+export type Dispute = {
+  id: string; kind: DisputeKind;
+  status: "open" | "under_review" | "awaiting_platform" | "awaiting_approval" | "resolved" | "withdrawn";
+  claimId: string | null; coverageId: string; orderId: string; platform: string; orderTitle: string | null;
+  reason: string; dueAt: string; createdAt: string; openedBy: "member" | "system";
+  messages: { role: "member" | "staff" | "system"; author: string; text: string; at: string }[];
+  resolution?: { outcome: "upheld" | "overturned" | "closed"; note: string; at: string; amountCents?: number; paidCents?: number };
 };
 
 export type Claim = {
@@ -88,7 +146,7 @@ export type Claim = {
   status: "eligible" | "waiting" | "ineligible" | "paying" | "paid" | "denied";
   reason: string; amountCents: number; paidCents: number; payoutCents?: number; shortfallCents?: number;
   lossEvent: { to: string; at: string; source: string } | null; openedBy: "user" | "system";
-  reviewNote?: string; createdAt: string; userId?: string;
+  reviewNote?: string; createdAt: string; userId?: string; approvalId?: string; reviewedAt?: string; paidAt?: string;
 };
 
 export const usd = (cents: number | null | undefined) =>
@@ -115,6 +173,9 @@ export const newIdempotencyKey = () =>
 export const ADVANCE_LABELS: Record<AdvanceStatus, { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "default" }> = {
   quoted: { label: "Quoted", variant: "secondary" },
   expired: { label: "Expired", variant: "secondary" },
+  pending_approval: { label: "Waiting for approval", variant: "warning" },
+  declined: { label: "Declined", variant: "destructive" },
+  withdrawn: { label: "Withdrawn", variant: "secondary" },
   disbursing: { label: "Sending", variant: "warning" },
   active: { label: "Active", variant: "default" },
   overdue: { label: "Overdue", variant: "warning" },
@@ -131,6 +192,7 @@ export type CapitalData = {
   advances: Advance[];
   coverages: Coverage[];
   claims: Claim[];
+  disputes: Dispute[];
   loaded: boolean;
   refresh: () => void;
 };
@@ -139,7 +201,7 @@ export type CapitalData = {
 export function useCapitalData(sections: { freelancer?: boolean; investor?: boolean }): CapitalData {
   const [tick, setTick] = React.useState(0);
   const [data, setData] = React.useState<Omit<CapitalData, "refresh">>({
-    overview: null, position: null, orders: [], advances: [], coverages: [], claims: [], loaded: !API_URL,
+    overview: null, position: null, orders: [], advances: [], coverages: [], claims: [], disputes: [], loaded: !API_URL,
   });
   const { freelancer, investor } = sections;
   React.useEffect(() => {
@@ -152,11 +214,12 @@ export function useCapitalData(sections: { freelancer?: boolean; investor?: bool
       freelancer ? apiGet<Advance[]>("/api/capital/advances") : Promise.resolve(null),
       freelancer ? apiGet<Coverage[]>("/api/capital/coverages") : Promise.resolve(null),
       freelancer ? apiGet<Claim[]>("/api/capital/claims") : Promise.resolve(null),
-    ]).then(([overview, position, orders, advances, coverages, claims]) => {
+      freelancer ? apiGet<Dispute[]>("/api/capital/disputes") : Promise.resolve(null),
+    ]).then(([overview, position, orders, advances, coverages, claims, disputes]) => {
       if (cancelled) return;
       setData({
         overview, position, orders: orders ?? [], advances: advances ?? [], coverages: coverages ?? [],
-        claims: claims ?? [], loaded: true,
+        claims: claims ?? [], disputes: disputes ?? [], loaded: true,
       });
     });
     return () => { cancelled = true; };
@@ -164,3 +227,19 @@ export function useCapitalData(sections: { freelancer?: boolean; investor?: bool
   const refresh = React.useCallback(() => setTick((t) => t + 1), []);
   return { ...data, refresh };
 }
+
+export const PERIL_LABELS: Record<string, string> = { cancelled: "Client cancellation", refunded: "Refund to the client" };
+
+export const DISPUTE_LABELS: Record<Dispute["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "default" }> = {
+  open: { label: "Open", variant: "warning" },
+  under_review: { label: "Under review", variant: "warning" },
+  awaiting_platform: { label: "Waiting for the platform", variant: "secondary" },
+  awaiting_approval: { label: "Decision being approved", variant: "warning" },
+  resolved: { label: "Resolved", variant: "success" },
+  withdrawn: { label: "Withdrawn", variant: "secondary" },
+};
+
+/** Server error body → one readable line. */
+export type ApiDetail = { detail?: string; reasons?: string[]; problems?: string[] };
+export const describeError = (d?: ApiDetail | null) =>
+  [d?.detail, ...(d?.reasons ?? []), ...(d?.problems ?? [])].filter(Boolean).join(" ");

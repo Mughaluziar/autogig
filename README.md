@@ -79,6 +79,16 @@ is observable/controllable from the dashboard.
 | **Gig posting** | Builds and saves reusable drafts with copy controls and editor links. | Publishing or updating gigs is done manually on each platform. |
 | **Account/email creation** | Provides official signup links and per-user setup checklists for 46 platforms. | The app does not create third-party accounts or email inboxes; users complete registration and verification themselves. |
 
+**Finance compliance (simulated, provisional terms):** risk-graded cash advances with an approval workflow and repayment
+tracking, three-tier project protection with claims and disputes, identity/background/credit/bank/income verification,
+a provider-ready payment and card integration layer (outbox, signed webhooks), and a staff compliance console with
+separation of duties and a hash-chained audit log. See [`docs/finance-compliance.md`](docs/finance-compliance.md).
+
+**Crypto investment pools (simulated USDC):** two pools with deposits from the USDC balance or a linked wallet (simulated
+confirmations), a withdrawal queue (review threshold, notice period, liquidity, first-in first-out) and investor payouts
+declared from realised income and approved by a second person. No USDC moves and no chain is contacted. See
+[`docs/crypto-pools.md`](docs/crypto-pools.md).
+
 Deployment steps for Vercel and Render are in [`docs/deployment.md`](docs/deployment.md); the pre-release checklist and `npm run qa` checks are in [`docs/launch-readiness.md`](docs/launch-readiness.md). The capability map covers 79 platforms (`lib/platforms.ts`). Platform-specific evidence and open approvals are tracked in [`docs/platform-matrix.md`](docs/platform-matrix.md).
 
 ### Backend quickstart

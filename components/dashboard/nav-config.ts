@@ -41,10 +41,15 @@ import {
   Landmark,
   Coins,
   HandCoins,
+  BadgeCheck,
+  Scale,
+  CircleDollarSign,
 } from "lucide-react";
 
 export type NavItem = {
   href: string; label: string; icon: LucideIcon; badge?: string; soon?: boolean; simulated?: boolean;
+  /** Shown only to accounts holding this compliance permission (owners hold all). */
+  permission?: string;
   /** Show a live count as the badge: "messages" = unread freelancer/agency messages (lib/messages.ts). */
   live?: "messages";
 };
@@ -95,6 +100,9 @@ export const adminNav: NavSection[] = [
       { href: "/dashboard/marketplace", label: "Marketplace", icon: Coins, simulated: true },
       { href: "/dashboard/capital", label: "Capital", icon: Landmark, simulated: true },
       { href: "/dashboard/credit", label: "Project credit", icon: HandCoins, simulated: true },
+      { href: "/dashboard/verification", label: "Verification", icon: BadgeCheck, simulated: true },
+      { href: "/dashboard/compliance", label: "Compliance", icon: Scale, permission: "compliance.view" },
+      { href: "/dashboard/crypto-pools", label: "Crypto pools", icon: CircleDollarSign, permission: "compliance.view" },
     ],
   },
   {
@@ -146,6 +154,7 @@ export const freelancerNav: NavSection[] = [
       { href: "/freelancer/earnings", label: "Earnings", icon: Wallet },
       { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
       { href: "/freelancer/credit", label: "Project credit", icon: HandCoins, simulated: true },
+      { href: "/freelancer/verification", label: "Verification", icon: BadgeCheck, simulated: true },
       { href: "/freelancer/profile", label: "My Profile", icon: User },
       { href: "/freelancer/your-data", label: "Account & data", icon: ShieldCheck },
     ],
@@ -164,10 +173,12 @@ export const investorNav: NavSection[] = [
     title: "Invest",
     items: [
       { href: "/investor", label: "Portfolio", icon: Landmark, simulated: true },
+      { href: "/investor/pools", label: "Crypto pools", icon: CircleDollarSign, simulated: true },
       { href: "/investor/marketplace", label: "Marketplace", icon: TrendingUp, simulated: true },
       { href: "/investor/credit", label: "Funding pool", icon: HandCoins, simulated: true },
       { href: "/investor/banking", label: "Banking", icon: Wallet, simulated: true },
       { href: "/investor/token", label: "Pool token", icon: Coins, simulated: true },
+      { href: "/investor/verification", label: "Verification", icon: BadgeCheck, simulated: true },
     ],
   },
   {

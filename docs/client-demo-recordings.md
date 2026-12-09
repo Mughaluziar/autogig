@@ -38,6 +38,9 @@ BASE=http://localhost:3100 API=http://127.0.0.1:8010 HOOK=qa-hook-secret node sc
 The seed refuses any non-local or non-test server. To start over, stop the API, start it again with a new
 `MONGODB_DB` name, and re-run the seed.
 
+For the crypto-pool demonstration (deposits, withdrawals and investor payouts in simulated USDC), use the same stack and
+`scripts/qa/crypto-pools-seed.mjs`; accounts and the walkthrough are in [`docs/crypto-pools.md`](crypto-pools.md#monday-demo).
+
 ## 2. Demo accounts (synthetic)
 
 Password for every account: `Demo-Synthetic-Pass-2026`. `*.example.test` addresses can't receive mail.

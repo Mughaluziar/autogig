@@ -29,9 +29,10 @@ class Policy:
     platform_share_bps: int = 1_000
     # Cash kept back from advances so investors can withdraw.
     liquidity_reserve_bps: int = 1_000
-    # Standalone protection
-    protection_max_cover_bps: int = 8_000    # up to 80% of the order value
-    protection_premium_bps: int = 400        # 4% of the covered amount
+    # Standalone protection: tiers, fee bands, cover limits and terms now live in the versioned configuration
+    # (compliance/finance_config.py). These describe the pre-tier single rate and are kept only for reference.
+    protection_max_cover_bps: int = 8_000
+    protection_premium_bps: int = 400
     protection_max_cover_cents: int = 2_000_00
     protection_term_days: int = 180
     # Standalone cover can only be bought this soon after an order arrives

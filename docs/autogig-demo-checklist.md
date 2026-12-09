@@ -21,6 +21,7 @@ platform is not production-ready. Use only synthetic accounts and test files. Do
 8. **Failure paths:** reject an offer on a second application (funds return); show an out-of-range amount; try repaying more than owed; open another freelancer's agreement URL (404).
 9. **Late/default:** the hourly job does this automatically; for the demo press "Run late / default checks" after changing the date, or explain it from the tests (`test_credit_jobs.py`). Show a defaulted agreement's write-off and the investor's negative simulated net.
 10. **Mobile:** repeat steps 1, 4 and 5 on a phone-width window.
+11. **Crypto pools (optional, simulated USDC):** seed with `scripts/qa/crypto-pools-seed.mjs` and follow the walkthrough in `docs/crypto-pools.md` (wallet deposit with simulated confirmations, a reviewed withdrawal waiting for liquidity, an investor payout approved by a second person).
 
 ## Things to say out loud
 - Fees are flat amounts, not annual rates; nothing here is advice, an offer, or a promised return.

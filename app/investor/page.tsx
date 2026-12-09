@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Landmark, Layers, Wallet } from "lucide-react";
+import { ArrowRight, CircleDollarSign, Landmark, Layers, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { API_URL } from "@/lib/api";
 import { useCapitalData } from "@/lib/capital";
 
 const NEXT = [
+  { href: "/investor/pools", icon: CircleDollarSign, title: "Crypto pools", desc: "USDC pools with deposits, a withdrawal queue and payouts from realised income." },
   { href: "/investor/marketplace", icon: Layers, title: "Marketplace", desc: "Back verified freelancers and agencies, or the whole platform through the Index." },
   { href: "/investor/marketplace/portfolio", icon: Landmark, title: "Investment portfolio", desc: "Positions, distributions received and where your risk sits." },
   { href: "/investor/banking", icon: Wallet, title: "Banking", desc: "Link a bank, add money to invest and withdraw distributions." },
@@ -33,8 +34,8 @@ export default function InvestorHome() {
         <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
       ) : (
         <>
-          <VerificationCard profile={profile} defaultRoles={["investor"]} onSaved={data.refresh} />
-          <div className="mb-6 grid gap-3 sm:grid-cols-3">
+          <VerificationCard profile={profile} defaultRoles={["investor"]} onSaved={data.refresh} verificationHref="/investor/verification" />
+          <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {NEXT.map(({ href, icon: Icon, title, desc }) => (
               <Link key={href} href={href} className="panel group flex flex-col p-4 transition-colors hover:border-primary/50">
                 <Icon className="size-5 text-primary" />

@@ -53,14 +53,19 @@ export function DashboardShell({
   // Demo-data pages stay visible as a roadmap but are marked "Soon".
   // Banking, Marketplace, Capital and Token are simulated demonstrations: the server decides who may open them.
   const hideSimulated = !demoMode && user?.modules?.simulated === false;
+  // Compliance areas are listed only for staff holding the permission (the server enforces it on every route).
+  const permissions = user?.owner ? null : new Set(user?.permissions ?? []);
+  const permissionKey = user?.owner ? "owner" : (user?.permissions ?? []).join(",");
   const nav = React.useMemo(
     () => (demoMode ? navItems : navItems.map((section) => ({
       ...section,
       items: section.items
         .filter((item) => !(hideSimulated && item.simulated))
+        .filter((item) => !item.permission || permissions === null || permissions.has(item.permission))
         .map((item) => (isDemoOnlyRoute(item.href) ? { ...item, soon: true } : item)),
     }))).filter((section) => section.items.length > 0),
-    [navItems, demoMode, hideSimulated]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [navItems, demoMode, hideSimulated, permissionKey]
   );
   const comingSoon = !demoMode && isDemoOnlyRoute(pathname);
   // Live badges (unread messages) on the items that ask for one.
@@ -149,6 +154,7 @@ export function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   title={item.soon ? `${item.label} (coming soon)` : item.label}
                   className={cn(
                     "relative flex size-10 items-center justify-center rounded-xl transition-all",
@@ -214,7 +220,7 @@ export function DashboardShell({
             {navQuery.trim() && (
               <div className="absolute inset-x-0 top-full z-50 mt-1 rounded-md border bg-popover p-1 shadow-lg">
                 {navMatches.length ? navMatches.map((item) => (
-                  <Link key={item.href} href={item.href} onClick={() => setNavQuery("")}
+                  <Link key={item.href} href={item.href} prefetch={false} onClick={() => setNavQuery("")}
                     className="block rounded px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
                     {item.label}
                   </Link>
@@ -399,6 +405,7 @@ function NavGroup({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={false}
             onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
