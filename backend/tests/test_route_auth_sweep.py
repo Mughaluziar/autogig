@@ -19,7 +19,7 @@ PUBLIC = {
     ("GET", "/api/pay/{token}"), ("POST", "/api/pay/{token}/checkout"),          # invoice link token
     ("POST", "/api/team/invite-preview"),                                          # invite token
     ("POST", "/api/inbox/inbound"), ("POST", "/api/orders/webhooks/nango"), ("POST", "/api/payments/stripe/webhook"),  # secrets/signatures
-    ("POST", "/api/providers/webhooks/{provider}"),                                # HMAC signature per provider
+    ("POST", "/api/providers/webhooks/{provider}"), ("POST", "/api/circle/webhook"),                                # HMAC signature per provider
 }
 
 

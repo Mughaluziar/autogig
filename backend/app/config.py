@@ -239,6 +239,13 @@ class Settings(BaseSettings):
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None
     payments_crypto_enabled: bool = False
+    # Circle SANDBOX (docs/circle-sandbox.md): developer-controlled wallets and USDC on Base Sepolia only. Backend secrets:
+    # never a NEXT_PUBLIC_ variable, never logged. A key that isn't a sandbox key (TEST_API_KEY:...) is refused at
+    # startup in every environment, so real-money operations cannot be switched on by configuration.
+    circle_api_key: str | None = None
+    circle_entity_secret: str | None = None        # 32-byte hex, registered once with Circle; needed to create wallets and transfer
+    circle_wallet_set_id: str | None = None
+    circle_max_transfer_usdc: int = 25             # hard cap per testnet transfer
     # Public frontend origin for Stripe's return URLs; blank means the first
     # CORS origin.
     public_site_url: str = ""
@@ -336,6 +343,8 @@ class Settings(BaseSettings):
             problems.append("STRIPE_SECRET_KEY must remain unset or use Stripe test mode for this release.")
         if self.payments_crypto_enabled:
             problems.append("PAYMENTS_CRYPTO_ENABLED must remain false for this release.")
+        if (self.circle_api_key or "").strip() and not (self.circle_api_key or "").strip().startswith("TEST_API_KEY:"):
+            problems.append("CIRCLE_API_KEY must be a Circle sandbox key (TEST_API_KEY:...); live keys are refused for this release.")
         if self.token_mainnet_enabled:
             problems.append("TOKEN_MAINNET_ENABLED must remain false for this release.")
         if not self.finance_dual_control:

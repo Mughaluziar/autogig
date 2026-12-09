@@ -231,6 +231,10 @@ from .routers import crypto_pools as crypto_pool_routes  # noqa: E402
 app.include_router(crypto_pool_routes.admin_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(crypto_pool_routes.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
 app.include_router(provider_routes.public_router, prefix=settings.api_prefix)
+# Circle sandbox (testnet only): staff routes are permission-gated, the webhook authenticates by Circle's ECDSA signature.
+from .routers import circle as circle_routes  # noqa: E402
+app.include_router(circle_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(circle_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
 app.include_router(integrations.router, prefix=settings.api_prefix,
