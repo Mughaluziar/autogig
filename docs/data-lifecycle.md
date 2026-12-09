@@ -111,6 +111,16 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `crypto_pool_withdrawals` | yes | **Kept, wallet removed** | Simulated pool withdrawals (ledger consistency); the linked wallet and the reviewer's note are removed. An open withdrawal blocks deletion. |
 | `crypto_pool_payouts` | no | **Kept** | Payout records: per-holder ids and amounts, no names; financial records like the ledger they mirror. |
 | `crypto_pool_allocations` | no | Not applicable | Operator records of pool capital deployed and returned; no investor data. |
+| `verification_checks` | yes | Kept | Identity/credit/bank verification results (statuses and reasons, no documents). Kept as compliance evidence until the retention period is decided by counsel. |
+| `verification_consents` | yes | Kept | Records of the disclosure each person consented to before a check. Kept as proof of consent. |
+| `compliance_flags` | yes | Kept | Risk flags raised on the person's activity. Kept as compliance records. |
+| `protection_disputes` | yes | Kept | Protection-fund claim disputes. Kept with the ledger entries they relate to. |
+| `provider_operations` | yes | Kept | Simulated provider operations (transfers, payouts) tied to a person; kept with the ledger. |
+| `compliance_approvals` | yes | Kept | Dual-control approval requests about a person's money; kept as compliance records. |
+| `finance_config_versions` | no | Not applicable | Versioned finance settings; no investor data. |
+| `provider_events` | no | Not applicable | Provider webhook ids and results; no personal data. |
+| `circle_events` | no | Not applicable | Circle sandbox notification ids; no personal data. |
+| `circle_transactions` | no | Not applicable | Confirmed Circle sandbox testnet transactions; public chain data. |
 | `credit_applications` | yes | **Kept, name removed** | Simulated project-credit applications; the title, description and applicant contact fields are replaced. |
 | `credit_agreements` | yes | **Kept, name removed** | Simulated credit agreements and their repayment schedule (ledger consistency). |
 | `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). |
