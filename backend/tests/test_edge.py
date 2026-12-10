@@ -241,3 +241,9 @@ def test_required_edge_proof_fails_closed_if_nonce_store_is_unavailable(client, 
 
     assert response.status_code == 503
     assert "private database host" not in response.text
+
+
+def test_secret_with_trailing_whitespace_still_verifies(monkeypatch):
+    """The website trims EDGE_SHARED_SECRET before signing; a stored value with a trailing newline must still match."""
+    monkeypatch.setattr(get_settings(), "edge_shared_secret", SECRET + "\n")
+    assert edge._secrets() == [SECRET]

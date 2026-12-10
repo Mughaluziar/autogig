@@ -43,7 +43,7 @@ def sign(secret: str, ts: str, method: str, path: str, ip: str, nonce: str = "")
 
 def _secrets() -> list[str]:
     s = get_settings()
-    return [v for v in (s.edge_shared_secret, s.edge_shared_secret_previous) if v and v.strip()]
+    return [v.strip() for v in (s.edge_shared_secret, s.edge_shared_secret_previous) if v and v.strip()]  # the website trims its copy too
 
 
 def verify(request: Request, now: float | None = None) -> tuple[bool, str]:
