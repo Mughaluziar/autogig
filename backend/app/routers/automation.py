@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from .. import repo
 from ..auth import current_user, is_owner
@@ -112,13 +112,38 @@ async def list_jobs(user: dict = Depends(current_user)):
     return await repo.list_for("automation_jobs", user["id"])
 
 
+_KINDS = {"auto_apply", "post_gig", "send_message", "custom"}
+
+
 class JobBody(BaseModel):
-    kind: str = "custom"            # auto_apply | post_gig | send_message | custom
-    platform: str = ""
-    title: str = ""                 # human label, e.g. the job/gig title
-    url: str = ""
-    instructions: str = ""
-    fields: dict = {}
+    kind: str = Field("custom", max_length=32)   # auto_apply | post_gig | send_message | custom
+    platform: str = Field("", max_length=64)
+    title: str = Field("", max_length=200)       # human label, e.g. the job/gig title
+    url: str = Field("", max_length=2048)
+    instructions: str = Field("", max_length=8000)
+    fields: dict = Field(default_factory=dict)
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v: str) -> str:
+        if v not in _KINDS:
+            raise ValueError(f"kind must be one of {sorted(_KINDS)}")
+        return v
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        # Only public http(s) pages: never file:, javascript:, data: or a bare host the worker could resolve internally.
+        if v and urlparse(v).scheme not in ("http", "https"):
+            raise ValueError("url must start with http:// or https://")
+        return v
+
+    @field_validator("fields")
+    @classmethod
+    def _fields(cls, v: dict) -> dict:
+        if len(v) > 40 or len(str(v)) > 20000:
+            raise ValueError("fields is too large")
+        return v
 
 
 def _targets_upwork(body: "JobBody") -> bool:

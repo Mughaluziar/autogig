@@ -229,3 +229,14 @@ def test_nango_can_never_be_used_for_upwork(monkeypatch):
 def test_no_upwork_api_settings_remain():
     names = {n for n in type(get_settings()).model_fields if n.startswith("upwork")}
     assert names == set()
+
+
+def test_automation_job_input_is_validated(client):
+    admin = bearer(signup(client, email="agency@example.com")["token"])
+    bad = [{"url": "file:///etc/passwd"}, {"url": "javascript:alert(1)"}, {"kind": "rm_rf"},
+           {"instructions": "x" * 8001}, {"title": "t" * 201}, {"fields": {str(i): i for i in range(41)}}]
+    for extra in bad:
+        res = client.post("/api/automation/jobs", headers=admin, json={"platform": "Fiverr", **extra})
+        assert res.status_code == 422, extra
+    ok = client.post("/api/automation/jobs", headers=admin, json={"platform": "Fiverr", "url": "https://www.fiverr.com/x"})
+    assert ok.status_code == 200
