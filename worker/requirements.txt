@@ -5,3 +5,4 @@ pydantic==2.9.2
 # worker runs in simulation mode so the queue/approval flow still works.
 browser-use==0.1.40
 playwright==1.47.0
+httpx==0.28.1

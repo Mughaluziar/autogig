@@ -170,6 +170,16 @@ async def update(coll: str, user_id: str, item_id: str, fields: dict, *, expect:
     return _public(doc) if doc else None
 
 
+async def delete(coll: str, user_id: str, item_id: str) -> bool:
+    if not db.enabled():
+        for d in _mem_lists[coll]:
+            if d["id"] == item_id and d["user_id"] == user_id:
+                _mem_lists[coll].remove(d)
+                return True
+        return False
+    return (await db._get_db()[coll].delete_one({"_id": item_id, "user_id": user_id})).deleted_count == 1
+
+
 async def update_all(coll: str, user_id: str, fields: dict) -> None:
     if not db.enabled():
         for d in _mem_lists[coll]:
