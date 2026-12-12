@@ -13,7 +13,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-12 text-center">
+    <div className="flex animate-fade-in flex-col items-center justify-center rounded-xl border border-dashed p-12 text-center">
       <div className="mb-3 rounded-full bg-muted p-3 text-muted-foreground">
         {icon ?? <Inbox className="size-6" />}
       </div>

@@ -22,8 +22,8 @@ export function Dialog({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
-      <div className="relative z-10 w-full max-h-[92dvh] animate-fade-in overflow-y-auto rounded-t-2xl border bg-card p-5 shadow-xl sm:max-w-lg sm:rounded-xl sm:p-6">
+      <div className="absolute inset-0 animate-fade-in bg-black/50 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
+      <div className="relative z-10 w-full max-h-[92dvh] animate-slide-up overflow-y-auto rounded-t-2xl border bg-card p-5 shadow-xl sm:max-w-lg sm:animate-scale-in sm:rounded-xl sm:p-6">
         <button
           onClick={() => onOpenChange(false)}
           aria-label="Close"
