@@ -250,7 +250,7 @@ def test_a_denied_claim_can_be_appealed_and_overturned_by_someone_else(client, o
     url = f"/api/compliance/disputes/{dispute['id']}"
     client.post(f"{url}/messages", headers=resolver, json={"text": "Please share the platform's cancellation notice."})
     mine = client.get(f"/api/capital/disputes/{dispute['id']}", headers=fl).json()
-    assert mine["status"] == "under_review" and mine["messages"][1]["author"] == "Autopilot reviewer"
+    assert mine["status"] == "under_review" and mine["messages"][1]["author"] == "AutoGig reviewer"
     assert "resolver@example.com" not in str(mine)
     decision = {"outcome": "overturned", "note": "The platform shows a client-initiated cancellation: a covered loss."}
     assert client.post(f"{url}/resolve", headers=denier, json=decision).status_code == 403   # decided the original

@@ -27,7 +27,7 @@ export function DisclosureSettings() {
         <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> AI disclosure line</CardTitle>
         <CardDescription>
           Replies drafted by the AI (including persona drafts) are shown to you to review and edit. When you copy one to send it,
-          this line is added so the recipient knows AI helped. Autopilot never sends messages for you, and there is no setting that hides AI use.
+          this line is added so the recipient knows AI helped. AutoGig never sends messages for you, and there is no setting that hides AI use.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

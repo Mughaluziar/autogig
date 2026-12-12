@@ -27,7 +27,7 @@ export function RoleGate({ children }: { children: React.ReactNode }) {
           </span>
           <h1 className="text-xl font-bold">This area is by invitation</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Banking, Marketplace, Capital and the pool token are demonstrations that record entries in Autopilot&apos;s own
+            Banking, Marketplace, Capital and the pool token are demonstrations that record entries in AutoGig&apos;s own
             ledger. They are not financial services and no real money moves. They are open only to accounts invited to a
             demonstration.
           </p>

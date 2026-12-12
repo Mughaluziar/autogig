@@ -48,7 +48,7 @@ export function InvestPanel({
   const banking = useBankingOverview();
   const [deposit, setDeposit] = React.useState("");
   const [withdraw, setWithdraw] = React.useState("");
-  // Where the money comes from / goes to: the Autopilot USD balance, or outside (the original simulated deposit).
+  // Where the money comes from / goes to: the AutoGig USD balance, or outside (the original simulated deposit).
   const [route, setRoute] = React.useState<"wallet" | "external">("external");
   const [busy, setBusy] = React.useState<"deposit" | "withdraw" | "all" | null>(null);
   // One key per typed amount: a double-click or retry can't post twice.
@@ -118,11 +118,11 @@ export function InvestPanel({
             <div className="space-y-1.5">
               <Label htmlFor="route">Money comes from and goes back to</Label>
               <Select id="route" value={route} onChange={(e) => setRoute(e.target.value as "wallet" | "external")}>
-                <option value="external">Outside Autopilot (simulated deposit)</option>
-                <option value="wallet">Autopilot USD balance{walletCents != null ? ` · ${usd(walletCents)} available` : ""}</option>
+                <option value="external">Outside AutoGig (simulated deposit)</option>
+                <option value="wallet">AutoGig USD balance{walletCents != null ? ` · ${usd(walletCents)} available` : ""}</option>
               </Select>
               {viaWallet && walletCents === 0 && (
-                <p className="text-xs text-muted-foreground">Your Autopilot balance is empty: add money in Banking first.</p>
+                <p className="text-xs text-muted-foreground">Your AutoGig balance is empty: add money in Banking first.</p>
               )}
             </div>
             <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void act("deposit"); }}>

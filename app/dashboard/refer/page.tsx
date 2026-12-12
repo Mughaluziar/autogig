@@ -26,14 +26,14 @@ export default function ReferPage() {
   const daysLeft = growth ? trialDaysLeft(growth) : TRIAL_BASE_DAYS;
   const extended = growth ? trialExtended(growth) : false;
   const expired = daysLeft <= 0;
-  const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://autopilotv2.vercel.app"}/signup?ref=${growth?.referralCode ?? ""}`;
+  const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://autogig-pi.vercel.app"}/signup?ref=${growth?.referralCode ?? ""}`;
 
   const copy = async (text: string, label: string) => {
     try { await navigator.clipboard.writeText(text); toast({ title: `${label} copied`, variant: "success" }); }
     catch { toast({ title: "Copy blocked by browser" }); }
   };
 
-  const shareText = `I'm using Autopilot — AI that finds freelance gigs and drafts proposals I review and send. Try it with my link:`;
+  const shareText = `I'm using AutoGig — AI that finds freelance gigs and drafts proposals I review and send. Try it with my link:`;
   const share = (channel: string, url?: string) => {
     const res = demo?.recordShare(channel);
     toast({
@@ -81,7 +81,7 @@ export default function ReferPage() {
     <>
       <PageHeader
         title="Refer & Extend"
-        description="Share Autopilot, grow your trial, and track every friend who joins through your link."
+        description="Share AutoGig, grow your trial, and track every friend who joins through your link."
       />
 
       <div className="grid gap-4 lg:grid-cols-5">
@@ -116,7 +116,7 @@ export default function ReferPage() {
                   <Timer className="size-4 text-primary" /> Get 4 more days
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Share Autopilot once or refer one friend — your trial extends automatically.
+                  Share AutoGig once or refer one friend — your trial extends automatically.
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   {shareButtons.map((s: any) => (

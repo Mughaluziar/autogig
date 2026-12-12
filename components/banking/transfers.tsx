@@ -41,7 +41,7 @@ export function TransfersView({ base, full }: { base: string; full: boolean }) {
   const refresh = () => { overview.refresh(); history.refresh(); };
   return (
     <Frame kind="banking" links={bankingLinks(base, { full })} title="Move money"
-      description="Add money from your bank, withdraw, convert between USD and USDC, move USDC to and from your own wallets, or pay another Autopilot member.">
+      description="Add money from your bank, withdraw, convert between USD and USDC, move USDC to and from your own wallets, or pay another AutoGig member.">
       {!overview.loaded ? <Loading /> : !overview.data ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load your balances. Refresh to try again.</p>
       ) : (

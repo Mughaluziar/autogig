@@ -70,7 +70,7 @@ export default function PlanPage() {
   };
 
   const statusLine = () => {
-    if (!paid) return "Free forever. Upgrade when Autopilot pays for itself.";
+    if (!paid) return "Free forever. Upgrade when AutoGig pays for itself.";
     if (!sub) return DEMO_MODE ? "Demo plan, nothing is billed." : "Active";
     if (sub.status === "trialing") return `Free trial${sub.trialEnd ? ` · first charge ${fmtDate(sub.trialEnd)}` : ""}${sub.cancelAtPeriodEnd ? " · cancels before then" : ""}`;
     if (sub.cancelAtPeriodEnd) return `Cancels ${fmtDate(sub.currentPeriodEnd)}`;

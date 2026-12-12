@@ -106,7 +106,7 @@ export default function BiddingPage() {
             <CardContent className="space-y-3 p-6 text-sm">
               <p className="font-semibold">Upwork works from your job-alert emails</p>
               <p className="text-muted-foreground">
-                Autopilot never connects to your Upwork account. Forward Upwork&apos;s job alerts to your Autopilot address (or paste one in),
+                AutoGig never connects to your Upwork account. Forward Upwork&apos;s job alerts to your AutoGig address (or paste one in),
                 and the jobs appear in Gigs with an AI-drafted proposal you review, edit and submit yourself on Upwork.
               </p>
               <Button asChild variant="gradient"><Link href="/dashboard/gigs">Open Gigs</Link></Button>

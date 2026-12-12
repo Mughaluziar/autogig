@@ -99,7 +99,7 @@ export function FinancingView({ base, accountsHref }: { base: string; accountsHr
               </section>
               <section className="panel space-y-2 p-5 text-xs text-muted-foreground">
                 <p className="flex gap-2"><ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" /> Applying doesn&apos;t affect your credit score. A partner may run a credit check only with your separate consent.</p>
-                <p className="flex gap-2"><BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-primary" /> Financing is provided by licensed lending partners, subject to approval. Autopilot doesn&apos;t lend this money itself.</p>
+                <p className="flex gap-2"><BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-primary" /> Financing is provided by licensed lending partners, subject to approval. AutoGig doesn&apos;t lend this money itself.</p>
               </section>
               {(apps.data ?? []).length > 0 && (
                 <section className="panel p-0">

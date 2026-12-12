@@ -18,7 +18,7 @@
   bank_transfers     deposits, withdrawals, conversions, crypto sends
   financing_applications  business-financing applications for partner review
   crypto_addresses   the user's own external wallets (Base) for USDC sends and receipts
-  debit_cards        simulated virtual debit cards on the Autopilot USD balance
+  debit_cards        simulated virtual debit cards on the AutoGig USD balance
   card_transactions  card authorizations (approved, declined, refunded)
   credit_*           AutoGig project-credit prototype (contributions, contribution withdrawals, applications,
                      agreements, private documents, append-only audit)

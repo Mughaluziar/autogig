@@ -21,7 +21,7 @@ async function role(email, kind, routes, viewport = { width: 1280, height: 860 }
   if (kind === 'investor') await page.getByRole('button', { name: /^Investor$/ }).click();
   await page.fill('#email', email);
   await page.fill('#password', PW);
-  await page.getByRole('button', { name: /^Sign in$/ }).click();
+  await page.getByRole('button', { name: /^Sign in with Email$/ }).click();
   await page.waitForURL((u) => u.pathname !== '/login', { timeout: 20000 });
   for (const [path, expected] of routes) {
     await page.goto(path, { waitUntil: 'domcontentloaded' });

@@ -1,4 +1,4 @@
-"""Autopilot Debit: a virtual debit card that spends the Autopilot USD balance. SIMULATED.
+"""AutoGig Debit: a virtual debit card that spends the AutoGig USD balance. SIMULATED.
 
 No card network or issuing bank is contacted, and no card number exists: a card is a record with the last four
 digits, an expiry month and the holder's verified legal name, never a full number or security code. Purchases are
@@ -45,7 +45,7 @@ DECLINE_TEXT = {
     "atm_disabled": "ATM withdrawals are switched off for this card.",
     "over_transaction_limit": "The amount is over the card's per-purchase limit.",
     "over_daily_limit": "The amount would go over the card's daily limit.",
-    "insufficient_funds": "Not enough in your Autopilot USD balance.",
+    "insufficient_funds": "Not enough in your AutoGig USD balance.",
 }
 
 
@@ -105,7 +105,7 @@ async def issue(user_id: str) -> dict:
         raise CapitalError("You already have a card. Cancel it to get a new one.", 409)
     await repo.log_activity(user_id, "Banking", f"Issued virtual debit card ••{card['last4']} (simulated)")
     await repo.notify(user_id, "Your virtual debit card is ready",
-                      f"Card ••{card['last4']} spends your Autopilot USD balance (simulated: no real card exists).", "success")
+                      f"Card ••{card['last4']} spends your AutoGig USD balance (simulated: no real card exists).", "success")
     return card
 
 

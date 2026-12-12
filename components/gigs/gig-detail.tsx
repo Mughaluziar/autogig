@@ -136,7 +136,7 @@ export function GigDetail({ id }: { id: string }) {
             <p className="text-sm font-semibold">About the client</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {listing.company}{listing.clientVerified ? " — payment method verified." : "."} Reviews, hire rate and total spend aren&apos;t shared with
-              {" "}Autopilot; check them on{" "}
+              {" "}AutoGig; check them on{" "}
               <a href={listing.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">{host || listing.source}</a> before you bid.
             </p>
           </section>

@@ -189,7 +189,7 @@ function ListingBody({ id, base }: { id: string; base: string }) {
                   )}
                   {l.status === "open" && (
                     <p className="text-xs text-muted-foreground">
-                      Funds go to your Autopilot balance when the raise fills, or when you accept it at {bps(l.minCloseBps ?? 5000)} or more.
+                      Funds go to your AutoGig balance when the raise fills, or when you accept it at {bps(l.minCloseBps ?? 5000)} or more.
                       A {bps(l.originationFeeBps ?? 200)} platform fee is taken at funding.
                     </p>
                   )}
@@ -207,7 +207,7 @@ function ListingBody({ id, base }: { id: string; base: string }) {
           </section>
           <section className="panel space-y-2 p-5 text-xs text-muted-foreground">
             <p className="flex items-start gap-2"><CalendarClock className="mt-0.5 size-3.5 shrink-0 text-primary" /> Money waits in escrow until the raise closes. If it falls short, everyone is refunded in full.</p>
-            <p className="flex items-start gap-2"><TrendingUp className="mt-0.5 size-3.5 shrink-0 text-primary" /> Repayments are split pro rata and land in your Autopilot balance.</p>
+            <p className="flex items-start gap-2"><TrendingUp className="mt-0.5 size-3.5 shrink-0 text-primary" /> Repayments are split pro rata and land in your AutoGig balance.</p>
           </section>
         </aside>
       </div>

@@ -49,7 +49,7 @@ export default function ApiKeysPage() {
     <>
       <PageHeader
         title="API keys"
-        description="Connect your own scripts, Zapier or a spreadsheet to Autopilot. Each key acts as you."
+        description="Connect your own scripts, Zapier or a spreadsheet to AutoGig. Each key acts as you."
         actions={SERVER_FEATURES && <Button variant="gradient" onClick={() => setCreateOpen(true)}><Plus className="size-4" /> Create key</Button>}
       />
       <SectionNav links={SECURITY_LINKS} />

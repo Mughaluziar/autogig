@@ -33,6 +33,7 @@ import { useEntity } from "@/lib/use-entity";
 import { useUnreadMessages } from "@/lib/messages";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CoverOfferPrompt } from "@/components/capital/cover-offer-prompt";
+import { PageTransition } from "@/components/page-transition";
 import { isDemoOnlyRoute, type NavSection } from "./nav-config";
 import { isSimulatedPath } from "@/lib/access";
 
@@ -120,7 +121,7 @@ export function DashboardShell({
           <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
             <Bot className="size-4" />
           </span>
-          Autopilot
+          AutoGig
         </Link>
       </div>
       <nav className="flex-1 space-y-5 overflow-y-auto p-4">
@@ -139,8 +140,8 @@ export function DashboardShell({
   // Compact icon rail — desktop. Radically slimmer than the old labeled sidebar.
   const IconRail = (
     <div className="flex h-full flex-col items-center py-3">
-      <Link href="/" title="Autopilot" className="mb-2">
-        <span className="glow-primary flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white">
+      <Link href="/" title="AutoGig" className="mb-2">
+        <span className="glow-primary animate-glow-pulse flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white">
           <Bot className="size-5" />
         </span>
       </Link>
@@ -157,9 +158,9 @@ export function DashboardShell({
                   prefetch={false}
                   title={item.soon ? `${item.label} (coming soon)` : item.label}
                   className={cn(
-                    "relative flex size-10 items-center justify-center rounded-xl transition-all",
+                    "relative flex size-10 items-center justify-center rounded-xl transition-all duration-200 hover:scale-105 active:scale-95",
                     active
-                      ? "bg-primary/15 text-primary ring-1 ring-primary/40"
+                      ? "bg-primary/15 text-primary ring-1 ring-primary/40 shadow-[0_0_12px_hsl(var(--primary)/0.5)]"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",
                     item.soon && !active && "opacity-50"
                   )}
@@ -183,14 +184,14 @@ export function DashboardShell({
   return (
     <div className="aurora flex h-screen overflow-hidden bg-background">
       {/* Desktop icon rail */}
-      <aside className="hidden w-[68px] shrink-0 border-r border-border/60 bg-card/50 backdrop-blur-xl lg:block">{IconRail}</aside>
+      <aside className="hidden w-[68px] shrink-0 border-r border-border/60 bg-gradient-to-b from-card/80 to-background/60 backdrop-blur-xl lg:block">{IconRail}</aside>
 
       {/* Mobile sidebar */}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
-          <aside className="absolute left-0 top-0 h-full w-64 bg-card shadow-xl">
-            <button className="absolute right-3 top-4 z-10" onClick={() => setOpen(false)}>
+          <div className="animate-fade-in absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="animate-drawer-in absolute left-0 top-0 h-full w-64 bg-card shadow-xl">
+            <button aria-label="Close navigation" className="absolute right-3 top-4 z-10 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setOpen(false)}>
               <X className="size-5" />
             </button>
             {SidebarContent}
@@ -201,7 +202,7 @@ export function DashboardShell({
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Topbar — floating glass */}
         <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-card/50 px-4 backdrop-blur-xl">
-          <button className="lg:hidden" onClick={() => setOpen(true)}>
+          <button aria-label="Open navigation" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden" onClick={() => setOpen(true)}>
             <Menu className="size-5" />
           </button>
 
@@ -218,7 +219,7 @@ export function DashboardShell({
               value={navQuery} onChange={(event) => setNavQuery(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Escape") setNavQuery(""); }} />
             {navQuery.trim() && (
-              <div className="absolute inset-x-0 top-full z-50 mt-1 rounded-md border bg-popover p-1 shadow-lg">
+              <div className="animate-scale-in absolute inset-x-0 top-full z-50 mt-1 rounded-md border bg-popover p-1 shadow-lg">
                 {navMatches.length ? navMatches.map((item) => (
                   <Link key={item.href} href={item.href} prefetch={false} onClick={() => setNavQuery("")}
                     className="block rounded px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
@@ -326,7 +327,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="flex-1 overflow-y-auto p-4 pb-24 md:p-6 md:pb-24">
           {demo?.conflict && !demoMode && (
             <div role="alert" className="mx-auto mb-4 flex max-w-7xl flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm">
               <AlertTriangle className="size-4 shrink-0 text-destructive" />
@@ -347,26 +348,28 @@ export function DashboardShell({
             <div role="note" data-testid="simulated-banner" className="mx-auto mb-4 flex max-w-7xl items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
-                <strong>Simulated demonstration.</strong> Banking, Marketplace, Capital and the pool token record entries in Autopilot&apos;s own ledger.
+                <strong>Simulated demonstration.</strong> Banking, Marketplace, Capital and the pool token record entries in AutoGig&apos;s own ledger.
                 They are not financial services, hold no money in escrow, and no real money moves. Nothing here is a bank, investment or insurance product.
               </span>
             </div>
           )}
-          <div className="mx-auto max-w-7xl animate-fade-in">
-            {comingSoon ? (
-              <EmptyState
-                title="Coming soon"
-                description="This section isn't built for live accounts yet, so it's switched off rather than showing made-up data. The freelancer pool, Upwork leads, orders and automation are live."
-                action={<Button variant="outline" onClick={() => router.push(pathname.startsWith("/freelancer") ? "/freelancer" : "/dashboard/command")}>Back to dashboard</Button>}
-              />
-            ) : !demoMode && !user ? (
-              // Not signed in (or the session is still being restored): never mount the page, so it
-              // can't fire data requests that would only come back 401. The redirect to login is above.
-              <div role="status" className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-primary" /></div>
-            ) : (
-              children
-            )}
-          </div>
+          <PageTransition>
+            <div className="mx-auto max-w-7xl">
+              {comingSoon ? (
+                <EmptyState
+                  title="Coming soon"
+                  description="This section isn't built for live accounts yet, so it's switched off rather than showing made-up data. The freelancer pool, Upwork leads, orders and automation are live."
+                  action={<Button variant="outline" onClick={() => router.push(pathname.startsWith("/freelancer") ? "/freelancer" : "/dashboard/command")}>Back to dashboard</Button>}
+                />
+              ) : !demoMode && !user ? (
+                // Not signed in (or the session is still being restored): never mount the page, so it
+                // can't fire data requests that would only come back 401. The redirect to login is above.
+                <div role="status" className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-primary" /></div>
+              ) : (
+                children
+              )}
+            </div>
+          </PageTransition>
         </main>
         <CoverOfferPrompt />
       </div>

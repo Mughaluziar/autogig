@@ -403,7 +403,7 @@ export function useAutoApply(listing: Listing | null, payload: () => { instructi
   const prepare = async () => {
     if (!listing) return;
     if (isUpwork(listing)) {
-      toast({ title: "Submit Upwork proposals yourself", description: "Copy the draft and send it on upwork.com. Autopilot never applies on Upwork for you." });
+      toast({ title: "Submit Upwork proposals yourself", description: "Copy the draft and send it on upwork.com. AutoGig never applies on Upwork for you." });
       return;
     }
     setBusy(true);

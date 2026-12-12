@@ -128,7 +128,7 @@ function FirstRun({ templates }: { templates: number }) {
         <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary/15 blur-3xl" />
         <h2 className="text-xl font-bold">Onboard every client the same, professional way</h2>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick a template, add the client, and Autopilot walks you through each step and keeps track of what&apos;s done. You send everything from your own
+          Pick a template, add the client, and AutoGig walks you through each step and keeps track of what&apos;s done. You send everything from your own
           email — clients don&apos;t need an account.
         </p>
         <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

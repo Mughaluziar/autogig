@@ -16,7 +16,7 @@ export function TreasuryNotice() {
     <div role="note" data-testid="treasury-sim-notice" className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs sm:px-4 sm:py-3 sm:text-sm">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
       <div>
-        <strong>Every figure here is simulated.</strong> These are balances in Autopilot&apos;s internal demo ledger. No real money is held,
+        <strong>Every figure here is simulated.</strong> These are balances in AutoGig&apos;s internal demo ledger. No real money is held,
         received or paid out, and none of these figures may be reported as real funds.
       </div>
     </div>

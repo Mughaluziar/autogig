@@ -13,7 +13,7 @@ export function ManualSubmitNotice({ url, className }: { url?: string; className
         <p className="font-semibold">You submit this one yourself</p>
         <p className="text-xs text-muted-foreground">
           Review and edit the draft, copy it, then paste it into the proposal form on Upwork and send it from your own account.
-          Autopilot never logs in to Upwork, never stores your Upwork password or cookies, and never submits a proposal for you.
+          AutoGig never logs in to Upwork, never stores your Upwork password or cookies, and never submits a proposal for you.
         </p>
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">

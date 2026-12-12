@@ -26,6 +26,8 @@ import os
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
+import urlsafety
+
 app = FastAPI(title="Autopilot Automation Worker", version="0.1.0")
 
 
@@ -145,6 +147,12 @@ async def run(body: RunBody, x_worker_key: str = Header(default="")):
     # are drafted by the app and submitted by the user themselves.
     if "upwork" in f"{body.platform} {body.url}".lower():
         raise HTTPException(403, "Automation is disabled for Upwork (human-in-the-loop only).")
+    # SSRF guard: the job's URL must be public at every redirect hop before a browser is pointed at it.
+    for target in (body.url, body.fields.get("resumeUrl"), body.fields.get("threadUrl")):
+        if target:
+            problem = await urlsafety.redirect_problem(str(target))
+            if problem:
+                raise HTTPException(422, problem)
     if _ENGINE == "simulation" or Agent is None:
         return _simulate(body)
     try:

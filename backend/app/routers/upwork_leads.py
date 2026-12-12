@@ -1,7 +1,7 @@
 """Upwork job leads from the user's own alert emails — the human-in-the-loop assistant.
 
 What this does:   reads Upwork job-alert emails the user forwards (or Outlook-syncs)
-                  to their private Autopilot inbox address, turns each job into a
+                  to their private AutoGig inbox address, turns each job into a
                   lead, and shows it in Job Radar where the user can have an AI
                   draft a proposal, edit it, copy it, and open the original job.
 What it never does: call the Upwork API, log in to Upwork, store Upwork passwords or
@@ -31,7 +31,7 @@ LEAD_ID_PREFIX = "upwork-lead:"
 MAX_LEADS_PER_EMAIL = 25
 MANUAL_SUBMISSION_NOTICE = (
     "Review and edit this proposal, then submit it yourself on Upwork. "
-    "Autopilot never submits proposals or logs in to Upwork for you."
+    "AutoGig never submits proposals or logs in to Upwork for you."
 )
 
 

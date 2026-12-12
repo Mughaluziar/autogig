@@ -7,7 +7,7 @@ export function BackendNotice({ feature }: { feature: string }) {
     <div role="note" className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
       <Info className="mt-0.5 size-4 shrink-0 text-primary" />
       <p className="text-muted-foreground">
-        <span className="font-medium text-foreground">{feature} needs the Autopilot server.</span>{" "}
+        <span className="font-medium text-foreground">{feature} needs the AutoGig server.</span>{" "}
         This preview runs without one, so nothing here is saved or sent. Sign in to your account to use it.
       </p>
     </div>

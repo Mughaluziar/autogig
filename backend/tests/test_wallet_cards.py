@@ -1,6 +1,6 @@
 """Platform wallet, crypto wallet and debit card: member transfers, linked wallets, USDC receipts, the unified
 transaction history (filters, paging, CSV), the virtual debit card (issue, controls, authorizations, refunds) and pool
-deposits paid from the Autopilot balance. Everything is simulated settlement; the books must balance after each flow."""
+deposits paid from the AutoGig balance. Everything is simulated settlement; the books must balance after each flow."""
 import csv
 import io
 
@@ -307,7 +307,7 @@ def test_a_live_card_blocks_account_deletion_until_cancelled(client, owner):
 
 
 # --------------------------------------------------------------------------- #
-# Investor pool funded from the Autopilot balance
+# Investor pool funded from the AutoGig balance
 # --------------------------------------------------------------------------- #
 def test_pool_deposit_and_withdrawal_through_the_wallet(client, owner):
     inv = member(client, owner, "inv@example.com", role="investor", cents=1_000_00)

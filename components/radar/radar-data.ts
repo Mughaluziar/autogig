@@ -209,6 +209,6 @@ export function similarFrom(l: Listing, pool: Listing[], n = 4): Listing[] {
     .map((x) => x.r);
 }
 
-/** Upwork listings are human-in-the-loop only: Autopilot drafts, the user submits on upwork.com. */
+/** Upwork listings are human-in-the-loop only: AutoGig drafts, the user submits on upwork.com. */
 export const isUpwork = (l: { source?: string; url?: string }): boolean =>
   /^upwork/i.test(l.source ?? "") || /(^|\.)upwork\.com$/i.test(hostOf(l.url ?? ""));

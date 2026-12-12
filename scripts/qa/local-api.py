@@ -16,6 +16,7 @@ if (os.environ.get("ENVIRONMENT") != "test" or not re.fullmatch(r"mongodb://(?:1
 os.environ.update({
     "GROQ_API_KEY": "local-browser-suite-fixture", "RESEND_API_KEY": "", "SMTP_HOST": "",
     "STRIPE_SECRET_KEY": "", "STRIPE_WEBHOOK_SECRET": "", "PAYMENTS_CRYPTO_ENABLED": "false",
+    "ASSISTANT_PROVIDER": "openai", "OPENAI_API_KEY": "local-browser-suite-fixture",
     "TOKEN_PROGRAM_ENABLED": "false", "TOKEN_MAINNET_ENABLED": "false", "WORKER_URL": "", "SENTRY_DSN": "",
 })
 ai_log = Path(os.environ["AI_LOG"])
@@ -29,6 +30,10 @@ def mock_outbound(self, request, **kwargs):
         draft = ('I read your brief for "React dashboard developer". I can start by reviewing the requirements '
                  'and confirming the expected behaviour, then share a concrete delivery plan for your review.')
         return httpx.Response(200, json={"choices": [{"message": {"content": draft}}]}, request=request)
+    if request.url.host == "api.openai.com" and request.url.path == "/v1/chat/completions":
+        with ai_log.open("a") as log:
+            log.write(json.dumps({"assistant": json.loads(request.content)}) + "\n")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Open Approvals to review it."}}]}, request=request)
     raise httpx.ConnectError("External provider disabled for local browser QA", request=request)
 
 

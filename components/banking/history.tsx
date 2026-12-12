@@ -173,7 +173,7 @@ export function TransactionsView({ base, full }: { base: string; full: boolean }
             )}
           </section>
         )}
-        <p className="text-[11px] text-muted-foreground">Simulated settlement. Balances shown after each line are running totals of your Autopilot balances.</p>
+        <p className="text-[11px] text-muted-foreground">Simulated settlement. Balances shown after each line are running totals of your AutoGig balances.</p>
       </div>
     </Frame>
   );

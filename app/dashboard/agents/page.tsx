@@ -518,7 +518,7 @@ function KillSwitchCard({ fleet, onToggle }: { fleet: FleetState; onToggle: (on:
     <section className={cn("panel p-4", on && "border-destructive/50")}>
       <div className="flex items-center gap-2">
         <span className={cn("size-2 rounded-full", on ? "bg-destructive" : "animate-pulse bg-success")} />
-        <p className="text-sm font-semibold">{on ? "Autopilot is stopped" : "Autopilot is on"}</p>
+        <p className="text-sm font-semibold">{on ? "Your fleet is stopped" : "Your fleet is on"}</p>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         Cap {g.dailyActionCap} drafts/day{g.quietHours.enabled ? ` · quiet ${g.quietHours.start}–${g.quietHours.end}` : ""} · runs {RUNS_WHILE}

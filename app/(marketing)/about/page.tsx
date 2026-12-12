@@ -18,7 +18,7 @@ export default function AboutPage() {
             One workspace for <span className="gradient-text">winning work</span>
           </h1>
           <p className="mt-5 text-lg text-muted-foreground">
-            Autopilot is the AI client-finding engine for freelancers and agencies. We connect job discovery,
+            AutoGig is the AI client-finding engine for freelancers and agencies. We connect job discovery,
             proposal writing, client management and revenue tracking into a single workflow — with a human
             approving every send.
           </p>

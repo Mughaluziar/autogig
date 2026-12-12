@@ -103,7 +103,7 @@ export type Advance = {
   principalRepaidCents: number; feeRepaidCents: number; principalCoveredCents: number; feeWaivedCents: number;
   writtenOffCents: number; coverageId: string | null; dueAt?: string; acceptedAt?: string;
   principalDueCents: number; feeDueCents: number; totalDueCents: number; createdAt: string; settlement: "simulated";
-  /** Set when the early payment was received in the Autopilot balance instead of the bank. */
+  /** Set when the early payment was received in the AutoGig balance instead of the bank. */
   payoutTo?: "usd_balance" | "usdc_balance";
   feeBps?: number; advanceRateBps?: number;
   risk?: { score: number; grade: string; factors: RiskFactor[]; level: number };

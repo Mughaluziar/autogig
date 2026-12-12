@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CheckoutSuccess } from "@/components/checkout/checkout-success";
 
 export const metadata: Metadata = {
-  title: "You're all set · Autopilot",
+  title: "You're all set · AutoGig",
   robots: { index: false, follow: false },
 };
 

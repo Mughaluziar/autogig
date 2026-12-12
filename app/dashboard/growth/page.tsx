@@ -150,8 +150,8 @@ export default function GrowthPage() {
       s = res.data.subject; b = res.data.body;
       if (!res.data.aiGenerated) toast({ title: "Draft ready", description: "AI offline — used a solid template. Edit freely." });
     } else {
-      s = `${first?.name ?? "Your agency"} + Autopilot — more client work, less overhead`;
-      b = `Hi {name},\n\nWe built Autopilot — AI that finds freelance work and drafts proposals your team reviews and sends. Agencies use it to win more deals without hiring.\n\nI'd love to set {agency} up with ${offer === "enterprise" ? "an enterprise trial for your whole team" : "a 3-day trial (extends to 7 when you share it)"}. No card required.\n\nWorth a look?\n\n${user?.name ?? "The Autopilot team"}`;
+      s = `${first?.name ?? "Your agency"} + AutoGig — more client work, less overhead`;
+      b = `Hi {name},\n\nWe built AutoGig — AI that finds freelance work and drafts proposals your team reviews and sends. Agencies use it to win more deals without hiring.\n\nI'd love to set {agency} up with ${offer === "enterprise" ? "an enterprise trial for your whole team" : "a 3-day trial (extends to 7 when you share it)"}. No card required.\n\nWorth a look?\n\n${user?.name ?? "The AutoGig team"}`;
       toast({ title: "Draft ready", description: "Backend offline — used a local template." });
     }
     if (forAgency) { setAgencyDraft({ subject: s, body: b.replace("{agency}", forAgency.name).replace("{name}", forAgency.name) }); setAgencyDrafting(false); }
@@ -230,7 +230,7 @@ export default function GrowthPage() {
       senderName: user?.name ?? "",
     });
     const msg = res?.data?.message ??
-      `${followUp ? `Hi ${row.target} — just bumping my earlier note. ` : `Hi ${row.target} — saw your profile${row.note ? ` re: ${row.note}` : ""} and thought this might help: `}I use Autopilot, an AI workspace that finds gigs and drafts proposals I review myself. Happy to send my referral link if you want to try it.\n\n— ${user?.name ?? "a fellow freelancer"}`;
+      `${followUp ? `Hi ${row.target} — just bumping my earlier note. ` : `Hi ${row.target} — saw your profile${row.note ? ` re: ${row.note}` : ""} and thought this might help: `}I use AutoGig, an AI workspace that finds gigs and drafts proposals I review myself. Happy to send my referral link if you want to try it.\n\n— ${user?.name ?? "a fellow freelancer"}`;
     demo?.patchOutreach(row.id, { message: msg, status: "Ready" });
     setEditRow({ ...row, message: msg, status: "Ready" });
     setEditMsg(msg);

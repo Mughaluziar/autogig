@@ -442,7 +442,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         return;
       }
     }
-    appendChat("copilot", `I didn't catch that${HAS_BACKEND ? "" : " (free-form questions need the Autopilot server with AI configured)"}.\n${COPILOT_HELP}`);
+    appendChat("copilot", `I didn't catch that${HAS_BACKEND ? "" : " (free-form questions need the AutoGig server with AI configured)"}.\n${COPILOT_HELP}`);
   }, [appendChat, perform]);
 
   const value: FleetContextValue = {

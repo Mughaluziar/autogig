@@ -1,9 +1,9 @@
 """Upwork: order/contract notification emails only.
 
-Upwork is a human-in-the-loop integration in this app: Autopilot never calls the
+Upwork is a human-in-the-loop integration in this app: AutoGig never calls the
 Upwork API, never signs in to Upwork and never stores Upwork credentials
 (docs/upwork-assistant.md). Contract and offer notices the user forwards to
-their private Autopilot address are recognised here; job-alert emails become
+their private AutoGig address are recognised here; job-alert emails become
 Job Radar leads elsewhere (app/upwork_alerts.py). Orders detected from email
 stay unverifiable: the user confirms them on upwork.com.
 
@@ -35,7 +35,7 @@ class UpworkAdapter(OrderAdapter):
     # An explicit offer link gives the offer id used in notification emails.
     order_id_pattern: re.Pattern = re.compile(r"upwork\.com/\S*?/offers?/(\d{6,})", _I)
     limitations: tuple[str, ...] = (
-        "Upwork contracts are detected from forwarded notification emails only; Autopilot does not connect to Upwork.",
+        "Upwork contracts are detected from forwarded notification emails only; AutoGig does not connect to Upwork.",
         "Email-detected Upwork orders are never marked verified. Confirm each one on upwork.com.",
         "The notification parser has not yet been checked against real Upwork emails.",
     )

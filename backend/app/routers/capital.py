@@ -157,7 +157,7 @@ async def pool(user: dict = Depends(current_user)):
 class DepositBody(BaseModel):
     amount_cents: int = Field(alias="amountCents", gt=0)
     idempotency_key: str = Field(alias="idempotencyKey", min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
-    # "wallet" pays from the Autopilot USD balance; "external" (default) is a deposit from outside.
+    # "wallet" pays from the AutoGig USD balance; "external" (default) is a deposit from outside.
     source: str = Field(default="external", max_length=10)
 
 
@@ -207,7 +207,7 @@ class AcceptBody(BaseModel):
 
 class RepayBody(BaseModel):
     amount_cents: int = Field(alias="amountCents", gt=0)
-    # "wallet" repays from the Autopilot USD balance; "external" (default) records money paid in from outside.
+    # "wallet" repays from the AutoGig USD balance; "external" (default) records money paid in from outside.
     source: str = Field(default="external", max_length=10)
 
 
@@ -338,9 +338,9 @@ class DisputeMessageBody(BaseModel):
 
 def dispute_out(dispute: dict) -> dict:
     out = _out(dispute, drop=("version", "live", "user_id", "subject_key", "assigned_to"))
-    # Members see who wrote as "You" or "Autopilot reviewer", not staff email addresses.
+    # Members see who wrote as "You" or "AutoGig reviewer", not staff email addresses.
     out["messages"] = [{"role": m["role"], "author": "You" if m["role"] == "member" else
-                        ("Autopilot" if m["role"] == "system" else "Autopilot reviewer"),
+                        ("AutoGig" if m["role"] == "system" else "AutoGig reviewer"),
                         "text": m["text"], "at": _iso(m["at"])} for m in dispute.get("messages") or []]
     if dispute.get("resolution"):
         res = dispute["resolution"]

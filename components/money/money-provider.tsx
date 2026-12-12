@@ -235,7 +235,7 @@ function ShareDialog({ L, invoice, url, copied, payStatus, onClose, onCopied }: 
         </div>
 
         <div className="rounded-xl border bg-muted/30 p-3.5">
-          <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><Mail className="size-4 text-primary" /> Email it from Autopilot</p>
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><Mail className="size-4 text-primary" /> Email it from AutoGig</p>
           <div className="space-y-2">
             <Input type="email" aria-label="Client email" placeholder="client@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             <Textarea rows={2} aria-label="Message (optional)" placeholder="Add a note (optional)" value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />

@@ -46,7 +46,7 @@ class DisputeError(Exception):
 
 
 def _msg(author: dict, role: str, text: str) -> dict:
-    return {"author": author.get("email") or ("Autopilot" if role == "system" else "You"), "author_id": author.get("id"),
+    return {"author": author.get("email") or ("AutoGig" if role == "system" else "You"), "author_id": author.get("id"),
             "role": role, "text": text[:2000], "at": records.now()}
 
 

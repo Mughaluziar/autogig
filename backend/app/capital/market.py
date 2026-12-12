@@ -16,7 +16,7 @@ marketplace's own API verified and reported completed during the agreement.
 Each raise carries a risk grade computed from that same verified track
 record. Investors (identity verified, accredited attestation, risk
 disclosure acknowledged — capital.service.investor_check) invest from their
-Autopilot balance (banking.py) into the raise's escrow; when the raise
+AutoGig balance (banking.py) into the raise's escrow; when the raise
 closes the escrow is disbursed to the business, or refunded if it fell short.
 The Platform Index spreads one investment evenly across the open raises
 graded A or B.
@@ -322,7 +322,7 @@ async def invest(user_id: str, listing_id: str, amount_cents: int, idem: str, *,
 
     def check(after: dict) -> None:
         if ledger.usd(after, wallet(user_id)) < 0:
-            raise LedgerRejected("Not enough in your Autopilot balance. Add money in Banking first.")
+            raise LedgerRejected("Not enough in your AutoGig balance. Add money in Banking first.")
         if ledger.usd(after, escrow(listing_id)) > target:
             left = target - (ledger.usd(after, escrow(listing_id)) - amount_cents)
             raise LedgerRejected(f"Only ${max(0, left) / 100:,.2f} is left to raise.")
@@ -374,7 +374,7 @@ async def invest_index(user_id: str, amount_cents: int, idem: str) -> dict:
     if amount_cents < MIN_INVESTMENT_CENTS:
         raise CapitalError(f"The minimum is ${MIN_INVESTMENT_CENTS / 100:,.0f}.")
     if ledger.usd(await ledger.balances(), wallet(user_id)) < amount_cents:
-        raise CapitalError("Not enough in your Autopilot balance. Add money in Banking first.", 409)
+        raise CapitalError("Not enough in your AutoGig balance. Add money in Banking first.", 409)
     # Most-funded first, so the spread completes raises rather than starting new ones.
     rows.sort(key=lambda r: (r[0]["grade"], r[1]))
     rows = rows[:max(1, min(len(rows), amount_cents // MIN_INVESTMENT_CENTS))]
@@ -453,10 +453,10 @@ async def disburse(listing: dict) -> dict:
         "status": "active", "funded_cents": funded["cents"], "fee_cents": funded["fee"],
         "agreement_id": agreement["id"], "funded_at": store.now()})
     await repo.notify(owner, "Your raise is funded (simulated)",
-                      f"${(funded['cents'] - funded['fee']) / 100:,.2f} is in your Autopilot balance.", "success")
+                      f"${(funded['cents'] - funded['fee']) / 100:,.2f} is in your AutoGig balance.", "success")
     for investor_id in {i["user_id"] for i in investments}:
         await repo.notify(investor_id, "A raise you backed is funded",
-                          f"{listing['title']} closed. Repayments go to your Autopilot balance.", "success")
+                          f"{listing['title']} closed. Repayments go to your AutoGig balance.", "success")
     return listing
 
 
@@ -595,7 +595,7 @@ async def pay(user_id: str, agreement_id: str, amount_cents: int, idem: str) -> 
         fresh = await store.get("market_agreements", agreement_id)
         await _update("market_agreements", fresh,
                       {"payments": [p for p in fresh["payments"] if p["id"] != payment["id"]]})
-        raise CapitalError("Not enough in your Autopilot balance. Add money in Banking first.", 409)
+        raise CapitalError("Not enough in your AutoGig balance. Add money in Banking first.", 409)
     return await _finish_payment(agreement_id, payment["id"], shares, by_id)
 
 
@@ -627,7 +627,7 @@ async def _finish_payment(agreement_id: str, payment_id: str, shares: dict[str, 
     for investor_id in {by_id[iid]["user_id"] for iid, amt in shares.items() if amt}:
         amount = sum(amt for iid, amt in shares.items() if by_id[iid]["user_id"] == investor_id)
         await repo.notify(investor_id, "Distribution received (simulated)",
-                          f"${amount / 100:,.2f} from {agreement['title']} is in your Autopilot balance.", "success")
+                          f"${amount / 100:,.2f} from {agreement['title']} is in your AutoGig balance.", "success")
     await repo.log_activity(agreement["user_id"], "Marketplace",
                             f"Paid {agreement['title']}: ${sum(shares.values()) / 100:,.2f} (simulated)")
     return agreement

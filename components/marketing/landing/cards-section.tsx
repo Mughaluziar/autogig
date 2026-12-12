@@ -84,7 +84,7 @@ function CardArt({ kind, className }: { kind: "debit" | "credit"; className?: st
       <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
       <div className="relative flex h-full flex-col justify-between">
         <div className="flex items-start justify-between">
-          <p className="text-sm font-bold tracking-wide">Autopilot</p>
+          <p className="text-sm font-bold tracking-wide">AutoGig</p>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/80">{kind}</p>
         </div>
         <div className="h-7 w-10 rounded-md bg-gradient-to-br from-amber-200 to-amber-400 opacity-90" />
@@ -198,7 +198,7 @@ function CreditFlow({ onExit }: { onExit: () => void }) {
     const r = await joinWaitlist({ email, name, product: "credit-card", answers: { ...a, offer: offer?.id } });
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
-    setResult(r.demo ? "Demo mode: nothing was sent, but this is the offer you'd reserve." : r.already ? "You're already on the list. We've kept your original answers." : `Your offer is reserved. We'll email ${email.trim()} the moment Autopilot Credit opens.`);
+    setResult(r.demo ? "Demo mode: nothing was sent, but this is the offer you'd reserve." : r.already ? "You're already on the list. We've kept your original answers." : `Your offer is reserved. We'll email ${email.trim()} the moment AutoGig Credit opens.`);
   };
 
   const options = s ? (QUIZ[s.key] as { id: string; label: string; hint?: string }[]) : [];
@@ -299,7 +299,7 @@ export function CardsSection() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="panel flex min-w-0 flex-col p-5 md:p-8">
           <CardArt kind="debit" />
-          <h3 className="mt-6 text-2xl font-bold">Autopilot Debit</h3>
+          <h3 className="mt-6 text-2xl font-bold">AutoGig Debit</h3>
           <p className="mt-1 text-muted-foreground">Spend what you earn, the moment you earn it.</p>
           <ul className="my-5 space-y-2 text-sm">
             {["Invoice and milestone payouts land straight on your card", "Spend in dollars, top up from USDC", "Every swipe flows into your Money dashboard", "Virtual card the day you're approved"].map((f) => (
@@ -313,13 +313,13 @@ export function CardsSection() {
           <span className="absolute right-4 top-4 z-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500 px-2.5 py-0.5 text-[11px] font-semibold text-white">Personalized</span>
           {flow ? (
             <>
-              <h3 className="mb-4 pr-24 text-2xl font-bold">Autopilot Credit</h3>
+              <h3 className="mb-4 pr-24 text-2xl font-bold">AutoGig Credit</h3>
               <CreditFlow onExit={() => setFlow(false)} />
             </>
           ) : (
             <>
               <CardArt kind="credit" />
-              <h3 className="mt-6 text-2xl font-bold">Autopilot Credit</h3>
+              <h3 className="mt-6 text-2xl font-bold">AutoGig Credit</h3>
               <p className="mt-1 text-muted-foreground">Credit that understands freelance income.</p>
               <ul className="my-5 space-y-2 text-sm">
                 {["Limits informed by your platform earnings, not just a credit score", "Rewards on what you actually buy: software, ads, equipment", "Team cards with spending limits for agencies", "Build business credit as you grow"].map((f) => (
@@ -344,7 +344,7 @@ export function CardsSection() {
         </div>
       </div>
       <p className="mx-auto mt-4 max-w-3xl text-center text-[11px] leading-relaxed text-muted-foreground">
-        Autopilot Cards are not available yet. Features shown are planned and may change. Joining the waitlist is not an application for credit and
+        AutoGig Cards are not available yet. Features shown are planned and may change. Joining the waitlist is not an application for credit and
         does not affect your credit score. Cards will be issued by a partner bank, subject to approval; rates, fees and rewards will be disclosed at launch.
       </p>
     </>

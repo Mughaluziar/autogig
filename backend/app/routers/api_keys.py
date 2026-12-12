@@ -1,4 +1,4 @@
-"""Personal API keys — call the Autopilot API from your own scripts.
+"""Personal API keys — call the AutoGig API from your own scripts.
 
 GET    /api/api-keys         -> the caller's keys (never the secret)
 POST   /api/api-keys         {name, scopes, expiresInDays} -> {key, secret}; the secret is shown once

@@ -51,7 +51,7 @@ export default function PersonasPage() {
       <div className="mb-6 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
         <p className="font-medium text-warning-foreground">Disclosure note</p>
         <p className="mt-1 text-muted-foreground">
-          Personas are working names for AI-assisted agents. Autopilot has no setting that hides AI assistance:
+          Personas are working names for AI-assisted agents. AutoGig has no setting that hides AI assistance:
           anything sent to a client or marketplace must be reviewed by you and must not claim to be a human
           team member when it is not.
         </p>

@@ -11,7 +11,7 @@ export const SIGNUP_EMAIL_KEY = "autopilot-signup-email";
 export const SIGNUP_SKILL_KEY = "autopilot-signup-skill";
 
 /**
- * When Autopilot Cards open: a fixed date, 90 days after the countdown went
+ * When AutoGig Cards open: a fixed date, 90 days after the countdown went
  * live on 2026-11-12. It never resets per visit. Set NEXT_PUBLIC_CARD_LAUNCH_AT
  * (ISO 8601) to move it.
  */
@@ -21,7 +21,7 @@ export const CARD_COUNTDOWN_DAYS = 90;
 
 /** Perks every card-waitlist member gets. */
 export const FOUNDING_PERKS = [
-  "3 months of Autopilot Pro, free",
+  "3 months of AutoGig Pro, free",
   "Priority access on launch day",
   "Founding-member card design",
 ];
@@ -73,12 +73,12 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
     headline: "Stop hunting for work.",
     highlight: "Let the work find you.",
     sub: (n) =>
-      `Autopilot scans Upwork, Fiverr, Freelancer.com and ${n - 3} more platforms around the clock, ranks every job and gig against your skills, and drafts the proposal. You review it and hit send.`,
+      `AutoGig scans Upwork, Fiverr, Freelancer.com and ${n - 3} more platforms around the clock, ranks every job and gig against your skills, and drafts the proposal. You review it and hit send.`,
     bullets: ["Jobs and gigs matched to you, in one feed", "AI proposals in your voice, in seconds", "New orders protected for up to 80%"],
     cta: { label: "Find my matches", href: "/signup" },
     secondary: { label: "Watch it scan", href: "#auto-find" },
     final: {
-      title: "Your next client posted a job this morning. Autopilot already found it.",
+      title: "Your next client posted a job this morning. AutoGig already found it.",
       sub: "Join free in two minutes. Connect your platforms, see your matches and send your first proposal today.",
     },
     sticky: "Find my matches",
@@ -87,7 +87,7 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
     label: "Agency",
     eyebrow: "For agencies",
     headline: "Fill your agency's pipeline",
-    highlight: "on autopilot.",
+    highlight: "with AutoGig.",
     sub: (n) =>
       `An agent fleet scouts ${n} platforms for projects that fit your team, drafts bids for your approval, tracks every order and invoice, and unlocks up to $10,000 in project funding when you need to hire.`,
     bullets: ["Agents that scout, write and follow up", "Project funding up to $10k, financing to $250k", "Milestone invoices paid by card or crypto"],
@@ -167,7 +167,7 @@ export const QUIZ = {
   rewards: [
     { id: "cash", label: "Cash back", hint: "Straight to your balance" },
     { id: "usdc", label: "Crypto (USDC)", hint: "Paid in a dollar stablecoin" },
-    { id: "pro", label: "Autopilot credits", hint: "Bids, profiles and Pro time" },
+    { id: "pro", label: "AutoGig credits", hint: "Bids, profiles and Pro time" },
   ],
 };
 
@@ -191,7 +191,7 @@ export function buildOffer(a: QuizAnswers): Offer {
   const agency = a.role !== "solo";
   const big = a.revenue === "10k-50k" || a.revenue === "50k-plus";
   const tier = agency || big ? "business" : "starter";
-  const card = tier === "business" ? "Autopilot Credit · Business" : "Autopilot Credit · Starter";
+  const card = tier === "business" ? "AutoGig Credit · Business" : "AutoGig Credit · Starter";
   const tagline =
     tier === "business"
       ? "Higher limits and team cards, sized to your agency's platform earnings."

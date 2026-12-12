@@ -26,7 +26,7 @@ async function session(role, email) {
     await page.getByRole("textbox", { name: "Password" }).fill(PW);
   } else { await page.fill("#agency", "Audit Agency"); await page.fill("#password", PW); await page.fill("#confirm", PW); }
   const box = page.getByRole("checkbox"); if (await box.count()) await box.first().check();
-  await page.getByRole("button", { name: /Create account/ }).click();
+  await page.getByRole("button", { name: /^Sign up with Email$|Create account/ }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/signup"), { timeout: 20000 });
   return { ctx, page };
 }

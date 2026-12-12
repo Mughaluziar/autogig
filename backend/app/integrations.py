@@ -207,7 +207,7 @@ async def list_marketplace_capabilities(user: dict = Depends(current_user)):
     # Upwork is human-in-the-loop: the user's own alert emails become Job Radar leads.
     upwork_alerts = capability(
         inbound_domain_ready and "upwork" in configured_email_platforms,
-        "Job-alert emails the user forwards become Job Radar leads. Autopilot does not connect to Upwork.",
+        "Job-alert emails the user forwards become Job Radar leads. AutoGig does not connect to Upwork.",
         "forwarded_email",
     )
 
@@ -217,7 +217,7 @@ async def list_marketplace_capabilities(user: dict = Depends(current_user)):
                 "job_search": upwork_alerts,
                 "proposal_submit": capability(
                     False,
-                    "Proposals are drafted by Autopilot and submitted by the user on Upwork; nothing is submitted automatically.",
+                    "Proposals are drafted by AutoGig and submitted by the user on Upwork; nothing is submitted automatically.",
                 ),
                 "message_read": forwarded_platforms["Upwork"],
                 "message_send": capability(

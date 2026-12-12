@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Legal document versions recorded when a user accepts them (terms.py). Bump when the text changes so
     # existing users are asked again. "draft-..." means the text has not been reviewed by a lawyer.
     terms_version: str = "draft-2026-11-14"
-    privacy_version: str = "draft-2026-11-14"
+    privacy_version: str = "draft-2026-12-13"
     # New accounts must accept the Terms and Privacy Policy (versions above); existing and social-sign-in accounts
     # are asked at their next visit.
     require_terms_acceptance: bool = True
@@ -111,10 +111,19 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
 
+    # AutoBot help assistant (app/assistant.py). Off unless ASSISTANT_PROVIDER ("openai" or "gemini") and its key are set.
+    assistant_provider: str = ""
+    assistant_model: str = ""
+    openai_api_key: str | None = None
+    gemini_api_key: str | None = None
+    assistant_user_per_minute: int = 6
+    assistant_user_per_day: int = 40
+    assistant_global_per_day: int = 1000
+
     # Email — either provider works, both have free tiers.
     # Option A: Resend API (resend.com — 3,000 emails/mo free).
     resend_api_key: str | None = None
-    resend_from: str = "Autopilot <onboarding@resend.dev>"
+    resend_from: str = "AutoGig <onboarding@resend.dev>"
     # Option B: any free SMTP (Brevo 300/day, Gmail app password, MailerSend).
     smtp_host: str | None = None
     smtp_port: int = 587

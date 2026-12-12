@@ -19,15 +19,17 @@ Engines:
 
 A real auto_apply spends one bid credit on approval, refunded if it fails.
 """
+import asyncio
 import logging
 import time
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .. import repo
+from .. import repo, urlsafety
 from ..auth import current_user, is_owner
 from ..config import get_settings
 
@@ -90,6 +92,38 @@ def _simulate(kind: str, dry_run: bool) -> dict:
     return {"status": "completed", "steps": steps, "engine": "simulation"}
 
 
+async def _open_count(uid: str) -> int:
+    return sum(1 for j in await repo.list_for("automation_jobs", uid, limit=MAX_OPEN_JOBS + 50)
+               if j.get("status") in ("running", "needs_approval"))
+
+
+def _age_seconds(iso: str) -> float:
+    try:
+        return (datetime.now(timezone.utc) - datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+async def _recover_stuck(uid: str) -> int:
+    """Fail jobs left 'running' by a crashed request and give back any bid credit they took.
+    The status flip is an atomic compare-and-set, so the refund happens exactly once even if two
+    requests recover the same job."""
+    recovered = 0
+    for j in await repo.list_for("automation_jobs", uid, limit=100):
+        if j.get("status") != "running" or _age_seconds(j.get("updatedAt", "")) < STUCK_AFTER_SECONDS:
+            continue
+        won = await repo.update("automation_jobs", uid, j["id"], {
+            "status": "failed", "updatedAt": _now(),
+            "steps": [*j.get("steps", []), {"step": "Recovered", "status": "failed",
+                                            "detail": "The job stopped responding and was closed. Nothing was sent."}],
+        }, expect={"status": "running", "updatedAt": j.get("updatedAt")})
+        if won:
+            recovered += 1
+            if j.get("creditCharged"):
+                await repo.refund_credit(uid, "bid")
+    return recovered
+
+
 @router.get("/automation/status")
 async def status(user: dict = Depends(current_user)):
     url = _worker_for(user)
@@ -109,16 +143,99 @@ async def status(user: dict = Depends(current_user)):
 
 @router.get("/automation/jobs")
 async def list_jobs(user: dict = Depends(current_user)):
+    await _recover_stuck(user["id"])
     return await repo.list_for("automation_jobs", user["id"])
 
 
+# What the worker may be told, per kind. Anything else is refused rather than passed through to a browser agent.
+_FIELDS = {
+    # The first group is what the website sends today (components/radar/job-apply.tsx, components/gigs/gig-apply.tsx).
+    "auto_apply": {"proposal": "text", "bidAmount": "number", "rateType": "short", "deliveryDays": "number",
+                   "milestones": "milestones", "company": "short", "skills": "list", "profile": "object", "answers": "answers",
+                   "coverLetter": "text", "rate": "number", "resumeUrl": "url", "portfolioUrl": "url", "availability": "short"},
+    "post_gig": {"gigTitle": "short", "description": "text", "price": "number", "tags": "list", "deliveryDays": "number"},
+    "send_message": {"message": "text", "threadUrl": "url"},
+    "custom": {"notes": "text", "targetUrl": "url"},
+}
+_KINDS = set(_FIELDS)
+MAX_OPEN_JOBS = 20              # running + awaiting approval, per user
+STUCK_AFTER_SECONDS = 600       # a job still "running" after this long is presumed dead
+MAX_FIELDS_CHARS = 60_000
+
+
 class JobBody(BaseModel):
-    kind: str = "custom"            # auto_apply | post_gig | send_message | custom
-    platform: str = ""
-    title: str = ""                 # human label, e.g. the job/gig title
-    url: str = ""
-    instructions: str = ""
-    fields: dict = {}
+    kind: str = Field("custom", max_length=32)   # auto_apply | post_gig | send_message | custom
+    platform: str = Field("", max_length=64)
+    title: str = Field("", max_length=2000)      # human label, e.g. the job/gig title (shortened to 200)
+    url: str = Field("", max_length=2048)
+    instructions: str = Field("", max_length=16000)
+    fields: dict = Field(default_factory=dict)
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v: str) -> str:
+        if v not in _KINDS:
+            raise ValueError(f"kind must be one of {sorted(_KINDS)}")
+        return v
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return v[:200]      # "<role> @ <company>" from a job board can be long; shorten rather than refuse
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        problem = urlsafety.url_problem(v) if v else None
+        if problem:
+            raise ValueError(problem)
+        return v
+
+    @model_validator(mode="after")
+    def _fields_for_kind(self):
+        allowed = _FIELDS[self.kind]
+        unknown = sorted(set(self.fields) - set(allowed))
+        if unknown:
+            raise ValueError(f"fields not allowed for {self.kind}: {', '.join(unknown)[:200]}")
+        if len(str(self.fields)) > MAX_FIELDS_CHARS:
+            raise ValueError("fields is too large")
+        for key, value in self.fields.items():
+            problem = None if value is None else _field_problem(allowed[key], value)
+            if problem:
+                raise ValueError(f"{key} {problem}")
+        return self
+
+
+def _is_text(value, limit: int) -> bool:
+    return isinstance(value, str) and len(value) <= limit
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _field_problem(shape: str, value) -> str | None:
+    """Why `value` does not have the expected shape, or None."""
+    if shape in ("text", "short"):
+        limit = 12000 if shape == "text" else 200
+        return None if _is_text(value, limit) else f"must be text up to {limit} characters"
+    if shape == "number":
+        return None if _is_number(value) else "must be a number"
+    if shape == "url":
+        return urlsafety.url_problem(value) if isinstance(value, str) else "must be a URL"
+    if shape == "list":
+        ok = isinstance(value, list) and len(value) <= 100 and all(_is_text(i, 1000) for i in value)
+        return None if ok else "must be a list of up to 100 short texts"
+    if shape == "answers":
+        ok = isinstance(value, list) and len(value) <= 60 and all(
+            isinstance(i, dict) and set(i) <= {"q", "a"} and all(_is_text(v, 4000) for v in i.values()) for i in value)
+        return None if ok else "must be a list of question and answer pairs"
+    if shape == "milestones":
+        ok = isinstance(value, list) and len(value) <= 40 and all(
+            isinstance(i, dict) and set(i) <= {"title", "amount"} and _is_text(i.get("title", ""), 300)
+            and _is_number(i.get("amount", 0)) for i in value)
+        return None if ok else "must be a list of milestones"
+    return None if isinstance(value, dict) else "must be an object"
 
 
 def _targets_upwork(body: "JobBody") -> bool:
@@ -133,7 +250,12 @@ async def create_job(body: JobBody, user: dict = Depends(current_user)):
     if _targets_upwork(body):
         raise HTTPException(422, "Automation is not available for Upwork. Copy the proposal and submit it "
                                  "yourself on upwork.com.")
+    await _recover_stuck(user["id"])
     url = _worker_for(user)
+    # Only a real worker ever visits the URL; simulation never touches the network.
+    err = await asyncio.to_thread(urlsafety.resolve_problem, body.url) if (url and body.url) else None
+    if err:
+        raise HTTPException(422, err)
     title = body.title or body.kind
     job = await repo.add("automation_jobs", user["id"], {
         "kind": body.kind, "platform": body.platform, "title": title,
@@ -141,6 +263,11 @@ async def create_job(body: JobBody, user: dict = Depends(current_user)):
         "status": "running", "steps": [], "engine": "worker" if url else "simulation",
         "createdAt": _now(), "updatedAt": _now(),
     })
+    # Admission control without a race: insert first, then count. Concurrent requests may both be turned away,
+    # but never both admitted over the limit.
+    if await _open_count(user["id"]) > MAX_OPEN_JOBS:
+        await repo.delete("automation_jobs", user["id"], job["id"])
+        raise HTTPException(429, f"You already have {MAX_OPEN_JOBS} jobs open. Approve or cancel some first.")
     payload = {"job_id": job["id"], "kind": body.kind, "platform": body.platform,
                "url": body.url, "instructions": body.instructions, "fields": body.fields, "dry_run": True}
     result = (await _call_worker(url, payload) or _WORKER_DOWN) if url else _simulate(body.kind, dry_run=True)
@@ -166,12 +293,19 @@ async def approve_job(job_id: str, user: dict = Depends(current_user)):
         raise HTTPException(409, f"Job is '{existing['status']}', not awaiting approval.")
 
     url = _worker_for(user) if job.get("engine") == "worker" else None
+    if url and job.get("url"):
+        # DNS can change between creating and approving a job; check again before anything is sent.
+        err = await urlsafety.redirect_problem(job["url"])
+        if err:
+            await repo.update("automation_jobs", uid, job_id, {"status": "needs_approval", "updatedAt": _now()})
+            raise HTTPException(422, err)
     charged = False
     if url and job["kind"] == "auto_apply":
         if await repo.spend_credit(uid, "bid") is None:
             await repo.update("automation_jobs", uid, job_id, {"status": "needs_approval", "updatedAt": _now()})
             raise HTTPException(402, "No bid credits left — top up to send this application.")
         charged = True
+        await repo.update("automation_jobs", uid, job_id, {"creditCharged": True})
 
     payload = {"job_id": job_id, "kind": job["kind"], "platform": job["platform"],
                "url": job["url"], "instructions": job["instructions"], "fields": job["fields"], "dry_run": False}
@@ -179,6 +313,7 @@ async def approve_job(job_id: str, user: dict = Depends(current_user)):
     status = result.get("status", "completed")
     if charged and status != "completed":
         await repo.refund_credit(uid, "bid")
+        await repo.update("automation_jobs", uid, job_id, {"creditCharged": False})
     job = await repo.update("automation_jobs", uid, job_id, {
         "steps": result.get("steps", []), "status": status, "updatedAt": _now(),
     })

@@ -44,7 +44,7 @@ export default function BetaPage() {
             <CheckCircle2 className="mx-auto size-12 text-success" />
             <h1 className="mt-4 text-2xl font-bold">You're in.</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              We'll send your invite and put your feedback in front of the team. Thanks for helping shape Autopilot.
+              We'll send your invite and put your feedback in front of the team. Thanks for helping shape AutoGig.
             </p>
           </CardContent>
         </Card>
@@ -57,7 +57,7 @@ export default function BetaPage() {
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
           <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Rocket className="size-6" /></div>
-          <CardTitle className="text-2xl">Join the Autopilot beta</CardTitle>
+          <CardTitle className="text-2xl">Join the AutoGig beta</CardTitle>
           <CardDescription>25 testers, first come first served. Tell us who you are and what you're struggling with — we read everything.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -76,7 +76,7 @@ export default function BetaPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>What would you use Autopilot for? (optional)</Label>
+              <Label>What would you use AutoGig for? (optional)</Label>
               <Input value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="Finding clients, proposals, invoicing…" />
             </div>
             <div className="space-y-1.5">

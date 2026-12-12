@@ -41,7 +41,7 @@ async function signup(u) {
     await page.fill("#agency", u.company); await page.fill("#password", PW); await page.fill("#confirm", PW);
   }
   await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: /Create account/ }).click();
+  await page.getByRole("button", { name: /^Sign up with Email$|Create account/ }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/signup"), { timeout: 20000 });
   await page.close();
   return ctx;

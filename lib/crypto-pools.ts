@@ -151,4 +151,4 @@ export const PAYOUT_LABEL: Record<PayoutRecord["status"], { label: string; varia
   paid: { label: "Paid", variant: "success" },
   cancelled: { label: "Withdrawn", variant: "secondary" },
 };
-export const ROUTE_LABEL: Record<Route, string> = { usdc_balance: "Autopilot USDC balance", linked_wallet: "Linked wallet" };
+export const ROUTE_LABEL: Record<Route, string> = { usdc_balance: "AutoGig USDC balance", linked_wallet: "Linked wallet" };

@@ -122,11 +122,11 @@ async def _send_invite_email(to: str, ctx: dict, role: str, link: str) -> bool:
     if not mail.enabled():
         return False
     inviter = ctx["me"]["name"]
-    subject = f"{inviter} invited you to {ctx['team_name']} on Autopilot"
+    subject = f"{inviter} invited you to {ctx['team_name']} on AutoGig"
     html = mail._wrap(
         f"Join {ctx['team_name']}",
         f"""
-<p><b>{_esc(inviter)}</b> invited you to join <b>{_esc(ctx['team_name'])}</b> on Autopilot as a <b>{role}</b>.</p>
+<p><b>{_esc(inviter)}</b> invited you to join <b>{_esc(ctx['team_name'])}</b> on AutoGig as a <b>{role}</b>.</p>
 <p><a href="{link}" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 18px;
    border-radius:8px;text-decoration:none">Accept invite</a></p>
 <p>Sign in or create an account with <b>{_esc(to)}</b> to accept. The link expires in 7 days.</p>

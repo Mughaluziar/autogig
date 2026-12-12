@@ -272,7 +272,7 @@ async def investor_position(user_id: str) -> dict:
             "settlement": ledger.SETTLEMENT}
 
 
-# Pool money that came from, or went back to, a member's Autopilot balance. The pool's own accounts stay
+# Pool money that came from, or went back to, a member's AutoGig balance. The pool's own accounts stay
 # self-balancing; this clearing account carries the other side, like clearing:advance_payouts.
 POOL_FUNDING = "clearing:pool_funding"
 FUNDING_SOURCES = ("external", "wallet")
@@ -283,13 +283,13 @@ def _wallet(user_id: str) -> str:
 
 
 async def deposit(user_id: str, amount_cents: int, idem: str, source: str = "external") -> dict:
-    """Buy pool shares. `source="wallet"` pays from the Autopilot USD balance (checked inside the ledger's
+    """Buy pool shares. `source="wallet"` pays from the AutoGig USD balance (checked inside the ledger's
     serialised write, so it can't overdraw); "external" is a deposit from outside, as before."""
     reasons = investor_check(await get_profile(user_id))
     if reasons:
         raise CapitalError("You can't invest yet.", 403, reasons)
     if source not in FUNDING_SOURCES:
-        raise CapitalError("Pay from your Autopilot balance or from outside.")
+        raise CapitalError("Pay from your AutoGig balance or from outside.")
     if not MIN_DEPOSIT_CENTS <= amount_cents <= MAX_DEPOSIT_CENTS:
         raise CapitalError(f"Deposits must be between ${MIN_DEPOSIT_CENTS / 100:,.0f} and ${MAX_DEPOSIT_CENTS / 100:,.0f}.")
 
@@ -305,11 +305,11 @@ async def deposit(user_id: str, amount_cents: int, idem: str, source: str = "ext
 
     def check(after: dict) -> None:
         if source == "wallet" and ledger.usd(after, _wallet(user_id)) < 0:
-            raise LedgerRejected("Not enough in your Autopilot balance. Add money in Banking first.")
+            raise LedgerRejected("Not enough in your AutoGig balance. Add money in Banking first.")
 
     try:
         entry = await ledger.post("investor_deposit", lines, memo=f"Investor deposit {amount_cents / 100:,.2f} USD"
-                                  + (" from your Autopilot balance" if source == "wallet" else ""),
+                                  + (" from your AutoGig balance" if source == "wallet" else ""),
                                   refs={"user_id": user_id}, idem=f"deposit:{user_id}:{idem}", check=check)
     except LedgerRejected as exc:
         raise CapitalError(str(exc), 409)
@@ -318,12 +318,12 @@ async def deposit(user_id: str, amount_cents: int, idem: str, source: str = "ext
 
 
 async def withdraw(user_id: str, amount_cents: int | None, idem: str, destination: str = "external") -> dict:
-    """Redeem pool shares. `destination="wallet"` pays into the Autopilot USD balance."""
+    """Redeem pool shares. `destination="wallet"` pays into the AutoGig USD balance."""
     profile = await get_profile(user_id)
     if profile["kyc"].get("status") != "verified":
         raise CapitalError("Identity verification is required to withdraw.", 403)
     if destination not in FUNDING_SOURCES:
-        raise CapitalError("Withdraw to your Autopilot balance or to outside.")
+        raise CapitalError("Withdraw to your AutoGig balance or to outside.")
 
     def lines(bal: dict) -> list[dict]:
         held = ledger.shares(bal, f"shares:{user_id}")
@@ -347,7 +347,7 @@ async def withdraw(user_id: str, amount_cents: int | None, idem: str, destinatio
             raise LedgerRejected("That's more than your position is worth.")
 
     entry = await ledger.post("investor_withdrawal", lines,
-                              memo="Investor withdrawal" + (" to your Autopilot balance" if destination == "wallet" else ""),
+                              memo="Investor withdrawal" + (" to your AutoGig balance" if destination == "wallet" else ""),
                               refs={"user_id": user_id}, idem=f"withdraw:{user_id}:{idem}", check=check)
     paid = sum(l["amount"] for l in entry["lines"] if l["account"] == "pool:capital")
     await repo.log_activity(user_id, "Capital", f"Withdrew ${paid / 100:,.2f} from the pool (simulated)")
@@ -724,7 +724,7 @@ async def _post_repayment(adv: dict, rep: dict) -> None:
         check = ledger.require_non_negative(_wallet(adv["user_id"]))
     lines = [item for item in lines if item["amount"] != 0]
     await ledger.post("advance_repayment", lines, memo=f"Repayment on early payment {adv['id']}"
-                      + (" from your Autopilot balance" if rep.get("source") == "wallet" else ""),
+                      + (" from your AutoGig balance" if rep.get("source") == "wallet" else ""),
                       refs={"user_id": adv["user_id"], "advance_id": adv["id"], "repayment_id": rep["id"]},
                       idem=f"advance:{adv['id']}:repay:{rep['id']}", check=check)
 
@@ -734,7 +734,7 @@ async def repay(user_id: str, advance_id: str, amount_cents: int, source: str = 
     than is due), then the idempotent ledger post, then mark it posted. A wallet repayment the balance can't cover is
     reverted and refused."""
     if source not in REPAY_SOURCES:
-        raise CapitalError("Repay from your Autopilot balance or from outside.")
+        raise CapitalError("Repay from your AutoGig balance or from outside.")
     adv = await store.get("capital_advances", advance_id, user_id=user_id)
     if adv is None:
         raise CapitalError("Early payment not found.", 404)
@@ -744,7 +744,7 @@ async def repay(user_id: str, advance_id: str, amount_cents: int, source: str = 
     if amount_cents <= 0 or amount_cents > principal_due + fee_due:
         raise CapitalError(f"Enter an amount up to ${(principal_due + fee_due) / 100:,.2f}.")
     if source == "wallet" and ledger.usd(await ledger.balances(), _wallet(user_id)) < amount_cents:
-        raise CapitalError("Not enough in your Autopilot balance. Add money in Banking first.", 409)
+        raise CapitalError("Not enough in your AutoGig balance. Add money in Banking first.", 409)
     p_part = min(amount_cents, principal_due)
     f_part = amount_cents - p_part
     rep = {"id": f"r{len(adv.get('repayments', [])) + 1}-{store.now():%Y%m%d%H%M%S%f}",

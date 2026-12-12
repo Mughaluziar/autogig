@@ -24,7 +24,7 @@ Ledger accounts (unit USD, integer cents; 1 USDC is shown as $1.00, as in bankin
 
 Workflows. Each step is intent record -> idempotent ledger post -> mark done, and run_jobs() finishes any step that was
 interrupted between those writes.
-  Deposit     From the Autopilot USDC balance (credited at once) or from one of the user's linked wallets (a simulated
+  Deposit     From the AutoGig USDC balance (credited at once) or from one of the user's linked wallets (a simulated
               chain transfer, credited after CONFIRMATIONS simulated confirmations). Shares are minted when the money is
               credited, at that moment's NAV. The first deposit into a pool needs its risk disclosure accepted.
   Withdrawal  One open request per pool. A request at or above the pool's approval threshold goes to the compliance
@@ -62,7 +62,7 @@ CHAIN = "external:chain"
 CONFIRMATIONS = 3
 CONFIRMATION_SECONDS = 4            # one simulated confirmation every 4 s: a wallet deposit credits in about 12 s
 ROUTES = ("usdc_balance", "linked_wallet")
-ROUTE_TEXT = {"usdc_balance": "investor's Autopilot USDC balance", "linked_wallet": "investor's linked wallet"}
+ROUTE_TEXT = {"usdc_balance": "investor's AutoGig USDC balance", "linked_wallet": "investor's linked wallet"}
 PREFERENCES = ("usdc_balance", "reinvest")
 POOL_STATUSES = ("open", "paused")
 PROGRAM_STATUSES = ("deploying", "deployed", "settling", "settled", "failed")
@@ -491,7 +491,7 @@ async def _credit_deposit(record: dict, *, raise_on_refusal: bool = False) -> di
 
     def check(after: dict) -> None:
         if from_balance and ledger.usd(after, banking.usdc(user_id)) < 0:
-            raise LedgerRejected("Not enough USDC in your Autopilot balance. Convert USD to USDC or receive USDC in "
+            raise LedgerRejected("Not enough USDC in your AutoGig balance. Convert USD to USDC or receive USDC in "
                                  "Banking first.")
 
     pool = _SPECS[slug]
