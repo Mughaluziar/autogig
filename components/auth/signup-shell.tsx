@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -80,20 +80,22 @@ export function SignupShell({
 
   return (
     <div>
-      <Button variant="ghost" size="sm" className="-ml-2 mb-4" asChild>
-        <Link href={withNext("/signup", next)}>
-          <ArrowLeft className="size-4" /> All account types
-        </Link>
-      </Button>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+      <Link
+        href={withNext("/signup", next)}
+        className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-3.5" /> All account types
+      </Link>
+      <div className="mb-6 text-center">
+        <div className="mx-auto mb-3.5 flex size-11 items-center justify-center rounded-2xl border border-black/[0.06] bg-white text-zinc-700 shadow-sm dark:border-white/10 dark:bg-card dark:text-zinc-200">
+          <UserPlus className="size-5" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       </div>
 
-      <SocialSignIn role={role} next={next} label="Sign up with" position="above" />
-
       <form
-        className="space-y-4"
+        className="space-y-3.5 [&_input]:h-11 [&_input]:rounded-xl [&_input]:border-transparent [&_input]:bg-[#EAECEF] [&_input:focus-visible]:border-blue-500/40 [&_input:focus-visible]:bg-white [&_input:focus-visible]:ring-0 dark:[&_input]:bg-muted/70 dark:[&_input:focus-visible]:bg-card [&_label]:text-xs [&_label]:font-medium [&_label]:text-muted-foreground [&_select]:h-11 [&_select]:rounded-xl [&_select]:border-transparent [&_select]:bg-[#EAECEF] dark:[&_select]:bg-muted/70 [&_textarea]:rounded-xl [&_textarea]:border-transparent [&_textarea]:bg-[#EAECEF] dark:[&_textarea]:bg-muted/70"
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -188,8 +190,13 @@ export function SignupShell({
             <Link href="/legal/privacy" className="text-primary hover:underline">Privacy Policy</Link>.
           </Label>
         </div>
-        <Button type="submit" variant="gradient" size="lg" className="w-full" disabled={!agree || loading}>
-          {loading ? "Please wait…" : awaitingProof ? "Confirm email and create account" : "Create account"}
+        <Button
+          type="submit"
+          size="lg"
+          className="h-11 w-full rounded-xl bg-zinc-950 font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+          disabled={!agree || loading}
+        >
+          {loading ? "Please wait…" : awaitingProof ? "Confirm email and create account" : "Sign up with Email"}
         </Button>
         {!demoMode && (
           <p className="text-center text-xs text-muted-foreground">
@@ -197,9 +204,10 @@ export function SignupShell({
           </p>
         )}
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <SocialSignIn role={role} next={next} label="Sign up with" position="below" />
+      <p className="mt-5 text-center text-xs text-muted-foreground">
         Already have an account?{" "}
-        <Link href={withNext("/login", next)} className="font-medium text-primary hover:underline">
+        <Link href={withNext("/login", next)} className="font-semibold text-foreground hover:underline">
           Sign in
         </Link>
       </p>
