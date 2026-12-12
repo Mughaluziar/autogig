@@ -1,19 +1,142 @@
 "use client";
 import * as React from "react";
-import { Minimize2, Move, Pause, Play, RotateCcw, Sparkles, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import {
+  Compass,
+  Loader2,
+  Minimize2,
+  Move,
+  Pause,
+  Play,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STORAGE_MINIMIZED = "ag-mascot-minimized";
 const STORAGE_ANIMATIONS = "ag-mascot-animations";
+const STORAGE_ONBOARDED = "ag-mascot-onboarded";
 
-type Mood = "idle" | "happy" | "blink" | "jump";
+type Mood = "idle" | "happy" | "blink" | "jump" | "thinking";
+
+type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  error?: boolean;
+};
+
+type ContextConfig = {
+  label: string;
+  tip: string;
+  prompts: string[];
+};
+
+const ONBOARDING_STEPS = [
+  {
+    title: "1. Find Work & Job Radar",
+    body: "Use Job Radar and Gigs to scan curated opportunities scored against your skills, rate, and preferences.",
+    prompt: "How do I get the best matches on Job Radar?",
+  },
+  {
+    title: "2. AI Agents & Proposals",
+    body: "Let AI draft tailored proposals and manage workflows in Agent Fleet—nothing is sent without your approval.",
+    prompt: "How do AI proposal drafts and approvals work?",
+  },
+  {
+    title: "3. Money & Protection Center",
+    body: "Track invoices, payouts, and order protection coverage from your Money and Capital dashboards.",
+    prompt: "How does AutoGig order protection work?",
+  },
+];
+
+function getContextForPath(pathname: string): ContextConfig {
+  if (pathname.startsWith("/dashboard/job-radar") || pathname.startsWith("/dashboard/gigs")) {
+    return {
+      label: "Job Discovery",
+      tip: "Tip: Filter by match score and save your top searches to spot high-fit leads faster.",
+      prompts: [
+        "How should I prioritize high-match leads?",
+        "Tips for writing a winning proposal draft",
+      ],
+    };
+  }
+  if (pathname.startsWith("/dashboard/agents") || pathname.startsWith("/dashboard/automation")) {
+    return {
+      label: "Agent Fleet",
+      tip: "Tip: Review guardrails and pending approvals before enabling automated runs.",
+      prompts: [
+        "Explain agent guardrails & approvals",
+        "Which agent template should I start with?",
+      ],
+    };
+  }
+  if (
+    pathname.startsWith("/dashboard/money") ||
+    pathname.startsWith("/dashboard/banking") ||
+    pathname.startsWith("/dashboard/capital")
+  ) {
+    return {
+      label: "Finance & Protection",
+      tip: "Tip: You can add order protection to eligible new orders within their first 48 hours.",
+      prompts: [
+        "How do milestone invoices work?",
+        "What does order protection cover?",
+      ],
+    };
+  }
+  if (pathname.startsWith("/freelancer")) {
+    return {
+      label: "Freelancer Portal",
+      tip: "Tip: Check Open Specs regularly to place competitive bids on scoped agency work.",
+      prompts: [
+        "How do I bid on open specs?",
+        "How are freelancer payouts tracked?",
+      ],
+    };
+  }
+  if (pathname.startsWith("/investor")) {
+    return {
+      label: "Investor Portal",
+      tip: "Tip: Compare individual listings and diversified index options in the marketplace.",
+      prompts: [
+        "How does marketplace investing work?",
+        "Where can I track my portfolio?",
+      ],
+    };
+  }
+  if (pathname.startsWith("/dashboard")) {
+    return {
+      label: "Command Center",
+      tip: "Tip: Use the top search bar to jump straight to any dashboard module.",
+      prompts: [
+        "Give me a quick tour of Command Center",
+        "Where do I review pending approvals?",
+      ],
+    };
+  }
+  return {
+    label: "AutoGig Guide",
+    tip: "Tip: Ask me anything about AutoGig's AI tools, freelancer portal, or protection features.",
+    prompts: [
+      "What can AutoGig do for freelancers?",
+      "How does AutoGig protect my orders?",
+    ],
+  };
+}
 
 /**
- * Interactive 3D-styled Astro Bot-inspired AI Assistant mascot button.
- * UI-only: provides expressive animations, drag-to-move positioning,
- * minimize/restore, and animation toggle without backend chat functionality.
+ * Interactive 3D-styled Astro Bot-inspired AI Assistant.
+ * Features Gemini-powered chat, contextual suggestions, interactive onboarding,
+ * drag-to-move positioning, minimize/restore, and animation controls.
  */
 export function AiMascotButton() {
+  const pathname = usePathname() || "/";
+  const context = React.useMemo(() => getContextForPath(pathname), [pathname]);
+
   const [mounted, setMounted] = React.useState(false);
   const [minimized, setMinimized] = React.useState(false);
   const [animationsOn, setAnimationsOn] = React.useState(true);
@@ -21,6 +144,22 @@ export function AiMascotButton() {
   const [hovered, setHovered] = React.useState(false);
   const [mood, setMood] = React.useState<Mood>("idle");
   const [sparkles, setSparkles] = React.useState(false);
+
+  // Onboarding state
+  const [showOnboarding, setShowOnboarding] = React.useState(false);
+  const [onboardingStep, setOnboardingStep] = React.useState(0);
+
+  // Chat state
+  const [messages, setMessages] = React.useState<ChatMessage[]>([
+    {
+      id: "welcome",
+      role: "assistant",
+      content: "Hi! I'm AutoBot ✨ Ask me anything about AutoGig, or pick a quick tip below.",
+    },
+  ]);
+  const [input, setInput] = React.useState("");
+  const [sending, setSending] = React.useState(false);
+  const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
 
   // Drag offset relative to default bottom-right anchor (x <= 0 moves left, y <= 0 moves up)
   const [offset, setOffset] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -43,10 +182,20 @@ export function AiMascotButton() {
       } else if (savedAnim === null && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         setAnimationsOn(false);
       }
+      if (!localStorage.getItem(STORAGE_ONBOARDED)) {
+        setShowOnboarding(true);
+      }
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  // Scroll chat to newest message
+  React.useEffect(() => {
+    if (panelOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: animationsOn ? "smooth" : "auto" });
+    }
+  }, [messages, panelOpen, sending, animationsOn]);
 
   // Natural blinking loop when idle and animations are enabled
   React.useEffect(() => {
@@ -100,16 +249,85 @@ export function AiMascotButton() {
     });
   };
 
+  const completeOnboarding = () => {
+    setShowOnboarding(false);
+    setOnboardingStep(0);
+    try {
+      localStorage.setItem(STORAGE_ONBOARDED, "1");
+    } catch {
+      // Ignore
+    }
+  };
+
   const triggerJoy = React.useCallback(() => {
     if (!animationsOn) return;
     setMood("jump");
     setSparkles(true);
     setTimeout(() => setMood("happy"), 650);
     setTimeout(() => {
-      setMood("idle");
+      setMood((prev) => (prev === "happy" ? "idle" : prev));
       setSparkles(false);
     }, 1500);
   }, [animationsOn]);
+
+  const sendMessage = async (textOverride?: string) => {
+    const trimmed = (textOverride ?? input).trim();
+    if (!trimmed || sending) return;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: trimmed,
+    };
+
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    if (!textOverride) setInput("");
+    setSending(true);
+    setMood("thinking");
+
+    try {
+      const res = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pathname,
+          messages: nextHistory
+            .filter((m) => !m.error && m.id !== "welcome")
+            .map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.reply) {
+        const errText = data?.error || "Unable to get a response right now. Please try again.";
+        setMessages((prev) => [
+          ...prev,
+          { id: `e-${Date.now()}`, role: "assistant", content: errText, error: true },
+        ]);
+        setMood("idle");
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { id: `a-${Date.now()}`, role: "assistant", content: data.reply },
+        ]);
+        triggerJoy();
+      }
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          role: "assistant",
+          content: "Network error reaching the AI assistant. Please check your connection.",
+          error: true,
+        },
+      ]);
+      setMood("idle");
+    } finally {
+      setSending(false);
+    }
+  };
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -157,7 +375,6 @@ export function AiMascotButton() {
 
   if (!mounted) return null;
 
-  // Determine whether popover should align to left or right of the mascot
   const alignLeft = typeof window !== "undefined" && Math.abs(offset.x) > window.innerWidth / 2;
 
   if (minimized) {
@@ -181,7 +398,7 @@ export function AiMascotButton() {
           <span className="relative flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-400 text-white shadow-inner">
             <AstroMiniHead />
           </span>
-          <span className="hidden sm:inline">AutoBot</span>
+          <span className="hidden sm:inline">AutoBot AI</span>
         </button>
       </div>
     );
@@ -190,88 +407,257 @@ export function AiMascotButton() {
   const isHappy = mood === "happy" || hovered;
   const isBlinking = mood === "blink";
   const isJumping = mood === "jump";
+  const isThinking = mood === "thinking";
+  const currentStep = ONBOARDING_STEPS[onboardingStep];
 
   return (
     <div
       className="fixed bottom-4 right-4 z-40 select-none sm:bottom-5 sm:right-5"
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
     >
-      {/* UI-only Assistant Preview Popover */}
+      {/* Interactive AI Chat + Onboarding Panel */}
       {panelOpen && (
         <div
           role="dialog"
-          aria-label="AutoBot AI Assistant Preview"
+          aria-label="AutoBot AI Assistant"
           className={cn(
-            "absolute bottom-[88px] w-72 rounded-2xl border border-indigo-400/25 bg-card/95 p-4 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl sm:w-80",
+            "absolute bottom-[88px] flex max-h-[min(74dvh,520px)] w-[min(calc(100vw-2rem),23rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
             alignLeft ? "left-0" : "right-0",
             animationsOn && "animate-scale-in"
           )}
         >
-          <div className="flex items-start justify-between gap-2">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-gradient-to-r from-indigo-500/10 via-transparent to-cyan-500/10 px-4 py-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-1.5 text-white shadow-md shadow-indigo-500/30">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-1 text-white shadow-md shadow-indigo-500/30">
                 <AstroMiniHead />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm font-semibold tracking-tight">AutoBot</span>
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                    AI Mascot
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                    {context.label}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground">Interactive assistant preview</p>
+                <p className="text-[11px] text-muted-foreground">Powered by Gemini AI</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setPanelOpen(false)}
-              aria-label="Close assistant preview"
-              className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOnboarding((s) => !s);
+                  setOnboardingStep(0);
+                }}
+                title="Interactive onboarding tour"
+                aria-label="Toggle onboarding tour"
+                className={cn(
+                  "rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                  showOnboarding && "bg-primary/15 text-primary"
+                )}
+              >
+                <Compass className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleAnimations}
+                title={animationsOn ? "Pause animations" : "Play animations"}
+                aria-label={animationsOn ? "Pause animations" : "Play animations"}
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                {animationsOn ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleMinimized(true)}
+                title="Minimize assistant"
+                aria-label="Minimize assistant"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Minimize2 className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanelOpen(false)}
+                aria-label="Close assistant"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           </div>
 
-          <p className="mt-3 rounded-xl border border-border/60 bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            Hi! I&apos;m <strong className="text-foreground">AutoBot</strong>. Drag me anywhere on screen, or
-            use the controls below. AI chat &amp; smart guidance are coming soon.
-          </p>
+          {/* Interactive Onboarding Card */}
+          {showOnboarding && currentStep && (
+            <div className="border-b border-indigo-500/20 bg-indigo-500/5 px-4 py-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                  Quick Tour · {onboardingStep + 1}/{ONBOARDING_STEPS.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={completeOnboarding}
+                  className="text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  Skip
+                </button>
+              </div>
+              <p className="mt-1 text-xs font-semibold text-foreground">{currentStep.title}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{currentStep.body}</p>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => sendMessage(currentStep.prompt)}
+                  disabled={sending}
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-50"
+                >
+                  <Sparkles className="size-3" />
+                  Ask AutoBot
+                </button>
+                <div className="flex items-center gap-1.5">
+                  {onboardingStep > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingStep((s) => s - 1)}
+                      className="rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                      Back
+                    </button>
+                  )}
+                  {onboardingStep < ONBOARDING_STEPS.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingStep((s) => s + 1)}
+                      className="rounded-lg bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      Next
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={completeOnboarding}
+                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700"
+                    >
+                      Done
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={triggerJoy}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3 py-2 text-xs font-medium text-indigo-600 transition-all hover:bg-indigo-500/20 active:scale-95 dark:text-indigo-300"
-            >
-              <Sparkles className="size-3.5" />
-              Say Hi
-            </button>
-            <button
-              type="button"
-              onClick={toggleAnimations}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background/70 px-3 py-2 text-xs font-medium text-foreground transition-all hover:bg-accent active:scale-95"
-            >
-              {animationsOn ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-              {animationsOn ? "Pause Anim" : "Play Anim"}
-            </button>
+          {/* Contextual Tip Banner */}
+          <div className="border-b border-border/50 bg-muted/35 px-4 py-2 text-[11px] text-muted-foreground">
+            {context.tip}
           </div>
 
-          <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
+          {/* Chat Messages */}
+          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-xs">
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
+              >
+                <div
+                  className={cn(
+                    "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 leading-relaxed",
+                    m.role === "user"
+                      ? "rounded-br-sm bg-primary text-primary-foreground"
+                      : m.error
+                        ? "rounded-bl-sm border border-destructive/40 bg-destructive/10 text-destructive"
+                        : "rounded-bl-sm border border-border/60 bg-muted/60 text-foreground"
+                  )}
+                >
+                  {m.content}
+                </div>
+              </div>
+            ))}
+
+            {sending && (
+              <div className="flex justify-start">
+                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-border/60 bg-muted/60 px-3 py-2 text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                  <span>Thinking…</span>
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Contextual Suggestion Chips */}
+          <div className="flex flex-wrap gap-1.5 border-t border-border/50 bg-muted/20 px-3 py-2">
+            {context.prompts.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                disabled={sending}
+                onClick={() => sendMessage(prompt)}
+                className="rounded-full border border-indigo-400/25 bg-background/80 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
+          {/* Chat Input */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendMessage();
+            }}
+            className="flex items-end gap-2 border-t border-border/60 bg-card px-3 py-2.5"
+          >
+            <textarea
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  sendMessage();
+                }
+              }}
+              placeholder="Ask AutoBot anything..."
+              aria-label="Message AutoBot"
+              className="max-h-24 min-h-[36px] flex-1 resize-none rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || sending}
+              aria-label="Send message"
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+            >
+              {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            </button>
+          </form>
+
+          {/* Footer Utilities */}
+          <div className="flex items-center justify-between border-t border-border/50 bg-muted/25 px-3 py-1.5 text-[11px] text-muted-foreground">
             <button
               type="button"
               onClick={() => setOffset({ x: 0, y: 0 })}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-accent hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
             >
               <RotateCcw className="size-3" />
               Reset spot
             </button>
             <button
               type="button"
-              onClick={() => toggleMinimized(true)}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-accent hover:text-foreground"
+              onClick={() =>
+                setMessages([
+                  {
+                    id: "welcome",
+                    role: "assistant",
+                    content: "Chat cleared! How can I help you next?",
+                  },
+                ])
+              }
+              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
             >
-              <Minimize2 className="size-3" />
-              Minimize
+              <Trash2 className="size-3" />
+              Clear chat
             </button>
           </div>
         </div>
@@ -285,13 +671,12 @@ export function AiMascotButton() {
             animationsOn && "animate-fade-in"
           )}
         >
-          AutoBot · Drag or click
+          AutoBot AI · Drag or click
         </div>
       )}
 
       {/* Main 3D Astro Bot-inspired interactive button */}
       <div className="relative flex flex-col items-center">
-        {/* Sparkle burst on click */}
         {sparkles && animationsOn && (
           <div className="pointer-events-none absolute -inset-3 flex items-center justify-center">
             <span className="absolute -top-2 left-1 size-2 animate-ping rounded-full bg-cyan-400" />
@@ -316,24 +701,22 @@ export function AiMascotButton() {
             animationsOn && isJumping && "animate-mascot-jump"
           )}
         >
-          {/* Ambient 3D thruster / aura glow */}
           <span
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute inset-1 rounded-full bg-gradient-to-tr from-indigo-500/35 via-blue-500/25 to-cyan-400/40 blur-md transition-opacity duration-300",
-              hovered || panelOpen ? "opacity-100" : "opacity-70"
+              hovered || panelOpen || isThinking ? "opacity-100" : "opacity-70"
             )}
           />
 
-          {/* 3D Astro Bot SVG Character */}
           <AstroBotSvg
             happy={isHappy}
             blinking={isBlinking}
+            thinking={isThinking}
             waving={animationsOn && (hovered || isJumping || mood === "happy")}
             animationsOn={animationsOn}
           />
 
-          {/* Subtle drag hint badge on hover */}
           <span
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-0.5 right-0 flex size-5 items-center justify-center rounded-full border border-white/30 bg-indigo-600 text-white opacity-0 shadow-sm transition-opacity duration-200 group-hover:opacity-100"
@@ -342,7 +725,6 @@ export function AiMascotButton() {
           </span>
         </button>
 
-        {/* Ground shadow beneath floating bot */}
         <span
           aria-hidden="true"
           className={cn(
@@ -358,11 +740,13 @@ export function AiMascotButton() {
 function AstroBotSvg({
   happy,
   blinking,
+  thinking,
   waving,
   animationsOn,
 }: {
   happy: boolean;
   blinking: boolean;
+  thinking: boolean;
   waving: boolean;
   animationsOn: boolean;
 }) {
@@ -373,24 +757,20 @@ function AstroBotSvg({
       aria-hidden="true"
     >
       <defs>
-        {/* 3D glossy white helmet gradient */}
         <radialGradient id="astro-shell" cx="35%" cy="28%" r="70%">
           <stop offset="0%" stopColor="#ffffff" />
           <stop offset="55%" stopColor="#eef2ff" />
           <stop offset="100%" stopColor="#c7d2fe" />
         </radialGradient>
-        {/* Dark obsidian visor */}
         <linearGradient id="astro-visor" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#0f172a" />
           <stop offset="100%" stopColor="#020617" />
         </linearGradient>
-        {/* Blue/indigo ear & chest accent */}
         <linearGradient id="astro-blue" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#38bdf8" />
           <stop offset="50%" stopColor="#3b82f6" />
           <stop offset="100%" stopColor="#4f46e5" />
         </linearGradient>
-        {/* Cyan LED eye glow */}
         <filter id="astro-glow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="1.4" result="blur" />
           <feMerge>
@@ -400,7 +780,6 @@ function AstroBotSvg({
         </filter>
       </defs>
 
-      {/* Jetpack thruster glow */}
       <ellipse
         cx="40"
         cy="74"
@@ -410,24 +789,21 @@ function AstroBotSvg({
         opacity={animationsOn ? "0.55" : "0.3"}
       />
 
-      {/* Antenna stem & glowing orb */}
       <path d="M40 14 L40 8" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" />
       <circle
         cx="40"
         cy="6.5"
-        r="3.8"
-        fill="url(#astro-blue)"
+        r={thinking ? "4.6" : "3.8"}
+        fill={thinking ? "#22d3ee" : "url(#astro-blue)"}
         filter="url(#astro-glow)"
       />
       <circle cx="38.8" cy="5.4" r="1.1" fill="#e0f2fe" />
 
-      {/* Left & Right Ear Pods */}
       <rect x="10" y="27" width="7" height="16" rx="3.5" fill="url(#astro-blue)" />
       <rect x="63" y="27" width="7" height="16" rx="3.5" fill="url(#astro-blue)" />
       <rect x="11.5" y="30" width="2" height="10" rx="1" fill="#bae6fd" opacity="0.7" />
       <rect x="66.5" y="30" width="2" height="10" rx="1" fill="#bae6fd" opacity="0.7" />
 
-      {/* Body / Torso */}
       <rect
         x="24"
         y="52"
@@ -438,15 +814,10 @@ function AstroBotSvg({
         stroke="#cbd5e1"
         strokeWidth="0.8"
       />
-      {/* Chest core */}
       <rect x="33" y="57" width="14" height="9" rx="4.5" fill="#0f172a" />
       <circle cx="40" cy="61.5" r="2.8" fill="#22d3ee" filter="url(#astro-glow)" />
 
-      {/* Left floating hand */}
-      <g
-        style={{ transformOrigin: "17px 58px" }}
-        className={cn(waving && "animate-mascot-wave")}
-      >
+      <g style={{ transformOrigin: "17px 58px" }} className={cn(waving && "animate-mascot-wave")}>
         <ellipse
           cx="16"
           cy="60"
@@ -459,7 +830,6 @@ function AstroBotSvg({
         <circle cx="15" cy="59" r="1.4" fill="#38bdf8" opacity="0.7" />
       </g>
 
-      {/* Right floating hand */}
       <ellipse
         cx="64"
         cy="60"
@@ -471,7 +841,6 @@ function AstroBotSvg({
       />
       <circle cx="65" cy="59" r="1.4" fill="#38bdf8" opacity="0.7" />
 
-      {/* 3D Helmet Head */}
       <rect
         x="15"
         y="13"
@@ -483,12 +852,9 @@ function AstroBotSvg({
         strokeWidth="0.9"
       />
 
-      {/* Top helmet specular highlight */}
       <ellipse cx="32" cy="19" rx="11" ry="3.2" fill="#ffffff" opacity="0.85" />
 
-      {/* Visor */}
       <rect x="20" y="21" width="40" height="27" rx="12" fill="url(#astro-visor)" />
-      {/* Subtle visor glass reflection */}
       <path
         d="M25 24.5 Q40 22 55 24.5"
         stroke="#94a3b8"
@@ -498,9 +864,14 @@ function AstroBotSvg({
         opacity="0.35"
       />
 
-      {/* Expressive Glowing Cyan Eyes */}
       <g filter="url(#astro-glow)">
-        {blinking ? (
+        {thinking ? (
+          <>
+            <circle cx="31" cy="34.5" r="2.3" fill="#22d3ee" />
+            <circle cx="40" cy="34.5" r="2.3" fill="#38bdf8" />
+            <circle cx="49" cy="34.5" r="2.3" fill="#818cf8" />
+          </>
+        ) : blinking ? (
           <>
             <line x1="27" y1="34.5" x2="35" y2="34.5" stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" />
             <line x1="45" y1="34.5" x2="53" y2="34.5" stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" />
