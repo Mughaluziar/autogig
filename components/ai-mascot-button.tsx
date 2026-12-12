@@ -287,7 +287,7 @@ export function AiMascotButton() {
     setMood("thinking");
 
     try {
-      const res = await fetch("/api/assistant", {
+      const res = await fetch("/assistant-api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
