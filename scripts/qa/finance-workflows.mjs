@@ -73,7 +73,7 @@ async function signup(ctx, role, u) {
   }
   const box = page.getByRole("checkbox");
   if (await box.count()) await box.first().check();
-  await page.getByRole("button", { name: /Create account/ }).click();
+  await page.getByRole("button", { name: /^Sign up with Email$|Create account/ }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/signup"), { timeout: 20000 });
   return page;
 }

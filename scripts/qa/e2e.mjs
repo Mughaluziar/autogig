@@ -67,7 +67,7 @@ async function signupUI(ctx, role, u) {
   }
   const box = page.getByRole("checkbox");
   if (await box.count()) await box.first().check();
-  await page.getByRole("button", { name: /Create account/ }).click();
+  await page.getByRole("button", { name: /^Sign up with Email$|Create account/ }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/signup"), { timeout: 20000 });
   return page;
 }
@@ -76,7 +76,7 @@ async function loginUI(ctx, roleLabel, email, password = PW) {
   await page.goto("/login");
   await page.getByRole("button", { name: roleLabel }).first().click();
   await page.fill("#email", email); await page.fill("#password", password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with Email", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 20000 });
   return page;
 }
@@ -169,7 +169,7 @@ await guard("auth", "email-first signup UI", async () => {
   await page.fill("#first", "Email"); await page.fill("#last", "Proof"); await page.fill("#email", email);
   await pickCountry(page);
   await page.fill("#password", PW); await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.getByRole("button", { name: "Sign up with Email", exact: true }).click();
   const input = page.getByLabel("Email confirmation code");
   await input.waitFor();
   check("auth", "signup stays on the form before proof and has no session cookie",
@@ -235,7 +235,7 @@ await guard("auth", "login again", async () => {
   const bad = await newCtx(); const p = await newPage(bad);
   await p.goto("/login"); await p.getByRole("button", { name: "Freelancer" }).first().click();
   await p.fill("#email", ann.email); await p.fill("#password", "wrong-password-1");
-  await p.getByRole("button", { name: "Sign in" }).click(); await p.waitForTimeout(1500);
+  await p.getByRole("button", { name: "Sign in with Email", exact: true }).click(); await p.waitForTimeout(1500);
   check("auth", "wrong password stays on /login and shows an error", /\/login/.test(p.url()) && /invalid|credentials/i.test(await text(p)), (await text(p)).slice(0, 80));
   await bad.close();
 });
