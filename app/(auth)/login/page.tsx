@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Briefcase, Gauge, Landmark } from "lucide-react";
+import { AlertTriangle, Briefcase, Gauge, Landmark, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,69 +85,100 @@ export default function LoginPage() {
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in to your Autopilot account.</p>
+      <div className="mb-6 text-center">
+        <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-2xl border border-black/[0.06] bg-white text-zinc-700 shadow-sm dark:border-white/10 dark:bg-card dark:text-zinc-200">
+          <User className="size-5" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground">Welcome back</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in to your Autopilot workspace.</p>
       </div>
 
       {oauthError && (
-        <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+        <div role="alert" className="mb-5 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
           <span>{oauthError}</span>
         </div>
       )}
 
-      <div className="mb-4">
-        <Label className="mb-2 block">Sign in as</Label>
-        <div className="grid grid-cols-3 gap-2">
-          {quickRoles.map((r) => (
-            <button
-              key={r.role}
-              type="button"
-              onClick={() => setRole(r.role)}
-              aria-pressed={role === r.role}
-              className={cn(
-                "flex flex-col items-center gap-1 rounded-lg border p-3 text-center text-xs font-medium transition-colors",
-                role === r.role ? "border-primary bg-accent text-primary" : "hover:bg-accent"
-              )}
-            >
-              <r.icon className="size-4" />
-              {r.label}
-            </button>
-          ))}
+      <div className="mb-5">
+        <Label className="sr-only">Sign in as</Label>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#EAECEF] p-1 dark:bg-muted/70">
+          {quickRoles.map((r) => {
+            const active = role === r.role;
+            return (
+              <button
+                key={r.role}
+                type="button"
+                onClick={() => setRole(r.role)}
+                aria-pressed={active}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-all",
+                  active
+                    ? "bg-white text-zinc-950 shadow-sm dark:bg-card dark:text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <r.icon className={cn("size-3.5 shrink-0", active && "text-blue-600 dark:text-blue-400")} />
+                <span className="truncate">{r.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <form onSubmit={submit} className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <form onSubmit={submit} className="space-y-3">
+        <div>
+          <Label htmlFor="email" className="sr-only">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="Email address"
+            className="h-11 rounded-xl border-transparent bg-[#EAECEF] px-4 text-sm focus-visible:border-blue-500/40 focus-visible:bg-white focus-visible:ring-0 dark:bg-muted/70 dark:focus-visible:bg-card"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
-            <Link href="/forgot-password" className="text-xs text-primary hover:underline">
-              Forgot password?
-            </Link>
+        <div>
+          <Label htmlFor="password" className="sr-only">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Password"
+            className="h-11 rounded-xl border-transparent bg-[#EAECEF] px-4 text-sm focus-visible:border-blue-500/40 focus-visible:bg-white focus-visible:ring-0 dark:bg-muted/70 dark:focus-visible:bg-card"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+        <div className="flex items-center justify-between pt-0.5 text-xs">
+          <div className="flex items-center gap-2">
+            <Checkbox id="remember" checked={remember} onCheckedChange={setRemember} />
+            <Label htmlFor="remember" className="text-xs font-normal text-muted-foreground">
+              Remember me
+            </Label>
           </div>
-          <Input id="password" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <Link href="/forgot-password" className="font-medium text-muted-foreground transition-colors hover:text-foreground">
+            Forgot password?
+          </Link>
         </div>
-        <div className="flex items-center gap-2">
-          <Checkbox id="remember" checked={remember} onCheckedChange={setRemember} />
-          <Label htmlFor="remember" className="text-sm font-normal text-muted-foreground">
-            Remember me
-          </Label>
-        </div>
-        <Button type="submit" variant="gradient" size="lg" className="w-full" disabled={loading}>
-          {loading ? "Signing in…" : "Sign in"}
+        <Button
+          type="submit"
+          size="lg"
+          className="mt-1 h-11 w-full rounded-xl bg-zinc-950 font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+          disabled={loading}
+        >
+          {loading ? "Signing in…" : "Sign in with Email"}
         </Button>
       </form>
 
-      <SocialSignIn role={role} next={next} />
+      <SocialSignIn role={role} next={next} position="below" />
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-5 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
-        <Link href={withNext("/signup", next)} className="font-medium text-primary hover:underline">
+        <Link href={withNext("/signup", next)} className="font-semibold text-foreground hover:underline">
           Sign up
         </Link>
       </p>
