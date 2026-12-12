@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot, Github, Linkedin, Twitter } from "lucide-react";
+import { Github, Linkedin, Twitter } from "lucide-react";
 
 const columns = [
   {
@@ -48,11 +48,15 @@ export function SiteFooter() {
       <div className="container py-12">
         <div className="grid gap-8 md:grid-cols-5">
           <div className="md:col-span-1">
-            <Link href="/" className="flex items-center gap-2 font-bold">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
-                <Bot className="size-5" />
+            <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/20">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 3L3.5 8l8.5 5 8.5-5L12 3z" fill="currentColor" />
+                  <path d="M3.5 12.5L12 17.5l8.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
+                  <path d="M3.5 16.5L12 21.5l8.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
+                </svg>
               </span>
-              <span className="text-lg">Autopilot</span>
+              <span className="text-[17px] font-bold">Autopilot</span>
             </Link>
             <p className="mt-3 text-sm text-muted-foreground">
               Every platform. Every payment. One Autopilot for freelancers and agencies.

@@ -4,56 +4,56 @@
 
 @layer base {
   :root {
-    --background: 220 20% 97%;
-    --foreground: 230 30% 10%;
+    --background: 220 20% 98%;
+    --foreground: 224 24% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 230 30% 10%;
+    --card-foreground: 224 24% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 230 30% 10%;
-    --primary: 262 83% 58%;
+    --popover-foreground: 224 24% 9%;
+    --primary: 238 75% 54%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 230 15% 94%;
-    --secondary-foreground: 230 30% 12%;
-    --muted: 230 15% 94%;
-    --muted-foreground: 228 12% 44%;
-    --accent: 262 50% 95%;
-    --accent-foreground: 262 60% 38%;
+    --secondary: 220 14% 94%;
+    --secondary-foreground: 224 20% 14%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 220 9% 43%;
+    --accent: 238 60% 95%;
+    --accent-foreground: 238 68% 40%;
     --destructive: 0 74% 50%;
     --destructive-foreground: 0 0% 100%;
     --success: 160 84% 39%;
     --success-foreground: 0 0% 100%;
-    --warning: 32 95% 48%;
+    --warning: 32 95% 44%;
     --warning-foreground: 0 0% 100%;
-    --border: 228 16% 89%;
-    --input: 228 16% 89%;
-    --ring: 262 83% 58%;
-    --radius: 1rem;
+    --border: 220 13% 90%;
+    --input: 220 13% 88%;
+    --ring: 238 75% 54%;
+    --radius: 0.875rem;
   }
 
   .dark {
-    --background: 240 15% 5%;
-    --foreground: 230 25% 96%;
-    --card: 240 12% 9%;
-    --card-foreground: 230 25% 96%;
-    --popover: 240 12% 8%;
-    --popover-foreground: 230 25% 96%;
-    --primary: 258 90% 72%;
-    --primary-foreground: 240 15% 6%;
-    --secondary: 240 8% 15%;
-    --secondary-foreground: 230 25% 96%;
-    --muted: 240 8% 14%;
-    --muted-foreground: 230 10% 62%;
-    --accent: 240 9% 16%;
-    --accent-foreground: 230 25% 96%;
+    --background: 228 16% 5%;
+    --foreground: 220 20% 96%;
+    --card: 228 14% 8%;
+    --card-foreground: 220 20% 96%;
+    --popover: 228 14% 8%;
+    --popover-foreground: 220 20% 96%;
+    --primary: 234 89% 67%;
+    --primary-foreground: 228 16% 6%;
+    --secondary: 228 10% 14%;
+    --secondary-foreground: 220 20% 96%;
+    --muted: 228 10% 13%;
+    --muted-foreground: 220 10% 62%;
+    --accent: 228 12% 15%;
+    --accent-foreground: 220 20% 96%;
     --destructive: 0 72% 55%;
     --destructive-foreground: 0 0% 100%;
-    --success: 160 84% 45%;
-    --success-foreground: 240 15% 6%;
+    --success: 160 72% 46%;
+    --success-foreground: 228 16% 6%;
     --warning: 36 95% 55%;
-    --warning-foreground: 240 15% 6%;
-    --border: 240 9% 16%;
-    --input: 240 9% 16%;
-    --ring: 258 90% 72%;
+    --warning-foreground: 228 16% 6%;
+    --border: 228 10% 15%;
+    --input: 228 10% 16%;
+    --ring: 234 89% 67%;
   }
 }
 
@@ -96,29 +96,67 @@
     @apply bg-card/70 backdrop-blur-md;
   }
   .gradient-text {
-    @apply bg-gradient-to-r from-primary via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent;
+    background: linear-gradient(120deg, hsl(var(--primary)) 0%, #059669 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .dark .gradient-text {
+    background: linear-gradient(120deg, #818cf8 0%, #34d399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .gradient-brand {
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, #3730a3 100%);
+  }
+  .gradient-text-brand {
+    background: linear-gradient(120deg, hsl(var(--primary)) 0%, #059669 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .dark .gradient-text-brand {
+    background: linear-gradient(120deg, #818cf8 0%, #34d399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .card-hover {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px -10px hsl(var(--primary) / 0.16);
+    border-color: hsl(var(--primary) / 0.35);
+  }
+  .glow-card {
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .hero-grid {
-    background-image: radial-gradient(circle at 1px 1px, hsl(var(--border)) 1px, transparent 0);
-    background-size: 32px 32px;
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.45) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.45) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, black 35%, transparent 100%);
   }
   /* Radical-redesign primitives */
   .panel {
-    @apply rounded-2xl border border-border/60 bg-card/80 shadow-[0_1px_2px_rgba(0,0,0,0.06)] backdrop-blur-sm;
+    @apply rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.04),0_8px_24px_-16px_rgba(0,0,0,0.08)];
   }
   .dark .panel {
-    @apply border-white/[0.06] bg-card/60 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset,0_8px_24px_-12px_rgba(0,0,0,0.6)];
+    @apply border-white/[0.08] bg-card/90 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset,0_12px_32px_-16px_rgba(0,0,0,0.7)];
   }
   .glow-primary {
-    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.25), 0 0 32px -6px hsl(var(--primary) / 0.45);
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.22), 0 8px 24px -8px hsl(var(--primary) / 0.35);
   }
   .ring-top {
     box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
   }
   .aurora {
     background:
-      radial-gradient(600px 200px at 15% -10%, hsl(var(--primary) / 0.18), transparent 60%),
-      radial-gradient(500px 180px at 85% -15%, rgba(56, 189, 248, 0.12), transparent 60%);
+      radial-gradient(900px 380px at 50% -80px, hsl(var(--primary) / 0.09), transparent 70%);
   }
 }
 
@@ -150,8 +188,27 @@
   .animate-marquee,
   .animate-float,
   .animate-shine,
-  .animate-word-in {
+  .animate-word-in,
+  .animate-shimmer,
+  .animate-glow-pulse,
+  .animate-slide-up,
+  .animate-scale-in,
+  .animate-mascot-float,
+  .animate-mascot-shadow,
+  .animate-mascot-wave,
+  .animate-mascot-jump,
+  .animate-drawer-in {
     animation: none !important;
+  }
+  .animate-slide-up,
+  .animate-scale-in {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .card-hover,
+  .card-hover:hover {
+    transition: none;
+    transform: none;
   }
 }
 

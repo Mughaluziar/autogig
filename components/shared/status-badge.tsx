@@ -52,5 +52,11 @@ export function StatusBadge({ status }: { status: string }) {
     else if (key.includes("open")) variant = "default";
     else variant = "secondary";
   }
-  return <Badge variant={variant}>{status}</Badge>;
+  const glow =
+    variant === "success"
+      ? "ring-1 ring-success/25 shadow-sm shadow-green-500/30"
+      : variant === "destructive"
+      ? "ring-1 ring-destructive/25 shadow-sm shadow-red-500/30"
+      : undefined;
+  return <Badge variant={variant} className={glow}>{status}</Badge>;
 }
