@@ -61,7 +61,8 @@ def test_collections_a_real_workflow_creates_are_classified(client):
     async def names():
         return await db._get_db().list_collection_names()
     live = set(client.portal.call(names))
-    unclassified = sorted(n for n in live if n not in datarights.DATA_MAP and not n.startswith("system."))
+    # "test_*" collections are throwaways other test modules declare (test_compliance_core); app code has none.
+    unclassified = sorted(n for n in live if n not in datarights.DATA_MAP and not n.startswith(("system.", "test_")))
     assert not unclassified, unclassified
 
 
