@@ -12,7 +12,7 @@ export function AuthLogo() {
         </svg>
       </span>
       <span className="leading-tight">
-        <span className="block text-[15px] font-bold tracking-tight text-foreground">Autopilot</span>
+        <span className="block text-[15px] font-bold tracking-tight text-foreground">AutoGig</span>
         <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Workspace</span>
       </span>
     </Link>
@@ -27,7 +27,7 @@ export function AuthTopBar() {
       <AuthLogo />
       <div className="flex items-center gap-2.5 text-xs">
         <span className="hidden text-muted-foreground sm:inline">
-          {isLogin ? "New to Autopilot?" : "Already have an account?"}
+          {isLogin ? "New to AutoGig?" : "Already have an account?"}
         </span>
         <Link
           href={isLogin ? "/signup" : "/login"}
@@ -43,7 +43,7 @@ export function AuthTopBar() {
 export function AuthFooter() {
   return (
     <footer className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
-      <p>&copy; {new Date().getFullYear()} Autopilot</p>
+      <p>&copy; {new Date().getFullYear()} AutoGig</p>
       <div className="flex items-center gap-2">
         <span className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">ENG</span>
         <ThemeToggle />

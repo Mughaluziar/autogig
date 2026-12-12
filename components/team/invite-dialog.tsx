@@ -119,7 +119,7 @@ export function InviteLink({ link, emailed, email, onDone }: Result & { onDone: 
       setTimeout(() => setCopied(false), 2000);
     } catch { /* clipboard blocked — the field is selectable */ }
   };
-  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Join my team on Autopilot")}&body=${encodeURIComponent(`Here's your invite link (it expires in 7 days):\n\n${link}`)}`;
+  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Join my team on AutoGig")}&body=${encodeURIComponent(`Here's your invite link (it expires in 7 days):\n\n${link}`)}`;
   return (
     <div>
       <DialogHeader>

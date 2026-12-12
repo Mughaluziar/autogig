@@ -3,15 +3,15 @@ import { LegalPage } from "@/components/marketing/legal-page";
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="November 14, 2026">
+    <LegalPage title="Privacy Policy" updated="December 13, 2026">
       <p>
-        This Privacy Policy describes what Autopilot stores about you and what you can do with it. It is a draft
+        This Privacy Policy describes what AutoGig stores about you and what you can do with it. It is a draft
         that has not been reviewed by a lawyer; the descriptions below match how the product works today.
       </p>
       <h2>1. What we collect</h2>
       <p>
         Your account details (name, email, role, company, an optional profile), the work you create in the app
-        (workspace, gigs, proposals, saved bids, settings, API key names), emails you forward to your Autopilot
+        (workspace, gigs, proposals, saved bids, settings, API key names), emails you forward to your AutoGig
         inbox address, the contracts, bids and recorded payouts you share with other users, and a record of the
         Terms and Privacy Policy versions you accepted and when. We set two cookies, a session cookie and a CSRF
         cookie, that are needed to keep you signed in. We do not install advertising or analytics trackers.
@@ -26,17 +26,37 @@ export default function PrivacyPage() {
       <h2>3. Who else receives data</h2>
       <p>
         Service providers process data for us: the database host (MongoDB Atlas), the API and web hosts (Render,
-        Vercel), the AI provider (Groq) for drafting, an email provider for account emails, and, only if the
+        Vercel), AI providers (Groq for drafting; OpenAI or Google for the AutoBot help chat, when it is switched on), an email provider for account emails, and, only if the
         operator turns it on, Stripe for card payments, Sentry for error reports and an inbound email provider.
         Some of these are in other countries. Other users see only what the product shows them, for example a
         freelancer&apos;s name on a contract with an agency.
       </p>
-      <h2>4. Security</h2>
+      <h2>4. AutoBot, the help assistant</h2>
+      <p>
+        Visitors who are not signed in only see a scripted tour: nothing they click is sent to an AI provider.
+        Signed-in users can chat with AutoBot when it is switched on. Each question is sent to our server, which
+        forwards to the AI provider only our instructions, the name of the section you are in (for example
+        &quot;Job Radar&quot;) and your last few messages from that conversation. We do not send your name, email,
+        account ID, page address or records from your account.
+      </p>
+      <p>
+        Before forwarding, we automatically remove things that look like email addresses, phone and account numbers,
+        card numbers, bank and wallet identifiers, passwords, keys and money amounts. Automatic removal is not
+        perfect, so <strong>do not type sensitive personal or financial information into the chat.</strong>
+      </p>
+      <p>
+        We do not save your chat text on our servers; we keep a count of requests to enforce usage limits, which
+        expires within two days. The provider processes the text under its own API terms and may keep it for a
+        limited period for abuse monitoring (OpenAI states up to 30 days and that API data is not used for training
+        by default).
+      </p>
+
+      <h2>5. Security</h2>
       <p>
         Passwords are stored as one-way hashes. Provider tokens are encrypted with a key held outside the database.
         Sessions can be ended individually or all at once. No system is perfectly secure.
       </p>
-      <h2>5. Your rights: download and delete</h2>
+      <h2>6. Your rights: download and delete</h2>
       <p>
         You can download your data and delete your account yourself on the{" "}
         <Link href="/dashboard/your-data">Your data</Link> page.
@@ -57,7 +77,7 @@ export default function PrivacyPage() {
         <li>Deletion is refused while there are active contracts, team members or open simulated positions that others depend on.</li>
       </ul>
       <p>Backups made by our database host may keep deleted data for a short time until they expire.</p>
-      <h2>6. Contact</h2>
+      <h2>7. Contact</h2>
       <p>Contact details for privacy requests will be added before launch.</p>
     </LegalPage>
   );

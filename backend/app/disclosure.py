@@ -3,7 +3,7 @@
 A reply drafted by the AI is shown to the user in an editable box; when they copy it to send it on a marketplace, a short line
 saying it was drafted with AI assistance and reviewed by the sender is added. The wording can be changed in Settings (setting
 `aiDisclosure`) but it must still say that AI was involved, and it cannot be switched off. Nothing here claims a message is
-entirely human-written, and nothing is sent by Autopilot: the user pastes it themselves."""
+entirely human-written, and nothing is sent by AutoGig: the user pastes it themselves."""
 import re
 
 from . import repo, seed

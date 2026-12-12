@@ -157,10 +157,10 @@ export default function CalendarPage() {
 
   const exportIcs = () => {
     const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
-    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Autopilot//Calendar//EN"];
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AutoGig//Calendar//EN"];
     custom.forEach((e) => {
       const d = e.date.replace(/-/g, "");
-      lines.push("BEGIN:VEVENT", `UID:${e.id}@autopilot`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, `SUMMARY:${esc(e.title)}`);
+      lines.push("BEGIN:VEVENT", `UID:${e.id}@autogig`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, `SUMMARY:${esc(e.title)}`);
       if (e.allDay) lines.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${ds(addDays(parse(e.date), 1)).replace(/-/g, "")}`);
       else lines.push(`DTSTART:${d}T${e.start.replace(":", "")}00`, `DTEND:${d}T${e.end.replace(":", "")}00`);
       if (e.notes) lines.push(`DESCRIPTION:${esc(e.notes)}`);

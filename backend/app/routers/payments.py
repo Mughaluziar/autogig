@@ -394,7 +394,7 @@ def _invoice_email(link: dict, message: str) -> tuple[str, str]:
     View and pay invoice</a>
 </p>
 <p style="font-size:12px;color:#9ca3af">Pay by {e(methods)}. No account needed.
-Payments are processed by Stripe; Autopilot never sees your card number or wallet keys.</p>"""
+Payments are processed by Stripe; AutoGig never sees your card number or wallet keys.</p>"""
     return f"Invoice {number} from {business}", mail._wrap(f"Invoice {e(number)}", body)
 
 

@@ -174,7 +174,7 @@ async def receipt(purchase_id: str, user: dict = Depends(current_user)):
         # The purchase record doesn't keep the card/crypto split, so say only what is known.
         "paymentMethod": found.get("method") or ("Stripe" if status in ("Paid", "Refunded") else None),
         "billedTo": {"name": account.get("name", ""), "email": user["email"], "company": account.get("company", "")},
-        "issuer": "Autopilot",
+        "issuer": "AutoGig",
         "note": _RECEIPT_NOTES.get(status, ""),
     }
 
@@ -234,7 +234,7 @@ async def start_checkout(body: CheckoutBody, user: dict = Depends(current_user))
                                     "You already have a paid plan. Change it from Manage billing.")
             trial = TRIAL_DAYS if not sub.get("trial_used") else 0
             session = await stripe_api.create_subscription_session(
-                settings, amount_cents=int(round(plan["price"] * 100)), name=f"Autopilot {plan['name']}",
+                settings, amount_cents=int(round(plan["price"] * 100)), name=f"AutoGig {plan['name']}",
                 interval="month", trial_days=trial,
                 metadata={**meta, "kind": "plan", "plan": body.plan, "trial_days": trial},
                 success_url=f"{site}/checkout/success?plan={body.plan}&session_id={{CHECKOUT_SESSION_ID}}",
@@ -248,7 +248,7 @@ async def start_checkout(body: CheckoutBody, user: dict = Depends(current_user))
             if body.method == "crypto" and not stripe_api.crypto_enabled(settings):
                 raise HTTPException(503, "Crypto payments aren't switched on yet. Pay by card instead.")
             session = await stripe_api.create_checkout_session(
-                settings, amount_cents=int(round(pack["price"] * 100)), name=f"Autopilot · {pack['label']}",
+                settings, amount_cents=int(round(pack["price"] * 100)), name=f"AutoGig · {pack['label']}",
                 method="crypto" if body.method == "crypto" else "card",
                 metadata={**meta, "kind": "pack", "pack": body.pack},
                 success_url=f"{site}/checkout/success?pack={body.pack}",

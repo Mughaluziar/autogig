@@ -35,15 +35,15 @@ const painFix = [
 ];
 
 const faqs = [
-  { q: "Will connecting my accounts get me banned?", a: "Autopilot uses each platform's official API where one exists, notification emails where it doesn't, and AI drafts you send yourself everywhere else. No bots, no scraping behind your login, and nothing is sent without your approval." },
+  { q: "Will connecting my accounts get me banned?", a: "AutoGig uses each platform's official API where one exists, notification emails where it doesn't, and AI drafts you send yourself everywhere else. No bots, no scraping behind your login, and nothing is sent without your approval." },
   { q: "How does auto-finding jobs and gigs work?", a: `Job Radar and Gigs scan the sources you choose (${PLATFORM_COUNT} marketplaces, talent networks and job boards are supported) and score every listing against your skills, rate and history. New matches show up in your feed and in alerts, with a proposal draft ready when you want one.` },
   { q: "How do my clients pay me?", a: "Create an invoice, split it into milestones if you like, and share one secure pay link. Clients pay by debit card, credit card or crypto (USDC) without creating an account. Paid milestones show up in your Money dashboard automatically." },
-  { q: "Is freelancer protection real insurance?", a: `It's order protection backed by the Autopilot protection fund, not a policy from a licensed insurer. You can add cover to a new order in its first ${COVER.windowHours} hours, for up to ${Math.round(COVER.maxPct * 100)}% of its value (up to ${usd0(COVER.maxCover)}), for a one-time ${Math.round(COVER.premiumPct * 100)}% premium. If the platform cancels or refunds the order, you're paid the covered amount. Settlement is simulated during beta.` },
-  { q: "When do Autopilot Cards launch?", a: "The countdown on this page runs to the planned launch date. Waitlist members get access first, plus founding-member perks. Cards will be issued by a partner bank, subject to approval." },
+  { q: "Is freelancer protection real insurance?", a: `It's order protection backed by the AutoGig protection fund, not a policy from a licensed insurer. You can add cover to a new order in its first ${COVER.windowHours} hours, for up to ${Math.round(COVER.maxPct * 100)}% of its value (up to ${usd0(COVER.maxCover)}), for a one-time ${Math.round(COVER.premiumPct * 100)}% premium. If the platform cancels or refunds the order, you're paid the covered amount. Settlement is simulated during beta.` },
+  { q: "When do AutoGig Cards launch?", a: "The countdown on this page runs to the planned launch date. Waitlist members get access first, plus founding-member perks. Cards will be issued by a partner bank, subject to approval." },
   { q: "Does joining a waitlist affect my credit?", a: "No. Waitlists only record your interest: there's no credit check and no application. Cards and financing will be offered through licensed partners, subject to approval." },
   { q: "Who can invest in the marketplace?", a: "Accredited or professional investors in eligible countries, after identity verification. You can back individual freelancers and agencies or the diversified Platform Index. Investing involves risk, including loss of principal, and settlement is simulated during beta." },
-  { q: "How does the free trial work?", a: "Basic is free forever with 10 bids and 2 profiles, no card needed. Plus and Pro start with a 3-day free trial at checkout, extended to 7 days when you share Autopilot. Cancel any time during the trial." },
-  { q: "Do I need crypto to use Autopilot?", a: "No. Crypto is optional. Clients can pay by card, and you can keep everything in US dollars." },
+  { q: "How does the free trial work?", a: "Basic is free forever with 10 bids and 2 profiles, no card needed. Plus and Pro start with a 3-day free trial at checkout, extended to 7 days when you share AutoGig. Cancel any time during the trial." },
+  { q: "Do I need crypto to use AutoGig?", a: "No. Crypto is optional. Clients can pay by card, and you can keep everything in US dollars." },
 ];
 
 export default function HomePage() {
@@ -193,7 +193,7 @@ export default function HomePage() {
                   <div className="flex items-center gap-2">
                     <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white"><Bot className="size-4" /></span>
                     <div>
-                      <p className="font-semibold">Or put it on full autopilot</p>
+                      <p className="font-semibold">Or let your agents run it</p>
                       <p className="text-xs text-muted-foreground">The agent fleet, for busy freelancers and agencies</p>
                     </div>
                   </div>
@@ -269,7 +269,7 @@ export default function HomePage() {
             <Reveal delay={120}>
               <InsuranceCalculator />
               <p className="mt-4 text-[11px] leading-relaxed text-white/60">
-                Order protection is backed by the Autopilot protection fund, not a licensed insurer. Cover is up to {usd0(COVER.maxCover)} per order, for
+                Order protection is backed by the AutoGig protection fund, not a licensed insurer. Cover is up to {usd0(COVER.maxCover)} per order, for
                 fixed-price orders confirmed through the Upwork or Freelancer.com API. Claims follow the platform&apos;s own cancellation or refund data.
                 Settlement is simulated during beta.
               </p>
@@ -283,7 +283,7 @@ export default function HomePage() {
           <div className="container relative">
             <div className="mx-auto mb-10 max-w-3xl text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-fuchsia-500">
-                <CreditCard className="size-3.5" /> Autopilot Debit &amp; Credit · Launch countdown
+                <CreditCard className="size-3.5" /> AutoGig Debit &amp; Credit · Launch countdown
               </span>
               <h2 className="mt-5 text-4xl font-black tracking-tight md:text-6xl">
                 Cards built for people <span className="gradient-text">paid by the gig.</span>
@@ -459,7 +459,7 @@ export default function HomePage() {
               <div className="absolute left-0 right-0 top-8 hidden h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent md:block" />
               {[
                 { icon: Plug, title: "Connect your platforms", desc: "Link Upwork, Fiverr, Freelancer.com and the rest. Official APIs where they exist, email or guided setup where they don't." },
-                { icon: Sparkles, title: "Let Autopilot find the work", desc: "It scans for jobs and gigs, ranks them, and drafts proposals. You review, approve and send." },
+                { icon: Sparkles, title: "Let AutoGig find the work", desc: "It scans for jobs and gigs, ranks them, and drafts proposals. You review, approve and send." },
                 { icon: Rocket, title: "Get paid, protected and funded", desc: "Invoice by milestone, collect by card or crypto, protect new orders and unlock capital as you grow." },
               ].map((s, i) => (
                 <Reveal key={s.title} delay={i * 120}>
@@ -480,7 +480,7 @@ export default function HomePage() {
         {/* ---------------- Pricing ---------------- */}
         <section id="pricing" className="scroll-mt-20 py-20">
           <div className="container">
-            <SectionHeading eyebrow="Pricing" title="Start free. Upgrade when Autopilot pays for itself."
+            <SectionHeading eyebrow="Pricing" title="Start free. Upgrade when AutoGig pays for itself."
               subtitle="A single small project can cover a year of Pro. Paid plans start with a free trial." />
             <div className="grid gap-4 md:grid-cols-3">
               {LANDING_PLANS.map((t) => (

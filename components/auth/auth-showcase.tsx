@@ -20,7 +20,7 @@ export function AuthShowcase() {
         </p>
       </div>
 
-      {/* Isometric 3D Frosted Keycap Grid + Raised Blue Autopilot Tile */}
+      {/* Isometric 3D Frosted Keycap Grid + Raised Blue AutoGig Tile */}
       <div className="pointer-events-none relative -my-8 flex items-center justify-end select-none" aria-hidden="true">
         <svg viewBox="0 0 520 340" className="w-full max-w-[490px] translate-x-6 drop-shadow-[0_18px_36px_rgba(37,99,235,0.12)]" fill="none">
           <defs>

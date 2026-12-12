@@ -91,15 +91,34 @@ def test_private_urls_are_rejected_by_the_api(client):
 def test_fields_are_checked_per_kind(client):
     admin = _admin(client)
     post = lambda **b: client.post("/api/automation/jobs", headers=admin, json={"platform": "Fiverr", **b}).status_code
-    assert post(kind="auto_apply", fields={"coverLetter": "Hi", "rate": 40, "answers": ["a", "b"]}) == 200
+    assert post(kind="auto_apply", fields={"coverLetter": "Hi", "rate": 40, "skills": ["a", "b"]}) == 200
     assert post(kind="auto_apply", fields={"__proto__": "x"}) == 422
     assert post(kind="auto_apply", fields={"price": 5}) == 422                       # belongs to post_gig
     assert post(kind="auto_apply", fields={"rate": "free"}) == 422
     assert post(kind="auto_apply", fields={"rate": True}) == 422
-    assert post(kind="auto_apply", fields={"coverLetter": "x" * 4001}) == 422
-    assert post(kind="auto_apply", fields={"answers": ["x"] * 21}) == 422
+    assert post(kind="auto_apply", fields={"coverLetter": "x" * 12001}) == 422
+    assert post(kind="auto_apply", fields={"skills": ["x"] * 101}) == 422
     assert post(kind="send_message", fields={"message": {"nested": 1}}) == 422
     assert post(kind="post_gig", fields={"gigTitle": "Logo", "price": 50, "tags": ["a"]}) == 200
+
+
+def test_the_payloads_the_website_sends_are_accepted(client):
+    """Regression: the per-kind allow-list must cover components/radar/job-apply.tsx and components/gigs/gig-apply.tsx."""
+    admin = _admin(client)
+    job_apply = {"proposal": "Hello " * 500, "company": "Acme", "skills": ["react"] * 30,
+                 "profile": {"headline": "Dev", "summary": "s" * 900, "links": {"github": "https://github.com/x"}, "library": {"Why?": "Because"}},
+                 "answers": [{"q": "Why this role?", "a": ""}, {"q": "Notice period?", "a": "Two weeks"}]}
+    gig_apply = {"proposal": "Hi", "bidAmount": None, "rateType": "fixed", "deliveryDays": 7,
+                 "milestones": [{"title": "Design", "amount": 100.5}]}
+    for fields in (job_apply, gig_apply):
+        res = client.post("/api/automation/jobs", headers=admin, json={
+            "kind": "auto_apply", "platform": "Fiverr", "title": "Very long role " * 30, "url": "https://www.fiverr.com/x",
+            "instructions": "Use this cover letter: " + "c" * 9000, "fields": fields})
+        assert res.status_code == 200, res.text
+        assert len(res.json()["title"]) == 200
+    bad = {"milestones": [{"title": "x", "amount": "free"}]}, {"answers": [{"q": "a", "evil": 1}]}, {"profile": "text"}
+    for fields in bad:
+        assert client.post("/api/automation/jobs", headers=admin, json={"kind": "auto_apply", "platform": "x", "fields": fields}).status_code == 422
 
 
 def test_queue_limit_per_user_and_isolation(client):

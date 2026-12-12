@@ -25,7 +25,7 @@ export default async function MicrositePage(props: { params: Promise<{ slug: str
           <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
             <Bot className="size-5" />
           </span>
-          Autopilot × {company}
+          AutoGig × {company}
         </div>
         <Button variant="gradient" asChild>
           <Link href="/contact">Book a call</Link>

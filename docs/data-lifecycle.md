@@ -63,6 +63,7 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `orders` | yes | **Deleted** | Marketplace orders the user tracks (client names are third-party data). |
 | `order_accounts` | yes | **Deleted** | Connected marketplace accounts (inbound-address hash is not exported). |
 | `order_events` | yes | **Deleted** | Order timeline. |
+| `assistant_usage` | no | **Deleted** | AutoBot usage counters (no chat text is stored); expire within two days. |
 | `bid_daily_limits` | no | **Deleted** | Daily bid counters. |
 | `capital_daily_limits` | no | **Deleted** | Daily transfer-limit counters. |
 | `wallet_activity` | no | **Deleted** | Transaction-history view derived from the ledger (rebuilt from it; the ledger itself is kept). |

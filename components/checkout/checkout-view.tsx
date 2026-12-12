@@ -200,7 +200,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
 
                 <p className="mt-4 flex items-start gap-1.5 text-[11px] text-muted-foreground">
                   <ShieldCheck className="mt-px size-3.5 shrink-0" />
-                  You&apos;ll finish on Stripe&apos;s secure checkout. Autopilot never sees your card number.{!pack && " Cancel anytime from Plan & credits."}
+                  You&apos;ll finish on Stripe&apos;s secure checkout. AutoGig never sees your card number.{!pack && " Cancel anytime from Plan & credits."}
                 </p>
               </>
             )}
@@ -249,7 +249,7 @@ export function Shell({ children, back }: { children: React.ReactNode; back?: st
       <header className="relative mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2 font-bold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white"><Bot className="size-4" /></span>
-          Autopilot
+          AutoGig
         </Link>
         <div className="flex items-center gap-3">
           {back && <Link href={back} className="hidden items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"><ArrowLeft className="size-3.5" /> Back</Link>}

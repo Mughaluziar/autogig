@@ -1,6 +1,6 @@
 """Who may open the simulated money modules (Banking, Marketplace, Capital, Token).
 
-These record entries in Autopilot's own ledger and move no real money. They are meant for controlled investor
+These record entries in AutoGig's own ledger and move no real money. They are meant for controlled investor
 demonstrations, not for ordinary public users, so access is a setting (SIMULATED_MODULES):
   off      only platform owners
   invited  platform owners and accounts an owner has granted access to (the production default)

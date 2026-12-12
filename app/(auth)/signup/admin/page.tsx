@@ -24,7 +24,7 @@ export default function AdminSignupPage() {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="agency">Agency name</Label>
-        <Input id="agency" autoComplete="organization" placeholder="Autopilot Agency" required />
+        <Input id="agency" autoComplete="organization" placeholder="AutoGig Agency" required />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-4">
         <div className="min-w-0 space-y-1.5">

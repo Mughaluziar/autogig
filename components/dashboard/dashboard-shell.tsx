@@ -121,7 +121,7 @@ export function DashboardShell({
           <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
             <Bot className="size-4" />
           </span>
-          Autopilot
+          AutoGig
         </Link>
       </div>
       <nav className="flex-1 space-y-5 overflow-y-auto p-4">
@@ -140,7 +140,7 @@ export function DashboardShell({
   // Compact icon rail — desktop. Radically slimmer than the old labeled sidebar.
   const IconRail = (
     <div className="flex h-full flex-col items-center py-3">
-      <Link href="/" title="Autopilot" className="mb-2">
+      <Link href="/" title="AutoGig" className="mb-2">
         <span className="glow-primary animate-glow-pulse flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white">
           <Bot className="size-5" />
         </span>
@@ -348,7 +348,7 @@ export function DashboardShell({
             <div role="note" data-testid="simulated-banner" className="mx-auto mb-4 flex max-w-7xl items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
-                <strong>Simulated demonstration.</strong> Banking, Marketplace, Capital and the pool token record entries in Autopilot&apos;s own ledger.
+                <strong>Simulated demonstration.</strong> Banking, Marketplace, Capital and the pool token record entries in AutoGig&apos;s own ledger.
                 They are not financial services, hold no money in escrow, and no real money moves. Nothing here is a bank, investment or insurance product.
               </span>
             </div>

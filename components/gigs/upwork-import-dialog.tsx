@@ -12,7 +12,7 @@ type ImportResult = { added: number; duplicates: number; found: number };
 
 /**
  * Bring Upwork jobs in without the Upwork API: paste an alert email, or describe
- * one job. Alert emails forwarded to the user's private Autopilot address arrive
+ * one job. Alert emails forwarded to the user's private AutoGig address arrive
  * automatically; this dialog is the manual route and shows that address.
  */
 export function UpworkImportDialog({ open, onOpenChange, onImported }: {

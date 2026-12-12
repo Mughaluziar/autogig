@@ -1,5 +1,5 @@
 /**
- * Sample listings for the frontend-only demo (no Autopilot server). Real
+ * Sample listings for the frontend-only demo (no AutoGig server). Real
  * accounts never see these: with a server, Scout only uses Job Radar's live
  * results. Every row is labelled "Sample feed" so it can't pass for real.
  */

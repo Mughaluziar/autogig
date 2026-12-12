@@ -150,7 +150,7 @@ class EmailTestBody(BaseModel):
 async def email_test(body: EmailTestBody):
     if not mail.enabled():
         raise HTTPException(503, "Email not configured — set RESEND_API_KEY or SMTP_* env vars.")
-    ok = await mail.send_email(body.to, "Autopilot email test", mail._wrap("It works", "<p>Email delivery is live.</p>"))
+    ok = await mail.send_email(body.to, "AutoGig email test", mail._wrap("It works", "<p>Email delivery is live.</p>"))
     if not ok:
         raise HTTPException(502, "Provider rejected the send — check credentials.")
     return {"ok": True}

@@ -18,7 +18,7 @@ import { Figure } from "./common";
 const PAYOUT_WINDOW_MS = 24 * 3600 * 1000;
 
 /**
- * "Get money": every way a freelancer or agency can raise cash on Autopilot,
+ * "Get money": every way a freelancer or agency can raise cash on AutoGig,
  * side by side, ending in a cash-out to Banking. Each card states where the
  * money lands.
  */
@@ -52,12 +52,12 @@ export function GetMoneyHub({
     },
     {
       icon: Coins, title: "Upfront in USDC", amount: maxAdvance ? `Up to ${usd(maxAdvance)}` : "From verified orders",
-      desc: "The same early payment, paid into your Autopilot USDC balance instead. Funded by the Autopilot pool.",
+      desc: "The same early payment, paid into your AutoGig USDC balance instead. Funded by the AutoGig pool.",
       status: eligible.length ? "Available below" : "Needs a qualifying order", href: "#usdc", cta: "Take it in USDC",
     },
     {
       icon: Rocket, title: "Marketplace funding", amount: `Up to ${usd(market.data?.policy.maxRaiseCents ?? 1_000_000)}`,
-      desc: "Raise from verified investors as project funding or a revenue share. Lands in your Autopilot balance when funded.",
+      desc: "Raise from verified investors as project funding or a revenue share. Lands in your AutoGig balance when funded.",
       status: liveRaise ? `Your raise: ${liveRaise.status === "open" ? `${usd(liveRaise.raisedCents)} raised` : liveRaise.status}` : "No raise open",
       href: liveRaise ? `${marketBase}/${liveRaise.id}` : `${marketBase}/raise`, cta: liveRaise ? "View raise" : "Start a raise",
     },

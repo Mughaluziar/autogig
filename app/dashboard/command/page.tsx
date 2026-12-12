@@ -128,7 +128,7 @@ export default function CommandCenter() {
                 ))}
                 {newLeads.length === 0 && (
                   <p className="py-6 text-center text-sm text-muted-foreground">
-                    No new leads. Forward your Upwork job-alert emails to your Autopilot address, or paste one on the Gigs page. You review each lead and submit proposals yourself.
+                    No new leads. Forward your Upwork job-alert emails to your AutoGig address, or paste one on the Gigs page. You review each lead and submit proposals yourself.
                   </p>
                 )}
               </CardContent>

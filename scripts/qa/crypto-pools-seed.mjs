@@ -43,8 +43,8 @@ async function call(token, method, path, body) {
 const versions = await call(null, "GET", "/api/legal/versions");
 const acceptedTerms = { terms: versions.terms, privacy: versions.privacy };
 const people = {
-  owner: { name: "Olga Owner", email: OWNER, role: "admin", company: "Autopilot Demo Operator" },
-  officer: { name: "Carla Reyes", email: "carla.compliance@demo.example.test", role: "admin", company: "Autopilot Compliance" },
+  owner: { name: "Olga Owner", email: OWNER, role: "admin", company: "AutoGig Demo Operator" },
+  officer: { name: "Carla Reyes", email: "carla.compliance@demo.example.test", role: "admin", company: "AutoGig Compliance" },
   ava: { name: "Ava Thompson", email: "ava.investor@demo.example.test", role: "investor" },
   ben: { name: "Ben Okafor", email: "ben.investor@demo.example.test", role: "investor" },
   iris: { name: "Iris Novak", email: "iris.investor@demo.example.test", role: "investor" },

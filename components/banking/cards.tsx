@@ -84,7 +84,7 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
       <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
       <div className="relative flex h-full flex-col justify-between">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-sm font-bold">Autopilot</p>
+          <p className="text-sm font-bold">AutoGig</p>
           <p className="text-right text-[10px] font-semibold uppercase leading-tight tracking-[0.15em] text-white/80">
             {card ? <>Virtual debit<br />Simulated</> : kind}
           </p>
@@ -105,8 +105,8 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
 export function CardsView({ base }: { base: string }) {
   const { user } = useAuth();
   return (
-    <Frame kind="banking" links={bankingLinks(base, { full: true })} title="Autopilot Cards"
-      description="A virtual debit card on your Autopilot USD balance, and a credit card with limits informed by your platform earnings.">
+    <Frame kind="banking" links={bankingLinks(base, { full: true })} title="AutoGig Cards"
+      description="A virtual debit card on your AutoGig USD balance, and a credit card with limits informed by your platform earnings.">
       <div className="space-y-5">
         <DebitCardManager base={base} />
         <section className="panel p-5 sm:p-6">
@@ -127,7 +127,7 @@ export function CardsView({ base }: { base: string }) {
         </div>
         <p className="text-xs text-muted-foreground">
           The virtual debit card is a simulation: no card number exists, nothing can be bought with it, and purchases are recorded
-          only in your Autopilot ledger. Joining a waitlist records your interest only: no application, no credit check, no
+          only in your AutoGig ledger. Joining a waitlist records your interest only: no application, no credit check, no
           effect on your credit score. Real cards will be issued by a licensed partner bank, subject to approval. Reward rates
           shown are planned targets; the issuing bank sets final rates, fees and limits at launch.
         </p>
@@ -153,7 +153,7 @@ function DebitCardManager({ base }: { base: string }) {
       if (res?.status === 403) setNeedsVerification(true);
       return toast({ title: "Card not issued", description: errorText(res?.data) });
     }
-    toast({ title: "Virtual debit card ready", description: "Simulated: it spends your Autopilot USD balance in the ledger only.", variant: "success" });
+    toast({ title: "Virtual debit card ready", description: "Simulated: it spends your AutoGig USD balance in the ledger only.", variant: "success" });
     refresh();
   };
 
@@ -165,9 +165,9 @@ function DebitCardManager({ base }: { base: string }) {
       <section className="panel flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
         <CardArt kind="debit" />
         <div className="min-w-0 flex-1">
-          <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold">Autopilot Debit <Badge variant="warning">Simulated</Badge></h2>
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold">AutoGig Debit <Badge variant="warning">Simulated</Badge></h2>
           <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-            <li>Spends your Autopilot USD balance the moment money lands there</li>
+            <li>Spends your AutoGig USD balance the moment money lands there</li>
             <li>Freeze it instantly, switch online or ATM use on and off, set per-purchase and daily limits</li>
             <li>Every purchase and refund appears in Transactions and your statement</li>
           </ul>
@@ -416,7 +416,7 @@ function DebitWaitlist({ email: initial, name }: { email: string; name: string }
     <section className="panel flex flex-col gap-4 p-5 sm:p-6">
       <CardArt kind="debit" />
       <div>
-        <h3 className="text-lg font-bold">Autopilot Debit (physical card)</h3>
+        <h3 className="text-lg font-bold">AutoGig Debit (physical card)</h3>
         <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
           <li>A real card from a licensed partner bank, when it launches</li>
           <li>Spend USD or USDC from one card</li>
@@ -483,7 +483,7 @@ function CreditCard_({ email: initial, name }: { email: string; name: string }) 
     <section className="panel flex flex-col gap-4 p-5 sm:p-6">
       <CardArt kind="credit" />
       <div>
-        <h3 className="flex items-center gap-2 text-lg font-bold">Autopilot Credit <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">Personalized</span></h3>
+        <h3 className="flex items-center gap-2 text-lg font-bold">AutoGig Credit <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">Personalized</span></h3>
         <p className="mt-1 text-sm text-muted-foreground">Answer four questions to see the offer we&apos;re building for you.</p>
       </div>
       {!offer ? (

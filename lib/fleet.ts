@@ -160,7 +160,7 @@ export const DESC_CHARS = 700;
  * app/dashboard/agents/layout.tsx, so agents run while an Agent Fleet page is
  * open. Mount the provider higher up and update this sentence to match.
  */
-export const RUNS_WHILE = "while your Autopilot dashboard is open in a tab";
+export const RUNS_WHILE = "while your AutoGig dashboard is open in a tab";
 
 export const SCHEDULE_MS: Partial<Record<Schedule, number>> = {
   "15m": 15 * 60_000,

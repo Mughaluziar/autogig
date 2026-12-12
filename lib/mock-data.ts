@@ -232,7 +232,7 @@ export const addonMarketplace = [
   { id: "ad6", name: "Voice AI Minutes", price: "$0.40/min", for: "Agencies", desc: "AI discovery calls billed per minute" },
   { id: "ad7", name: "Custom Micro-site Domain", price: "$15/mo", for: "Agencies", desc: "clientname.youragency.com branding" },
   { id: "ad8", name: "Market Rate Reports", price: "$99/mo", for: "Agencies", desc: "Weekly arbitrage & pricing intelligence" },
-  { id: "ad9", name: "White-Label Pack", price: "$199/mo", for: "Agencies", desc: "Remove all Autopilot branding" },
+  { id: "ad9", name: "White-Label Pack", price: "$199/mo", for: "Agencies", desc: "Remove all AutoGig branding" },
 ];
 
 export const billingHistory: any[] = [];

@@ -33,7 +33,7 @@ const STATUS_TONE: Record<string, string> = {
   "Coming soon": "bg-warning/15 text-warning",
 };
 
-/** Everything Autopilot offers, with the tiles that matter to this visitor first. */
+/** Everything AutoGig offers, with the tiles that matter to this visitor first. */
 export function OfferGrid() {
   const { persona } = usePersona();
   const tiles = [...TILES].sort((a, b) => Number(b.for.includes(persona)) - Number(a.for.includes(persona)));

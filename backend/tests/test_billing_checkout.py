@@ -331,7 +331,7 @@ def test_stripe_subscription_helper_builds_the_request(client, monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
     settings = get_settings()
     out = run(client, lambda: stripe_api.create_subscription_session(
-        settings, amount_cents=900, name="Autopilot Plus", interval="month", trial_days=3,
+        settings, amount_cents=900, name="AutoGig Plus", interval="month", trial_days=3,
         metadata={"user_id": "u1", "plan": "plus"}, success_url="https://x/s", cancel_url="https://x/c",
         client_reference_id="u1", customer_email="a@b.co"))
     assert out["url"].startswith("https://checkout.stripe.com/")

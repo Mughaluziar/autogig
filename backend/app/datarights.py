@@ -1,4 +1,4 @@
-"""Data rights: what Autopilot stores about a person, and how it is exported, deleted, anonymized or retained.
+"""Data rights: what AutoGig stores about a person, and how it is exported, deleted, anonymized or retained.
 
 `DATA_MAP` classifies EVERY collection the app writes (a test fails when a new one is not listed). Each entry says
 which rows belong to a user, whether they are exported, and what deletion does with them:
@@ -121,6 +121,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("order_accounts", _uid(), "delete", "Connected marketplace accounts (inbound-address hash is not exported).",
          True, lambda: order_store._mem["order_accounts"], exclude=("connection",)),
     Coll("order_events", _uid(), "delete", "Order timeline.", True, lambda: order_store._mem["order_events"]),
+    Coll("assistant_usage", _uid(), "delete", "AutoBot usage counters (no chat text is stored); expire within two days.", False,
+         lambda: {}),
     Coll("bid_daily_limits", _uid(), "delete", "Daily bid counters.", False, lambda: {}),
     Coll("waitlist", (("email", "email"),), "delete", "Early-access signups for this email.", True,
          lambda: repo._mem_docs["waitlist"]),

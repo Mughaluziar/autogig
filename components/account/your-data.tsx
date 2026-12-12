@@ -103,7 +103,7 @@ export function YourData() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Download className="size-5" /> Download your data</CardTitle>
-          <CardDescription>A JSON file with the data Autopilot holds about you. It contains only your own records, never passwords or keys.</CardDescription>
+          <CardDescription>A JSON file with the data AutoGig holds about you. It contains only your own records, never passwords or keys.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {needsPassword && (

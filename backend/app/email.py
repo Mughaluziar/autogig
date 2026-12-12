@@ -84,7 +84,7 @@ def _wrap(title: str, body_html: str) -> str:
   <h1 style="font-size:20px;color:#4f7cff;margin:0 0 16px">{title}</h1>
   <div style="font-size:14px;line-height:1.6;color:#c9d1d9">{body_html}</div>
   <p style="font-size:11px;color:#6b7280;margin-top:28px">
-    Autopilot — your autonomous freelance platform
+    AutoGig — your autonomous freelance platform
   </p>
 </div>"""
 
@@ -93,7 +93,7 @@ def welcome_email(name: str, role: str) -> tuple[str, str]:
     first = escape((name.strip() or "there").split()[0])
     if role == "investor":
         return (
-            "Welcome to Autopilot",
+            "Welcome to AutoGig",
             _wrap(
                 f"Welcome aboard, {first}!",
                 """
@@ -107,7 +107,7 @@ def welcome_email(name: str, role: str) -> tuple[str, str]:
             ),
         )
     return (
-        "Welcome to Autopilot",
+        "Welcome to AutoGig",
         _wrap(
             f"Welcome aboard, {first}!",
             f"""
@@ -126,13 +126,13 @@ def verification_email(name: str, code: str, minutes: int) -> tuple[str, str]:
     first = escape((name.strip() or "there").split()[0])
     spaced = " ".join(code)
     return (
-        f"{code} is your Autopilot verification code",
+        f"{code} is your AutoGig verification code",
         _wrap(
             f"Confirm your email, {first}",
             f"""
 <p>Enter this code on the verification page to finish creating your account:</p>
 <p style="font-size:32px;letter-spacing:8px;font-weight:700;color:#e6edf3;margin:20px 0">{spaced}</p>
-<p>The code expires in {minutes} minutes. If you didn't sign up for Autopilot, ignore this email:
+<p>The code expires in {minutes} minutes. If you didn't sign up for AutoGig, ignore this email:
 no account is activated without the code.</p>""",
         ),
     )
@@ -142,11 +142,11 @@ def email_change_code_email(name: str, code: str, minutes: int) -> tuple[str, st
     first = escape((name.strip() or "there").split()[0])
     spaced = " ".join(code)
     return (
-        f"{code} confirms your new Autopilot email address",
+        f"{code} confirms your new AutoGig email address",
         _wrap(
             f"Confirm your new email, {first}",
             f"""
-<p>Someone asked to use this address as the sign-in email of an Autopilot account. Enter this code on the settings page to confirm:</p>
+<p>Someone asked to use this address as the sign-in email of an AutoGig account. Enter this code on the settings page to confirm:</p>
 <p style="font-size:32px;letter-spacing:8px;font-weight:700;color:#e6edf3;margin:20px 0">{spaced}</p>
 <p>The code expires in {minutes} minutes. If this wasn't you, ignore this email: nothing changes without the code.</p>""",
         ),
@@ -156,11 +156,11 @@ def email_change_code_email(name: str, code: str, minutes: int) -> tuple[str, st
 def email_change_notice_email(name: str, new_email: str, changed: bool) -> tuple[str, str]:
     first = escape((name.strip() or "there").split()[0])
     if changed:
-        subject, title = "Your Autopilot sign-in email was changed", f"Your email was changed, {first}"
-        body = (f"<p>The sign-in email of your Autopilot account is now <strong>{escape(new_email)}</strong>. All other sessions were signed out.</p>"
+        subject, title = "Your AutoGig sign-in email was changed", f"Your email was changed, {first}"
+        body = (f"<p>The sign-in email of your AutoGig account is now <strong>{escape(new_email)}</strong>. All other sessions were signed out.</p>"
                 "<p>If you didn't do this, reset your password straight away and contact support: someone with your password and access to that mailbox made the change.</p>")
     else:
-        subject, title = "Someone asked to change your Autopilot sign-in email", f"Email change requested, {first}"
+        subject, title = "Someone asked to change your AutoGig sign-in email", f"Email change requested, {first}"
         body = (f"<p>A request was made to change the sign-in email of your account to <strong>{escape(new_email)}</strong>. "
                 "Nothing changes until a code sent to that address is entered.</p>"
                 "<p>If this wasn't you, change your password now: the request needed your password.</p>")
@@ -170,7 +170,7 @@ def email_change_notice_email(name: str, new_email: str, changed: bool) -> tuple
 def reset_email(name: str, link: str, minutes: int) -> tuple[str, str]:
     first = escape((name.strip() or "there").split()[0])
     return (
-        "Reset your Autopilot password",
+        "Reset your AutoGig password",
         _wrap(
             f"Reset your password, {first}",
             f"""

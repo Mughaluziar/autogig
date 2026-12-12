@@ -1,4 +1,4 @@
-"""Wallet activity: every movement of a user's Autopilot USD and USDC balances, with running balances. SIMULATED.
+"""Wallet activity: every movement of a user's AutoGig USD and USDC balances, with running balances. SIMULATED.
 
 A view derived from the capital ledger (the only source of truth), so filtering, paging, totals and CSV export run in
 the database with indexes instead of replaying the user's whole journal on every request.

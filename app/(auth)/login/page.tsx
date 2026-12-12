@@ -90,7 +90,7 @@ export default function LoginPage() {
           <User className="size-5" />
         </div>
         <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground">Welcome back</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in to your Autopilot workspace.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in to your AutoGig workspace.</p>
       </div>
 
       {oauthError && (

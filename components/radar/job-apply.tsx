@@ -212,7 +212,7 @@ export function JobApply({ id }: { id: string }) {
         <aside className="space-y-4">
           <div className="space-y-4 lg:sticky lg:top-0">
             <section className="panel space-y-3 p-5">
-              <StepHeading n={4} title="Send it" sub={`You submit on ${host} — Autopilot never applies without you.`} />
+              <StepHeading n={4} title="Send it" sub={`You submit on ${host} — AutoGig never applies without you.`} />
               <ul className="space-y-1.5">
                 {ready3.map((r) => (
                   <li key={r.label} className={cn("flex items-center gap-2 text-xs", r.ok ? "text-foreground" : "text-muted-foreground")}>

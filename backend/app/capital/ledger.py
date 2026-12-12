@@ -25,7 +25,7 @@ Accounts (USD; debit positive)
   protection:cash                protection fund assets
   protection:income, protection:payouts
   platform:cash, platform:income
-  wallet:<user_id>               a user's Autopilot USD balance (banking)
+  wallet:<user_id>               a user's AutoGig USD balance (banking)
   usdc:<user_id>                 a user's USDC balance (banking)
   escrow:<listing_id>            marketplace investments held until a raise closes
   external:bank, external:chain  money in from / out to banks and crypto wallets

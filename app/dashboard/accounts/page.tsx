@@ -367,7 +367,7 @@ export default function AccountsPage() {
 
       {/* Platform connectors */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {/* Profile details only: Autopilot never signs in to a marketplace on your behalf. */}
+        {/* Profile details only: AutoGig never signs in to a marketplace on your behalf. */}
         {PLATFORMS_CONNECTABLE.map((p: any) => {
           const acc = connected(p.name);
           return (

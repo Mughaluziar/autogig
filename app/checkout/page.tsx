@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CheckoutView } from "@/components/checkout/checkout-view";
 
 export const metadata: Metadata = {
-  title: "Checkout · Autopilot",
+  title: "Checkout · AutoGig",
   description: "Start your free trial or top up credits. Payments are processed securely by Stripe.",
   robots: { index: false, follow: false },
 };

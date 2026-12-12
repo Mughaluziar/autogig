@@ -268,7 +268,7 @@ export function PayView({ token, returnStatus }: { token: string; returnStatus: 
                 </Button>
                 <p className="mt-3 flex items-start gap-1.5 text-[11px] text-muted-foreground">
                   <ShieldCheck className="mt-px size-3.5 shrink-0" />
-                  You&apos;ll finish on Stripe&apos;s secure checkout. Autopilot never sees your card number or wallet keys.
+                  You&apos;ll finish on Stripe&apos;s secure checkout. AutoGig never sees your card number or wallet keys.
                 </p>
               </>
             )}
@@ -286,7 +286,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="relative mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2 font-bold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white"><Bot className="size-4" /></span>
-          Autopilot
+          AutoGig
         </Link>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5" /> Secure payment</span>
       </header>

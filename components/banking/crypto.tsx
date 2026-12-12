@@ -54,8 +54,8 @@ export function CryptoView({ base, full }: { base: string; full: boolean }) {
             </section>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Simulated settlement: no blockchain is contacted and Autopilot never issues a deposit address. Linking a wallet stores only
-            its public address; Autopilot never asks for a private key, seed phrase or signature here.
+            Simulated settlement: no blockchain is contacted and AutoGig never issues a deposit address. Linking a wallet stores only
+            its public address; AutoGig never asks for a private key, seed phrase or signature here.
           </p>
         </div>
       )}
@@ -164,7 +164,7 @@ function LinkedWallets({ wallets, onChanged }: { wallets: CryptoAddress[]; onCha
           </div>
         </div>
         {chain && chain !== "Base" && (
-          <p className="text-xs text-warning">Your wallet is on {chain}. Autopilot uses Base; the same address works there, but switch networks in your wallet before moving real funds.</p>
+          <p className="text-xs text-warning">Your wallet is on {chain}. AutoGig uses Base; the same address works there, but switch networks in your wallet before moving real funds.</p>
         )}
         {address && !ok && <p role="alert" className="text-xs text-destructive">Enter a 0x… address (42 characters).</p>}
         <Button type="submit" variant="gradient" disabled={!ok || busy !== null}>{busy === "add" ? <Loader2 className="animate-spin" /> : <Plus />} Link wallet</Button>

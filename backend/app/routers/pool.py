@@ -250,7 +250,7 @@ async def my_earnings(user: dict = Depends(freelancer_only)):
     return {"summary": {"totalEarned": _usd(approved + paid), "pendingPayout": _usd(approved), "paid": _usd(paid),
                         "thisMonth": _usd(month)},
             "entries": [earning_out(r) for r in rows],
-            "payoutsNote": "Payouts are recorded by your agency. Autopilot does not transfer money yet."}
+            "payoutsNote": "Payouts are recorded by your agency. AutoGig does not transfer money yet."}
 
 
 # --------------------------------------------------------------------------- #
@@ -472,7 +472,7 @@ async def agency_earnings(user: dict = Depends(agency_only)):
     rows = await store.find("earnings", {"owner_id": user["id"]})
     return {"entries": [earning_out(r) for r in rows],
             "owed": _usd(sum(r["amount_cents"] for r in rows if r["status"] == "approved")),
-            "note": "Marking an earning paid only records that you paid the freelancer. Autopilot does not move money."}
+            "note": "Marking an earning paid only records that you paid the freelancer. AutoGig does not move money."}
 
 
 @router.post("/pool/admin/earnings/{earning_id}/mark-paid")

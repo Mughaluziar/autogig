@@ -1,6 +1,6 @@
 "use client";
 /**
- * Banking: Autopilot balances, linked bank accounts, transfers, statements and
+ * Banking: AutoGig balances, linked bank accounts, transfers, statements and
  * business-financing applications. Shapes mirror backend/app/routers/banking.py.
  * SIMULATED SETTLEMENT: no bank or chain is contacted.
  */
@@ -88,7 +88,7 @@ export const TRANSFER_LABEL: Record<TransferRecordKind, string> = {
   to_usd: "Convert USDC → USD",
   crypto_send: "Send USDC to a wallet",
   crypto_receive: "Receive USDC from your wallet",
-  internal_send: "Pay an Autopilot member",
+  internal_send: "Pay an AutoGig member",
   internal_receive: "Received from a member",
 };
 

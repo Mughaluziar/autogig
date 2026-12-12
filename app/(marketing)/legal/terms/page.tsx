@@ -4,7 +4,7 @@ export default function TermsPage() {
   return (
     <LegalPage title="Terms of Service" updated="November 14, 2026">
       <p>
-        These Terms of Service govern your use of the Autopilot platform. By accessing or using the platform, you
+        These Terms of Service govern your use of the AutoGig platform. By accessing or using the platform, you
         agree to be bound by these terms once they are finalised. When you create an account, or when these terms change, we record which version you accepted and when.
       </p>
       <h2>1. Use of Service</h2>
@@ -20,7 +20,7 @@ export default function TermsPage() {
       <h2>3. Payments</h2>
       <p>
         Invoice and milestone payments are processed by Stripe through Stripe Checkout, and only where the
-        operator has switched online payment on; otherwise no payment is taken. Autopilot is not a bank, a trustee
+        operator has switched online payment on; otherwise no payment is taken. AutoGig is not a bank, a trustee
         or an escrow agent and does not hold client funds on a client&apos;s behalf. Any marketplace, balance or
         settlement figures shown in the app that are labelled as simulated are illustrations only and do not
         represent real money. Fees, refunds and payment disputes are handled under the payment provider&apos;s
@@ -28,7 +28,7 @@ export default function TermsPage() {
       </p>
       <h2>3A. Third-party marketplaces</h2>
       <p>
-        Autopilot helps you find jobs and draft proposals. It does not log in to, or submit anything on, your
+        AutoGig helps you find jobs and draft proposals. It does not log in to, or submit anything on, your
         Upwork, Fiverr or other marketplace accounts. You review, edit and submit every proposal yourself, and you
         remain responsible for following each marketplace&apos;s terms.
       </p>
@@ -39,7 +39,7 @@ export default function TermsPage() {
       </p>
       <h2>4A. Demonstration modules</h2>
       <p>
-        Banking, Marketplace, Capital and the pool token are demonstrations. They record entries in Autopilot&apos;s
+        Banking, Marketplace, Capital and the pool token are demonstrations. They record entries in AutoGig&apos;s
         own ledger, move no real money, and are not financial, investment or insurance services. They are available
         only to accounts the operator has invited.
       </p>

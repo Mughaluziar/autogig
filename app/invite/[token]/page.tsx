@@ -62,7 +62,7 @@ export default function AcceptInvitePage(props: { params: Promise<{ token: strin
           <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white">
             <Bot className="size-5" />
           </span>
-          Autopilot
+          AutoGig
         </Link>
 
         <div className="panel p-6 sm:p-8">
@@ -82,7 +82,7 @@ export default function AcceptInvitePage(props: { params: Promise<{ token: strin
               <AlertTriangle className="mx-auto size-10 text-warning" />
               <h1 className="mt-4 text-xl font-bold">Invite not found</h1>
               <p className="mt-2 text-sm text-muted-foreground">{loadError}</p>
-              <Button asChild variant="outline" className="mt-6"><Link href="/">Go to Autopilot</Link></Button>
+              <Button asChild variant="outline" className="mt-6"><Link href="/">Go to AutoGig</Link></Button>
             </div>
           ) : !preview || !restored ? (
             <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>

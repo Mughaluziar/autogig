@@ -57,7 +57,7 @@ DISCLOSURES = {
     "background": {
         "version": "2026-12-01",
         "title": "Background check disclosure and authorization",
-        "text": ("Autopilot (or a consumer reporting agency acting for it) may obtain a consumer report about you, "
+        "text": ("AutoGig (or a consumer reporting agency acting for it) may obtain a consumer report about you, "
                  "which can include identity, criminal-record, sanctions and watch-list information, to decide whether "
                  "you can use early payment and project protection. You may request a copy of the report and the name "
                  "of the agency, and dispute anything inaccurate. This authorization covers one check and expires after "
@@ -66,7 +66,7 @@ DISCLOSURES = {
     "credit": {
         "version": "2026-12-01",
         "title": "Credit check authorization (soft inquiry)",
-        "text": ("You authorize Autopilot to obtain your credit report through a soft inquiry, which does not affect "
+        "text": ("You authorize AutoGig to obtain your credit report through a soft inquiry, which does not affect "
                  "your credit score, to set early-payment terms. Only a credit band (excellent, good, fair or poor) is "
                  "kept, never the report or the score. This authorization covers one check and expires after 30 days. "
                  "SIMULATED: no report is obtained in this demonstration."),
@@ -265,7 +265,7 @@ async def _pass_rules(check: dict, result: dict) -> tuple[str, list[tuple[str, d
                       if a["user_id"] != check["user_id"] and a.get("status") != "removed"]
             if shared:
                 flags.append(("bank.shared_account", {"bank_account": check.get("bank_account_id")}))
-                result.setdefault("reasons", []).append("This bank account is linked to another Autopilot account.")
+                result.setdefault("reasons", []).append("This bank account is linked to another AutoGig account.")
                 return "in_review", flags
     return "passed", flags
 

@@ -13,7 +13,7 @@ import {
 } from "@/lib/fleet";
 
 export type FleetDeps = {
-  /** True when the Autopilot server is connected (real account). */
+  /** True when the AutoGig server is connected (real account). */
   hasBackend: boolean;
   userName: string;
   scan: (query: string, kind: string) => Promise<{ jobs: Row[]; sources: string[] } | null>;
@@ -128,7 +128,7 @@ async function runScout({ agent, fleet, deps, dryRun, step }: Ctx): Promise<RunO
   step(`Searching ${allowed.length ? allowed.join(", ") : "every enabled source"} for “${query}”`);
   const res = await deps.scan(query, agent.scanKind);
   if (!res) {
-    step(deps.hasBackend ? "Couldn't reach the job service. Will retry next run." : "Job scans need the Autopilot server, which isn't connected in this preview.", deps.hasBackend ? "error" : "warn");
+    step(deps.hasBackend ? "Couldn't reach the job service. Will retry next run." : "Job scans need the AutoGig server, which isn't connected in this preview.", deps.hasBackend ? "error" : "warn");
     return { ...out, status: deps.hasBackend ? "error" : "skipped", summary: deps.hasBackend ? "Job service unreachable" : "Server not connected", error: deps.hasBackend ? "Job service unreachable" : undefined };
   }
   const scanned = res.jobs.length;
@@ -315,7 +315,7 @@ async function runApplier({ agent, fleet, deps, dryRun, step }: Ctx): Promise<Ru
 async function runCloser({ agent, fleet, deps, dryRun, step }: Ctx): Promise<RunOutcome> {
   const out = emptyOutcome();
   if (!deps.hasBackend) {
-    step("The inbox needs the Autopilot server, which isn't connected in this preview.", "warn");
+    step("The inbox needs the AutoGig server, which isn't connected in this preview.", "warn");
     return { ...out, status: "skipped", summary: "Server not connected" };
   }
   step("Reading your unified inbox");
@@ -325,7 +325,7 @@ async function runCloser({ agent, fleet, deps, dryRun, step }: Ctx): Promise<Run
     return { ...out, status: "error", summary: "Inbox unreachable", error: "Inbox unreachable" };
   }
   if (!threads.length) {
-    step("No messages yet. Forward marketplace notification emails to your Autopilot inbox address (Accounts & Gigs) to start.", "info");
+    step("No messages yet. Forward marketplace notification emails to your AutoGig inbox address (Accounts & Gigs) to start.", "info");
     return { ...out, status: "skipped", summary: "Inbox is empty" };
   }
   const already = new Set(fleet.approvals.filter((a) => a.kind === "reply" && a.status === "pending").map((a) => a.messageId));
@@ -375,7 +375,7 @@ async function runKeeper({ deps, step }: Ctx): Promise<RunOutcome> {
     step(bad.length ? `${plural(bad.length, "account")} need attention: ${bad.map((a) => a.platform).join(", ")}` : `${plural(accounts.length, "linked account")}, all healthy`, bad.length ? "warn" : "ok");
   }
   if (deps.hasBackend) {
-    step("Upwork: forward your job-alert emails to Autopilot to get jobs in Gigs. You submit proposals yourself.", "info");
+    step("Upwork: forward your job-alert emails to AutoGig to get jobs in Gigs. You submit proposals yourself.", "info");
     const inbox = await deps.inboxStatus();
     if (inbox) step(inbox.ready ? "Mailbox sync is ready." : `Mailbox sync: ${inbox.reason}`, inbox.ready ? "ok" : "info");
   }

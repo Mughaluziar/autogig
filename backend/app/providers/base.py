@@ -38,7 +38,7 @@ class IssuedCard:
 
 
 class CardIssuing(Protocol):
-    """Virtual debit cards on the Autopilot USD balance. Authorizations arrive as `card.authorization.request`
+    """Virtual debit cards on the AutoGig USD balance. Authorizations arrive as `card.authorization.request`
     webhooks and are decided by capital/cards.py with the card's own controls and the ledger balance check."""
     name: str
     live: bool

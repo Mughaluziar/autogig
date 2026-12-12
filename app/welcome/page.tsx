@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 const steps = [
   {
     icon: Bot,
-    title: "Welcome to Autopilot",
+    title: "Welcome to AutoGig",
     body: "The AI client-finding engine for freelancers. Find work, send better proposals, and manage your whole business in one workspace.",
     bullets: ["Live job radar across 40+ sources", "AI-drafted proposals you approve", "Clients, contracts & revenue in one place"],
   },
@@ -22,7 +22,7 @@ const steps = [
   {
     icon: DollarSign,
     title: "Grow with referrals",
-    body: "Every account starts with a 3-day full-access trial. Share Autopilot or refer a friend and your trial extends to a full week — then keep the momentum with outreach campaigns.",
+    body: "Every account starts with a 3-day full-access trial. Share AutoGig or refer a friend and your trial extends to a full week — then keep the momentum with outreach campaigns.",
     bullets: ["3-day trial, extends to 7 on share", "Referral link & tracking built in", "Upgrade for unlimited bids & profiles"],
   },
 ];
@@ -40,7 +40,7 @@ export default function WelcomePage() {
           <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
             <Bot className="size-5" />
           </span>
-          Autopilot
+          AutoGig
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />

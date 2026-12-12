@@ -218,7 +218,7 @@ function PayPanel({ a, base, onPaid }: { a: Agreement; base: string; onPaid: () 
         <Input id="pay-amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
       </div>
       <p className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs">
-        <span className="flex items-center gap-1.5"><Wallet className="size-3.5 text-primary" /> Autopilot balance</span>
+        <span className="flex items-center gap-1.5"><Wallet className="size-3.5 text-primary" /> AutoGig balance</span>
         <span className="font-semibold tabular-nums">{usd(balance)}</span>
       </p>
       {cents > balance && (

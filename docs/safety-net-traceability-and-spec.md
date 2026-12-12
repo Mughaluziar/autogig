@@ -271,3 +271,13 @@ Process rules: contract first. F publishes `docs/api-contract-protection.md` gen
 ## 9. Retention and growth (kept after the blueprint is mapped)
 
 Free: safety score with a 3-step "improve it" checklist, tax set-aside calculator, legal resource library, scam checker for job posts, earnings-dip alerts. Paid (blueprint tiers): legal consultation allowance, premium identity protection, partner discounts, priority support. Loops: weekly "income + protection" digest, contribution streaks, referral credits as bid credits (not cash), shareable verified-client badge. Rule from the blueprint: essential fraud alerts are never paywalled.
+
+## 10. Reconciliation update (2026-12-13)
+
+* Re-checked against the client's blueprint (kept locally, deliberately not committed). Requirements above are unchanged.
+* **Naming:** the blueprint calls the product "AutoPilot"; the platform is now branded **AutoGig** everywhere. Read
+  "AutoPilot Safety Net" as "AutoGig Safety Net" and confirm the legal entity name for disclosures (decision D7).
+* **AutoBot** (help chat) is not a blueprint requirement and gives no advice on coverage, claims or eligibility. Before
+  it may answer Safety Net questions, the disclosures in R10.12 and counsel review must cover it.
+* None of the Safety Net is implemented or deployed by this release; advances, protection tiers and disputes remain
+  simulated features of the existing platform.

@@ -257,7 +257,7 @@ export default function ConversationsPage() {
 
             <div className="border-t p-4">
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-xs">Review and edit before pasting · Autopilot sends nothing</Badge>
+                <Badge variant="outline" className="text-xs">Review and edit before pasting · AutoGig sends nothing</Badge>
                 {aiDraft && <Badge variant="secondary" className="text-xs" data-testid="ai-draft-badge">AI-assisted draft</Badge>}
               </div>
               <div className="flex gap-2">

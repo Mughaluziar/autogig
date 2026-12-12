@@ -50,12 +50,12 @@ _OFFER_COPY = {
 
 def _email_fallback(body: EmailDraftBody) -> dict:
     offer = _OFFER_COPY.get(body.offer, _OFFER_COPY["trial"])
-    sender = body.senderName or "the Autopilot team"
+    sender = body.senderName or "the AutoGig team"
     first = (body.agencyName or "there").split()[0]
-    subject = f"{body.agencyName or 'Your agency'} + Autopilot — {body.focus or 'more client work, less overhead'}"
+    subject = f"{body.agencyName or 'Your agency'} + AutoGig — {body.focus or 'more client work, less overhead'}"
     text = (
         f"Hi {first},\n\n"
-        f"We built Autopilot — an AI operator that finds freelance work, writes proposals, "
+        f"We built AutoGig — an AI operator that finds freelance work, writes proposals, "
         f"and manages delivery so agencies like {body.agencyName or 'yours'} win more deals "
         f"without hiring.\n\n"
         f"I'd love to set you up with {offer}. No card required — you can be running "
@@ -84,9 +84,9 @@ def draft_email(body: EmailDraftBody):
                 "content": (
                     f"Write a cold email to {body.agencyName or 'an agency'}"
                     f"{f' (focus: {body.focus})' if body.focus else ''}. "
-                    f"Product: Autopilot — AI agents that find freelance work, write proposals, "
+                    f"Product: AutoGig — AI agents that find freelance work, write proposals, "
                     f"manage clients and track revenue. Offer: {offer}. "
-                    f"Signed: {body.senderName or 'the Autopilot team'}."
+                    f"Signed: {body.senderName or 'the AutoGig team'}."
                 ),
             },
         ],
@@ -121,7 +121,7 @@ def _outreach_fallback(body: OutreachDraftBody) -> dict:
         "message": (
             f"Hi {body.target or 'there'} — saw your profile"
             f"{f' re: {body.context}' if body.context else ''} and thought this might help: "
-            f"I'm using Autopilot, an AI workspace that finds gigs and drafts proposals for me. "
+            f"I'm using AutoGig, an AI workspace that finds gigs and drafts proposals for me. "
             f"{service_line}"
             f"They're running a short trial if you want to try it — happy to send you my referral link.\n\n— {sender}"
         ),
@@ -147,7 +147,7 @@ def draft_outreach(body: OutreachDraftBody):
                     f"Platform: {body.platform}. Recipient: {body.target}."
                     f"{f' Context: {body.context}.' if body.context else ''}"
                     f"{f' Sender offers: {body.service}.' if body.service else ''}"
-                    " Product: Autopilot — an AI workspace that finds freelance gigs and writes proposals. "
+                    " Product: AutoGig — an AI workspace that finds freelance gigs and writes proposals. "
                     f"Signed: {body.senderName or 'a freelancer'}."
                 ),
             },
@@ -275,7 +275,7 @@ def _html(text: str) -> str:
         f"<p style=\"margin:0 0 14px\">{line}</p>"
         for line in text.split("\n\n") if line.strip()
     ).replace("\n", "<br>")
-    return mail._wrap("Autopilot", paras)
+    return mail._wrap("AutoGig", paras)
 
 
 @router.get("/growth/provider-status")

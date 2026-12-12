@@ -229,7 +229,7 @@ async def _google(tokens: dict) -> Identity:
 
 
 async def _github(tokens: dict) -> Identity:
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Autopilot"}
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "AutoGig"}
     status, user = await _get_json("https://api.github.com/user", tokens["access_token"], headers)
     if status != 200 or not isinstance(user, dict) or not user.get("id"):
         raise OAuthError("rejected")

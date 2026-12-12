@@ -321,7 +321,7 @@ function AdvanceTracker({ advance, onClose, onChanged }: { advance: Advance; onC
               <ul className="divide-y rounded-lg border">
                 {detail.advance.repayments!.map((r) => (
                   <li key={r.id} className="flex justify-between px-3 py-2 text-xs">
-                    <span>{formatDate(r.at)} · {r.source === "wallet" ? "from your Autopilot balance" : "paid in"}</span>
+                    <span>{formatDate(r.at)} · {r.source === "wallet" ? "from your AutoGig balance" : "paid in"}</span>
                     <span className="tabular-nums">{usd(r.amountCents)}</span>
                   </li>
                 ))}
@@ -343,7 +343,7 @@ function AdvanceTracker({ advance, onClose, onChanged }: { advance: Advance; onC
               <fieldset className="flex flex-wrap gap-4 text-xs">
                 <legend className="sr-only">Pay from</legend>
                 <label className="flex items-center gap-1.5"><input type="radio" name="repay-source" checked={source === "external"} onChange={() => setSource("external")} /> I paid it in from outside</label>
-                <label className="flex items-center gap-1.5"><input type="radio" name="repay-source" checked={source === "wallet"} onChange={() => setSource("wallet")} /> From my Autopilot balance</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name="repay-source" checked={source === "wallet"} onChange={() => setSource("wallet")} /> From my AutoGig balance</label>
               </fieldset>
               <p className="text-xs text-muted-foreground">Payments go to the principal first, then the fee.</p>
               <Button size="sm" disabled={busy || cents == null || cents > left} onClick={() => void repay()}>

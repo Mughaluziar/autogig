@@ -1,5 +1,5 @@
 /**
- * API client for the Autopilot backend (FastAPI).
+ * API client for the AutoGig backend (FastAPI).
  *
  * Connection model:
  *  - Set NEXT_PUBLIC_API_URL (e.g. http://localhost:8000) to connect the

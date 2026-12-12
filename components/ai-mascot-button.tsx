@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Compass,
@@ -14,6 +15,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { apiCall, API_URL } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const STORAGE_MINIMIZED = "ag-mascot-minimized";
@@ -52,6 +55,30 @@ const ONBOARDING_STEPS = [
     prompt: "How does AutoGig order protection work?",
   },
 ];
+
+// Guests never reach an AI provider: these scripted answers are all they get.
+const GUEST_ANSWERS: Record<string, string> = {
+  [ONBOARDING_STEPS[0].prompt]:
+    "Save your skills on Job Radar, then scan. Results are ranked by how well they fit you, and you can save searches.",
+  [ONBOARDING_STEPS[1].prompt]:
+    "AutoGig drafts proposals for you to review. Agent Fleet shows every step, and nothing is sent without your approval.",
+  [ONBOARDING_STEPS[2].prompt]:
+    "Order protection is currently a simulation: you can explore tiers and claims, but no real money moves.",
+};
+
+/** The only page context the server accepts: a section name, never the path or anything in it. */
+function sectionFor(pathname: string): string {
+  if (/^\/dashboard\/(job-radar|gigs)/.test(pathname)) return "work";
+  if (/^\/dashboard\/(agents|automation)/.test(pathname)) return "agents";
+  if (/^\/dashboard\/(money|banking|capital|treasury|crypto-pools)/.test(pathname)) return "money";
+  if (pathname.startsWith("/freelancer")) return "freelancer";
+  if (pathname.startsWith("/investor")) return "investor";
+  if (pathname.startsWith("/dashboard")) return "command";
+  return "other";
+}
+
+/** Pages where nothing may float over the controls: payments, sign-in forms, and Agent Fleet (it has its own Copilot). */
+const HIDDEN_ON = /^\/(dashboard\/agents|checkout|pay|login|signup|forgot-password|reset-password)(\/|$)/;
 
 function getContextForPath(pathname: string): ContextConfig {
   if (pathname.startsWith("/dashboard/job-radar") || pathname.startsWith("/dashboard/gigs")) {
@@ -130,12 +157,16 @@ function getContextForPath(pathname: string): ContextConfig {
 
 /**
  * Interactive 3D-styled Astro Bot-inspired AI Assistant.
- * Features Gemini-powered chat, contextual suggestions, interactive onboarding,
+ * Features AI chat for signed-in users (scripted onboarding for guests), contextual suggestions,
  * drag-to-move positioning, minimize/restore, and animation controls.
  */
 export function AiMascotButton() {
   const pathname = usePathname() || "/";
   const context = React.useMemo(() => getContextForPath(pathname), [pathname]);
+  const { user, demoMode } = useAuth();
+  const signedIn = !demoMode && !!API_URL && !!user;
+  const openerRef = React.useRef<HTMLButtonElement | null>(null);
+  const inputRef = React.useRef<HTMLTextAreaElement | null>(null);
 
   const [mounted, setMounted] = React.useState(false);
   const [minimized, setMinimized] = React.useState(false);
@@ -175,11 +206,9 @@ export function AiMascotButton() {
   React.useEffect(() => {
     setMounted(true);
     try {
-      // The full mascot is large enough to cover page controls. On phones and inside the signed-in app, start as
-      // the small pill unless the user has chosen otherwise; public pages keep the full mascot on desktop.
-      const savedMin = localStorage.getItem(STORAGE_MINIMIZED);
-      const inApp = /^\/(dashboard|freelancer|investor)(\/|$)/.test(window.location.pathname);
-      if (savedMin === "1" || (savedMin === null && (inApp || window.innerWidth < 1024))) setMinimized(true);
+      // The full mascot is large enough to cover page controls, so it starts as the small pill and only grows when
+      // the visitor opens it (their choice is remembered).
+      if (localStorage.getItem(STORAGE_MINIMIZED) !== "0") setMinimized(true);
       const savedAnim = localStorage.getItem(STORAGE_ANIMATIONS);
       if (savedAnim === "0") {
         setAnimationsOn(false);
@@ -193,6 +222,23 @@ export function AiMascotButton() {
       // Ignore storage errors
     }
   }, []);
+
+  // A conversation belongs to one session: drop it when the account changes or signs out.
+  React.useEffect(() => {
+    setMessages((prev) => prev.slice(0, 1));
+  }, [user?.email]);
+
+  React.useEffect(() => {
+    if (!panelOpen) return;
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPanelOpen(false);
+      openerRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
 
   // Scroll chat to newest message
   React.useEffect(() => {
@@ -287,50 +333,38 @@ export function AiMascotButton() {
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
     if (!textOverride) setInput("");
+
+    const reply = (content: string, error = false) =>
+      setMessages((prev) => [...prev, { id: `${error ? "e" : "a"}-${Date.now()}`, role: "assistant", content, error }]);
+
+    if (!signedIn) {
+      reply(GUEST_ANSWERS[trimmed] ?? "Sign in to ask AutoBot your own questions.");
+      return;
+    }
+
     setSending(true);
     setMood("thinking");
-
-    try {
-      const res = await fetch("/assistant-api", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pathname,
-          messages: nextHistory
-            .filter((m) => !m.error && m.id !== "welcome")
-            .map((m) => ({ role: m.role, content: m.content })),
-        }),
-      });
-
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.reply) {
-        const errText = data?.error || "Unable to get a response right now. Please try again.";
-        setMessages((prev) => [
-          ...prev,
-          { id: `e-${Date.now()}`, role: "assistant", content: errText, error: true },
-        ]);
-        setMood("idle");
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          { id: `a-${Date.now()}`, role: "assistant", content: data.reply },
-        ]);
-        triggerJoy();
-      }
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e-${Date.now()}`,
-          role: "assistant",
-          content: "Network error reaching the AI assistant. Please check your connection.",
-          error: true,
-        },
-      ]);
+    const res = await apiCall<{ reply?: string; detail?: unknown }>("/api/assistant/chat", {
+      section: sectionFor(pathname),
+      messages: nextHistory
+        .filter((m) => !m.error && m.id !== "welcome")
+        .slice(-6)
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) })),
+    });
+    if (res?.status === 200 && res.data.reply) {
+      reply(res.data.reply);
+      triggerJoy();
+    } else {
+      const detail = typeof res?.data.detail === "string" ? res.data.detail : "";
+      reply(
+        !res ? "Network error reaching AutoBot. Please check your connection."
+          : res.status === 404 ? "AutoBot chat isn't switched on yet."
+          : detail || "AutoBot couldn't answer. Please try again.",
+        true
+      );
       setMood("idle");
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -377,8 +411,7 @@ export function AiMascotButton() {
     }
   };
 
-  // Agent Fleet pages have their own assistant (Copilot) in the same corner: never stack the two.
-  if (!mounted || pathname.startsWith("/dashboard/agents")) return null;
+  if (!mounted || HIDDEN_ON.test(pathname)) return null;
 
   const alignLeft = typeof window !== "undefined" && Math.abs(offset.x) > window.innerWidth / 2;
 
@@ -392,9 +425,10 @@ export function AiMascotButton() {
           type="button"
           onClick={() => {
             toggleMinimized(false);
+            setPanelOpen(true);
             triggerJoy();
           }}
-          aria-label="Restore AI Assistant mascot"
+          aria-label="Open AutoBot help"
           className={cn(
             "group flex items-center gap-2 rounded-full border border-indigo-400/30 bg-card/90 px-3 py-2 text-xs font-medium text-foreground shadow-lg shadow-indigo-500/15 backdrop-blur-md transition-all hover:scale-105 hover:border-cyan-400/60 hover:shadow-cyan-500/25 active:scale-95",
             animationsOn && "animate-fade-in"
@@ -403,7 +437,7 @@ export function AiMascotButton() {
           <span className="relative flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-400 text-white shadow-inner">
             <AstroMiniHead />
           </span>
-          <span className="hidden sm:inline">AutoBot AI</span>
+          <span className="hidden sm:inline">AutoBot</span>
         </button>
       </div>
     );
@@ -445,7 +479,10 @@ export function AiMascotButton() {
                     {context.label}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground">Powered by Gemini AI</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {signedIn ? "AI help. Don't share private or bank details." : "Guest tour (no AI)"}{" "}
+                  <Link href="/legal/privacy" className="underline">Privacy</Link>
+                </p>
               </div>
             </div>
 
@@ -470,7 +507,7 @@ export function AiMascotButton() {
                 onClick={toggleAnimations}
                 title={animationsOn ? "Pause animations" : "Play animations"}
                 aria-label={animationsOn ? "Pause animations" : "Play animations"}
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 {animationsOn ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
               </button>
@@ -479,7 +516,7 @@ export function AiMascotButton() {
                 onClick={() => toggleMinimized(true)}
                 title="Minimize assistant"
                 aria-label="Minimize assistant"
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Minimize2 className="size-3.5" />
               </button>
@@ -487,7 +524,7 @@ export function AiMascotButton() {
                 type="button"
                 onClick={() => setPanelOpen(false)}
                 aria-label="Close assistant"
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <X className="size-4" />
               </button>
@@ -559,7 +596,7 @@ export function AiMascotButton() {
           </div>
 
           {/* Chat Messages */}
-          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-xs">
+          <div role="log" aria-live="polite" aria-label="Conversation" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-xs">
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -598,7 +635,7 @@ export function AiMascotButton() {
           {/* Contextual Suggestion Chips (shown before user starts chatting) */}
           {messages.length <= 1 && (
             <div className="flex flex-wrap gap-1.5 border-t border-border/50 bg-muted/20 px-3 py-2">
-              {context.prompts.map((prompt) => (
+              {(signedIn ? context.prompts : Object.keys(GUEST_ANSWERS)).map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -612,7 +649,8 @@ export function AiMascotButton() {
             </div>
           )}
 
-          {/* Chat Input */}
+          {/* Chat Input: signed-in users only */}
+          {signedIn ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -621,6 +659,8 @@ export function AiMascotButton() {
             className="flex items-end gap-2 border-t border-border/60 bg-card px-3 py-2.5"
           >
             <textarea
+              ref={inputRef}
+              maxLength={1000}
               rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -643,6 +683,12 @@ export function AiMascotButton() {
               {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             </button>
           </form>
+          ) : (
+            <div className="flex gap-2 border-t border-border/60 bg-card px-3 py-2.5 text-xs">
+              <Link href="/signup" className="flex-1 rounded-xl bg-primary px-3 py-2 text-center font-medium text-primary-foreground">Create account</Link>
+              <Link href="/login" className="flex-1 rounded-xl border border-input px-3 py-2 text-center font-medium">Sign in to chat</Link>
+            </div>
+          )}
 
           {/* Footer Utilities */}
           <div className="flex items-center justify-between border-t border-border/50 bg-muted/25 px-3 py-1.5 text-[11px] text-muted-foreground">
@@ -682,7 +728,7 @@ export function AiMascotButton() {
             animationsOn && "animate-fade-in"
           )}
         >
-          AutoBot AI · Drag or click
+          AutoBot · Drag or click
         </div>
       )}
 
@@ -698,6 +744,11 @@ export function AiMascotButton() {
 
         <button
           type="button"
+          ref={openerRef}
+          onClick={(e) => {
+            // Mouse and touch are handled by the pointer events (they tell a drag from a tap); this is Enter/Space.
+            if (e.detail === 0) setPanelOpen((o) => !o);
+          }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

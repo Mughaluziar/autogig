@@ -829,7 +829,7 @@ await guard("hardening", "legal draft notices, disabled image optimizer, securit
   }
   await p.goto("/legal/terms", { waitUntil: "networkidle" });
   const terms = await text(p);
-  check("hardening", "the Terms still state plainly that Autopilot is not an escrow agent and simulated figures are not real money", /not a bank, a trustee\s+or an escrow agent/i.test(terms) && /simulated are illustrations only/i.test(terms), terms.slice(300, 420));
+  check("hardening", "the Terms still state plainly that AutoGig is not an escrow agent and simulated figures are not real money", /not a bank, a trustee\s+or an escrow agent/i.test(terms) && /simulated are illustrations only/i.test(terms), terms.slice(300, 420));
   const img = await anon.request.fetch(`${BASE}/_next/image?url=${encodeURIComponent("https://images.unsplash.com/x.jpg")}&w=64&q=75`);
   check("hardening", "the Next.js image optimizer endpoint is disabled (404)", img.status() === 404, img.status());
   const page = await anon.request.fetch(`${BASE}/login`);

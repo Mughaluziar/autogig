@@ -1,4 +1,4 @@
-"""Banking: Autopilot balances, linked bank accounts, transfers, statements,
+"""Banking: AutoGig balances, linked bank accounts, transfers, statements,
 the unified transaction history, linked crypto wallets, member-to-member
 transfers and business-financing applications.
 
@@ -40,7 +40,7 @@ MAX_CRYPTO_ADDRESSES = 10
 NOTE_MAX = 140
 ADDRESS_RE = re.compile(r"0x[0-9a-fA-F]{40}")
 # Same answer whether the address is unknown or unverified, so the form can't be used to discover accounts.
-RECIPIENT_REFUSED = ("We can't send to that email. Money can only go to another Autopilot account whose identity has "
+RECIPIENT_REFUSED = ("We can't send to that email. Money can only go to another AutoGig account whose identity has "
                      "been verified.")
 
 FINANCING_MIN_CENTS = 5_000_00
@@ -217,13 +217,13 @@ async def _ensure_receipt(record: dict) -> None:
         await store.insert("bank_transfers", record["counterparty_id"], {
             "kind": "internal_receive", "amount_cents": record["amount_cents"], "status": "completed", "idem": key,
             "bank_account_id": None, "bank_label": None, "address": None, "network": None,
-            "counterparty_id": record["user_id"], "counterparty_label": record.get("sender_label") or "An Autopilot member",
+            "counterparty_id": record["user_id"], "counterparty_label": record.get("sender_label") or "An AutoGig member",
             "note": record.get("note"), "seq": record.get("seq"), "completed_at": record.get("completed_at"),
             "settlement": ledger.SETTLEMENT})
     except store.Conflict:
         return  # a concurrent retry wrote the copy (and tells the recipient)
     amount = f"${record['amount_cents'] / 100:,.2f}"
-    who = record.get("sender_label") or "An Autopilot member"
+    who = record.get("sender_label") or "An AutoGig member"
     await repo.notify(record["counterparty_id"], "Money received",
                       f"{who} sent you {amount} (simulated)." + (f" Note: {record['note']}" if record.get("note") else ""),
                       "success")
@@ -332,7 +332,7 @@ def _memo(kind: str, record: dict) -> str:
 
 
 async def payout_advance(user_id: str, advance_id: str, currency: str) -> dict:
-    """Receive an early payment in the Autopilot balance (USD or USDC)
+    """Receive an early payment in the AutoGig balance (USD or USDC)
     instead of the payout bank account. Allowed once, within a day of
     accepting it."""
     if currency not in ("usd", "usdc"):
@@ -350,7 +350,7 @@ async def payout_advance(user_id: str, advance_id: str, currency: str) -> dict:
     principal = adv["principal_cents"]
     # The disbursement queued a bank payout (providers/outbox.py); taking the money into the balance replaces it.
     from ..providers import outbox
-    if not await outbox.cancel(f"advance:{advance_id}:payout", "Received in the Autopilot balance instead"):
+    if not await outbox.cancel(f"advance:{advance_id}:payout", "Received in the AutoGig balance instead"):
         raise CapitalError("This early payment was already sent to your bank.", 409)
     account = market.wallet(user_id) if currency == "usd" else usdc(user_id)
     await ledger.post("advance_payout_wallet", [line("clearing:advance_payouts", -principal), line(account, principal)],

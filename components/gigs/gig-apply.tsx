@@ -273,7 +273,7 @@ export function GigApply({ id }: { id: string }) {
                 {!isPro && <span className="font-medium text-primary">Top up</span>}
               </button>
               <p className="text-[11px] text-muted-foreground">{manualOnly
-                ? "Sending it yourself is always free and uses no Autopilot credit. Upwork Connects are spent on Upwork."
+                ? "Sending it yourself is always free and uses no AutoGig credit. Upwork Connects are spent on Upwork."
                 : "Sending it yourself is always free. A credit is spent only when auto-apply actually submits the bid for you."}</p>
             </section>
 
@@ -282,7 +282,7 @@ export function GigApply({ id }: { id: string }) {
             ) : (
               <AutoApplyPanel job={auto.job} busy={auto.busy} onPrepare={prepareAuto} onApprove={() => void auto.approve()}
                 onCancel={() => void auto.cancel()} disabled={!proposal.text.trim()}
-                note="Autopilot fills the bid form for you and stops before submitting. Without a connected browser worker it runs as a labelled simulation and sends nothing." />
+                note="AutoGig fills the bid form for you and stops before submitting. Without a connected browser worker it runs as a labelled simulation and sends nothing." />
             )}
           </div>
         </aside>

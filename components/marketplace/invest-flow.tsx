@@ -136,7 +136,7 @@ function Flow({
               {max >= min && <Button type="button" size="sm" variant="outline" onClick={() => setAmount((max / 100).toFixed(2))}>Max {usd(max)}</Button>}
             </div>
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
-              <span className="flex items-center gap-2"><Wallet className="size-4 text-primary" /> Autopilot balance</span>
+              <span className="flex items-center gap-2"><Wallet className="size-4 text-primary" /> AutoGig balance</span>
               <span className="font-semibold tabular-nums">{usd(balance)}</span>
             </div>
             {balance < min && (
@@ -156,7 +156,7 @@ function Flow({
           <section className="panel space-y-4 p-5">
             <dl className="space-y-2 text-sm">
               <Row label="You invest" value={usd(cents)} strong />
-              <Row label="From" value="Autopilot USD balance" />
+              <Row label="From" value="AutoGig USD balance" />
               <Row label="Held in" value="Escrow until the raise closes" />
               {projection && <Row label="If paid as agreed" value={projection} />}
             </dl>

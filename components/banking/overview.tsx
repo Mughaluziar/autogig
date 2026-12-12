@@ -54,7 +54,7 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
   const { data, loaded } = useBankingOverview();
   return (
     <Frame kind="banking" links={bankingLinks(base, { full })} title="Banking"
-      description="Your Autopilot balances in dollars and USDC, linked bank accounts, transfers and statements, in one place."
+      description="Your AutoGig balances in dollars and USDC, linked bank accounts, transfers and statements, in one place."
       actions={<Button variant="gradient" asChild><Link href={`${base}/transfers?kind=deposit`}><Plus /> Add money</Link></Button>}>
       {!loaded ? <Loading /> : !data ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load banking. Refresh to try again.</p>
@@ -117,7 +117,7 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
                 <>
                   <Link href={`${base}/cards`} className="group block overflow-hidden rounded-2xl border bg-gradient-to-br from-zinc-900 via-purple-900 to-fuchsia-800 p-5 text-white">
                     <div className="flex items-center justify-between">
-                      <p className="flex items-center gap-2 font-semibold"><CreditCard className="size-4" /> Autopilot Cards</p>
+                      <p className="flex items-center gap-2 font-semibold"><CreditCard className="size-4" /> AutoGig Cards</p>
                       <span className="text-xs text-white/70 group-hover:text-white">{data.card ? "Manage →" : "Get a card →"}</span>
                     </div>
                     {data.card ? (

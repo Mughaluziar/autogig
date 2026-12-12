@@ -56,7 +56,7 @@ export function TimeCalculator() {
         </div>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        Autopilot does the searching and the first draft. You spend your time reviewing the best matches, not finding them.
+        AutoGig does the searching and the first draft. You spend your time reviewing the best matches, not finding them.
       </p>
       <Button variant="gradient" className="mt-5 w-full" asChild>
         <Link href="/signup" data-cta="time-calculator">Get my hours back <ArrowRight className="size-4" /></Link>

@@ -120,7 +120,7 @@ function GettingStarted() {
   return (
     <section className="panel overflow-hidden p-5">
       <h2 className="font-semibold">Your analytics fill in as you work</h2>
-      <p className="mt-1 text-sm text-muted-foreground">There&apos;s no data yet. Everything here comes from what you do in Autopilot — no sample numbers.</p>
+      <p className="mt-1 text-sm text-muted-foreground">There&apos;s no data yet. Everything here comes from what you do in AutoGig — no sample numbers.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {steps.map((s) => (
           <Link key={s.href} href={s.href} className="group flex items-start gap-3 rounded-xl border p-3 transition-colors hover:border-primary/50 hover:bg-accent/40">

@@ -4,7 +4,7 @@ Collection
   stripe_events   one document per Stripe event id (`_id`): event type, livemode, when it arrived, what the webhook
                   did with it (outcome), how many times it ran and how often Stripe re-sent it after that, and the
                   ids of the Stripe objects involved (payment intent, charge, subscription, invoice...). No names,
-                  emails, amounts or Autopilot user ids: it answers "did Stripe reach us, and what happened", not
+                  emails, amounts or AutoGig user ids: it answers "did Stripe reach us, and what happened", not
                   "who paid". Expires 90 days after arrival (TTL index).
 
 A repeated event id is answered as a duplicate without running any handler again, unless the earlier attempt

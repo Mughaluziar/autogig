@@ -69,7 +69,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
     return (
       <Panel icon={FileText} title="Please review our Terms and Privacy Policy" testid="terms-gate">
         <p className="mt-2 text-sm text-muted-foreground">
-          To keep using Autopilot, please confirm you agree to the current{" "}
+          To keep using AutoGig, please confirm you agree to the current{" "}
           <Link href="/legal/terms" target="_blank" className="text-primary hover:underline">Terms of Service</Link> and{" "}
           <Link href="/legal/privacy" target="_blank" className="text-primary hover:underline">Privacy Policy</Link>.
           {versions && <span className="mt-1 block text-xs">Versions: {versions.terms} / {versions.privacy}</span>}

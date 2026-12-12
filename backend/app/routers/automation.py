@@ -149,8 +149,10 @@ async def list_jobs(user: dict = Depends(current_user)):
 
 # What the worker may be told, per kind. Anything else is refused rather than passed through to a browser agent.
 _FIELDS = {
-    "auto_apply": {"coverLetter": "text", "rate": "number", "resumeUrl": "url", "portfolioUrl": "url",
-                   "answers": "list", "availability": "short"},
+    # The first group is what the website sends today (components/radar/job-apply.tsx, components/gigs/gig-apply.tsx).
+    "auto_apply": {"proposal": "text", "bidAmount": "number", "rateType": "short", "deliveryDays": "number",
+                   "milestones": "milestones", "company": "short", "skills": "list", "profile": "object", "answers": "answers",
+                   "coverLetter": "text", "rate": "number", "resumeUrl": "url", "portfolioUrl": "url", "availability": "short"},
     "post_gig": {"gigTitle": "short", "description": "text", "price": "number", "tags": "list", "deliveryDays": "number"},
     "send_message": {"message": "text", "threadUrl": "url"},
     "custom": {"notes": "text", "targetUrl": "url"},
@@ -158,14 +160,15 @@ _FIELDS = {
 _KINDS = set(_FIELDS)
 MAX_OPEN_JOBS = 20              # running + awaiting approval, per user
 STUCK_AFTER_SECONDS = 600       # a job still "running" after this long is presumed dead
+MAX_FIELDS_CHARS = 60_000
 
 
 class JobBody(BaseModel):
     kind: str = Field("custom", max_length=32)   # auto_apply | post_gig | send_message | custom
     platform: str = Field("", max_length=64)
-    title: str = Field("", max_length=200)       # human label, e.g. the job/gig title
+    title: str = Field("", max_length=2000)      # human label, e.g. the job/gig title (shortened to 200)
     url: str = Field("", max_length=2048)
-    instructions: str = Field("", max_length=8000)
+    instructions: str = Field("", max_length=16000)
     fields: dict = Field(default_factory=dict)
 
     @field_validator("kind")
@@ -174,6 +177,11 @@ class JobBody(BaseModel):
         if v not in _KINDS:
             raise ValueError(f"kind must be one of {sorted(_KINDS)}")
         return v
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return v[:200]      # "<role> @ <company>" from a job board can be long; shorten rather than refuse
 
     @field_validator("url")
     @classmethod
@@ -188,23 +196,46 @@ class JobBody(BaseModel):
         allowed = _FIELDS[self.kind]
         unknown = sorted(set(self.fields) - set(allowed))
         if unknown:
-            raise ValueError(f"fields not allowed for {self.kind}: {', '.join(unknown)}")
+            raise ValueError(f"fields not allowed for {self.kind}: {', '.join(unknown)[:200]}")
+        if len(str(self.fields)) > MAX_FIELDS_CHARS:
+            raise ValueError("fields is too large")
         for key, value in self.fields.items():
-            kind = allowed[key]
-            if kind == "text" and not (isinstance(value, str) and len(value) <= 4000):
-                raise ValueError(f"{key} must be text up to 4000 characters")
-            if kind == "short" and not (isinstance(value, str) and len(value) <= 200):
-                raise ValueError(f"{key} must be text up to 200 characters")
-            if kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
-                raise ValueError(f"{key} must be a number")
-            if kind == "url":
-                problem = urlsafety.url_problem(value) if isinstance(value, str) else "must be a URL"
-                if problem:
-                    raise ValueError(f"{key}: {problem}")
-            if kind == "list" and not (isinstance(value, list) and len(value) <= 20
-                                       and all(isinstance(i, str) and len(i) <= 1000 for i in value)):
-                raise ValueError(f"{key} must be a list of up to 20 short texts")
+            problem = None if value is None else _field_problem(allowed[key], value)
+            if problem:
+                raise ValueError(f"{key} {problem}")
         return self
+
+
+def _is_text(value, limit: int) -> bool:
+    return isinstance(value, str) and len(value) <= limit
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _field_problem(shape: str, value) -> str | None:
+    """Why `value` does not have the expected shape, or None."""
+    if shape in ("text", "short"):
+        limit = 12000 if shape == "text" else 200
+        return None if _is_text(value, limit) else f"must be text up to {limit} characters"
+    if shape == "number":
+        return None if _is_number(value) else "must be a number"
+    if shape == "url":
+        return urlsafety.url_problem(value) if isinstance(value, str) else "must be a URL"
+    if shape == "list":
+        ok = isinstance(value, list) and len(value) <= 100 and all(_is_text(i, 1000) for i in value)
+        return None if ok else "must be a list of up to 100 short texts"
+    if shape == "answers":
+        ok = isinstance(value, list) and len(value) <= 60 and all(
+            isinstance(i, dict) and set(i) <= {"q", "a"} and all(_is_text(v, 4000) for v in i.values()) for i in value)
+        return None if ok else "must be a list of question and answer pairs"
+    if shape == "milestones":
+        ok = isinstance(value, list) and len(value) <= 40 and all(
+            isinstance(i, dict) and set(i) <= {"title", "amount"} and _is_text(i.get("title", ""), 300)
+            and _is_number(i.get("amount", 0)) for i in value)
+        return None if ok else "must be a list of milestones"
+    return None if isinstance(value, dict) else "must be an object"
 
 
 def _targets_upwork(body: "JobBody") -> bool:

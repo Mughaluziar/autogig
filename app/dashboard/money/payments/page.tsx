@@ -46,7 +46,7 @@ export default function PaymentsPage() {
                 {!canLink ? "Demo mode" : payStatus === null ? "Checking…" : payStatus.live ? "Online payments on" : "Online payments off"}
               </span>
             </div>
-            <h2 className="mt-2 text-xl font-bold tracking-tight">Get paid through Autopilot</h2>
+            <h2 className="mt-2 text-xl font-bold tracking-tight">Get paid through AutoGig</h2>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
               {!canLink
                 ? "Pay links need the server, so they're off in this demo. Invoices and manual payment tracking still work."
@@ -96,7 +96,7 @@ export default function PaymentsPage() {
             );
           })}
         </div>
-        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground"><ShieldCheck className="mt-px size-3.5 shrink-0" />Card and wallet details are entered on Stripe&apos;s checkout. Autopilot never sees card numbers or wallet keys.</p>
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground"><ShieldCheck className="mt-px size-3.5 shrink-0" />Card and wallet details are entered on Stripe&apos;s checkout. AutoGig never sees card numbers or wallet keys.</p>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

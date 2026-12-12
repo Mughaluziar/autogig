@@ -194,7 +194,7 @@ def test_repaying_from_the_balance_is_checked_and_posted_atomically(client, owne
     fund_wallet(client, fl, 100_00)
     url = f"/api/capital/advances/{adv['id']}/repay"
     short = client.post(url, headers=fl, json={"amountCents": 300_00, "source": "wallet"})
-    assert short.status_code == 409 and "Autopilot balance" in short.json()["detail"]
+    assert short.status_code == 409 and "AutoGig balance" in short.json()["detail"]
     unchanged = client.get(f"/api/capital/advances/{adv['id']}", headers=fl).json()
     assert unchanged["advance"]["repayments"] == [] and unchanged["principalDueCents"] == 500_00
     paid = client.post(url, headers=fl, json={"amountCents": 100_00, "source": "wallet"}).json()

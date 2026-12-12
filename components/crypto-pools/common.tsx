@@ -15,7 +15,7 @@ export function PoolsNote() {
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
       <p>
         <span className="font-semibold">Simulated demonstration.</span> Deposits, withdrawals and payouts are recorded in
-        Autopilot&apos;s ledger, but no USDC is held, received or sent and no blockchain is contacted; transaction hashes and
+        AutoGig&apos;s ledger, but no USDC is held, received or sent and no blockchain is contacted; transaction hashes and
         confirmations are simulated. Pool shares are <span className="font-semibold">not bank deposits, not FDIC insured</span> and
         can lose value. Payouts come only from income a pool has already realised; nothing is promised or forecast.
       </p>

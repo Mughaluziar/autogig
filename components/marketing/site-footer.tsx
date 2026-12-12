@@ -56,10 +56,10 @@ export function SiteFooter() {
                   <path d="M3.5 16.5L12 21.5l8.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
                 </svg>
               </span>
-              <span className="text-[17px] font-bold">Autopilot</span>
+              <span className="text-[17px] font-bold">AutoGig</span>
             </Link>
             <p className="mt-3 text-sm text-muted-foreground">
-              Every platform. Every payment. One Autopilot for freelancers and agencies.
+              Every platform. Every payment. One AutoGig for freelancers and agencies.
             </p>
             <div className="mt-4 flex gap-3 text-muted-foreground">
               <Twitter className="size-5 hover:text-primary" />
@@ -83,12 +83,12 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-6 text-sm text-muted-foreground sm:flex-row">
-          <p>&copy; {new Date().getFullYear()} Autopilot Agency. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} AutoGig Agency. All rights reserved.</p>
           <p>Built with Next.js · Deployed on Vercel</p>
         </div>
         <p className="mt-6 text-[11px] leading-relaxed text-muted-foreground">
-          Autopilot is not a bank. Cards and financing are not yet available; when they launch they will be provided by licensed partners,
-          subject to approval. Order protection is backed by the Autopilot protection fund, not a licensed insurer. Investment features are for
+          AutoGig is not a bank. Cards and financing are not yet available; when they launch they will be provided by licensed partners,
+          subject to approval. Order protection is backed by the AutoGig protection fund, not a licensed insurer. Investment features are for
           accredited or professional investors only, carry risk including loss of principal, and use simulated settlement during beta.
           Nothing on this site is an offer to sell securities.
         </p>

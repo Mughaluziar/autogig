@@ -1,4 +1,4 @@
-"""Autopilot — Autonomous AI Agency & Career Ecosystem backend.
+"""AutoGig — Autonomous AI Agency & Career Ecosystem backend.
 
 FastAPI application entry point. User accounts and per-user data persist in
 MongoDB when MONGODB_URI is set (see db.py, repo.py); otherwise in memory.
@@ -39,6 +39,8 @@ from .pool import store as pool_store
 from .routers import api_keys as api_keys_router, team as team_router
 from .routers import fleet as fleet_router
 from .routers import pool_messages
+from .routers import assistant as assistant_router
+from . import assistant
 from . import session as session_store
 from .edge import EdgeProofMiddleware
 from .security import ApiKeyMiddleware, OriginMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware
@@ -82,7 +84,7 @@ if settings.sentry_dsn:
                     before_send=scrub_event)
 
 app = FastAPI(
-    title="Autopilot Agency API",
+    title="AutoGig API",
     version="0.3.0",
     description="Backend for the Autonomous AI Agency & Career Ecosystem (MongoDB-persisted).",
 )
@@ -140,6 +142,7 @@ async def startup() -> None:
             await capital_store.ensure_indexes()
             await capital_ledger.ensure_indexes()
             await records.ensure_indexes()
+            await assistant.ensure_indexes()
             await compliance_audit.ensure_indexes()
             await payments_store.ensure_indexes()
             await subscriptions_store.ensure_indexes()
@@ -205,6 +208,7 @@ for r in (workspace.router, billing.router, activity.router):
     app.include_router(r, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(radar.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(inbox.router, prefix=settings.api_prefix)
+app.include_router(assistant_router.router, prefix=settings.api_prefix)
 # Per-user routes guard themselves; the provider webhook authenticates by signature.
 app.include_router(orders.router, prefix=settings.api_prefix)
 # Any signed-in role; investing and early payment are gated by verification.

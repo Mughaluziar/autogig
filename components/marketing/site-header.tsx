@@ -30,7 +30,7 @@ export function SiteHeader() {
               <path d="M3.5 16.5L12 21.5l8.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
             </svg>
           </span>
-          <span className="text-[17px] font-bold">Autopilot</span>
+          <span className="text-[17px] font-bold">AutoGig</span>
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex">
