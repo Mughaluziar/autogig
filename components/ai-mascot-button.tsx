@@ -421,7 +421,7 @@ export function AiMascotButton() {
           role="dialog"
           aria-label="AutoBot AI Assistant"
           className={cn(
-            "absolute bottom-[88px] flex max-h-[min(74dvh,520px)] w-[min(calc(100vw-2rem),23rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
+            "absolute bottom-[88px] flex max-h-[min(78dvh,560px)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
             alignLeft ? "left-0" : "right-0",
             animationsOn && "animate-scale-in"
           )}
@@ -554,7 +554,7 @@ export function AiMascotButton() {
           </div>
 
           {/* Chat Messages */}
-          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-xs">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-xs">
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -562,15 +562,19 @@ export function AiMascotButton() {
               >
                 <div
                   className={cn(
-                    "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 leading-relaxed",
+                    "max-w-[88%] rounded-2xl px-3.5 py-2.5 leading-relaxed",
                     m.role === "user"
-                      ? "rounded-br-sm bg-primary text-primary-foreground"
+                      ? "whitespace-pre-wrap rounded-br-sm bg-primary text-primary-foreground"
                       : m.error
-                        ? "rounded-bl-sm border border-destructive/40 bg-destructive/10 text-destructive"
+                        ? "whitespace-pre-wrap rounded-bl-sm border border-destructive/40 bg-destructive/10 text-destructive"
                         : "rounded-bl-sm border border-border/60 bg-muted/60 text-foreground"
                   )}
                 >
-                  {m.content}
+                  {m.role === "assistant" && !m.error ? (
+                    <FormattedMessage content={m.content} />
+                  ) : (
+                    m.content
+                  )}
                 </div>
               </div>
             ))}
@@ -586,20 +590,22 @@ export function AiMascotButton() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Contextual Suggestion Chips */}
-          <div className="flex flex-wrap gap-1.5 border-t border-border/50 bg-muted/20 px-3 py-2">
-            {context.prompts.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                disabled={sending}
-                onClick={() => sendMessage(prompt)}
-                className="rounded-full border border-indigo-400/25 bg-background/80 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
+          {/* Contextual Suggestion Chips (shown before user starts chatting) */}
+          {messages.length <= 1 && (
+            <div className="flex flex-wrap gap-1.5 border-t border-border/50 bg-muted/20 px-3 py-2">
+              {context.prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => sendMessage(prompt)}
+                  className="rounded-full border border-indigo-400/25 bg-background/80 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Chat Input */}
           <form
@@ -915,4 +921,70 @@ function AstroMiniHead() {
       <circle cx="14.5" cy="12" r="1.6" fill="#22d3ee" />
     </svg>
   );
+}
+
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-background/80 px-1 py-0.5 font-mono text-[11px] text-primary">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedMessage({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: string) => {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`${keyPrefix}-list`} className="my-1.5 space-y-1 pl-4 list-disc marker:text-primary">
+        {listItems.map((item, idx) => (
+          <li key={idx} className="leading-relaxed">
+            {renderInlineFormatting(item)}
+          </li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    const bulletMatch = trimmed.match(/^(?:[-*•]|\d+\.)\s+(.*)$/);
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1]);
+      return;
+    }
+
+    flushList(`b-${idx}`);
+
+    if (!trimmed) {
+      return;
+    }
+
+    blocks.push(
+      <p key={`p-${idx}`} className="mb-1.5 last:mb-0 leading-relaxed">
+        {renderInlineFormatting(trimmed)}
+      </p>
+    );
+  });
+
+  flushList("end");
+
+  return <div className="space-y-1">{blocks}</div>;
 }
