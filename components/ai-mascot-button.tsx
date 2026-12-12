@@ -175,7 +175,11 @@ export function AiMascotButton() {
   React.useEffect(() => {
     setMounted(true);
     try {
-      if (localStorage.getItem(STORAGE_MINIMIZED) === "1") setMinimized(true);
+      // The full mascot is large enough to cover page controls. On phones and inside the signed-in app, start as
+      // the small pill unless the user has chosen otherwise; public pages keep the full mascot on desktop.
+      const savedMin = localStorage.getItem(STORAGE_MINIMIZED);
+      const inApp = /^\/(dashboard|freelancer|investor)(\/|$)/.test(window.location.pathname);
+      if (savedMin === "1" || (savedMin === null && (inApp || window.innerWidth < 1024))) setMinimized(true);
       const savedAnim = localStorage.getItem(STORAGE_ANIMATIONS);
       if (savedAnim === "0") {
         setAnimationsOn(false);
@@ -373,7 +377,8 @@ export function AiMascotButton() {
     }
   };
 
-  if (!mounted) return null;
+  // Agent Fleet pages have their own assistant (Copilot) in the same corner: never stack the two.
+  if (!mounted || pathname.startsWith("/dashboard/agents")) return null;
 
   const alignLeft = typeof window !== "undefined" && Math.abs(offset.x) > window.innerWidth / 2;
 
