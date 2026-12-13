@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Github, Linkedin, Twitter } from "lucide-react";
 
 const columns = [
   {
@@ -61,11 +60,6 @@ export function SiteFooter() {
             <p className="mt-3 text-sm text-muted-foreground">
               Every platform. Every payment. One AutoGig for freelancers and agencies.
             </p>
-            <div className="mt-4 flex gap-3 text-muted-foreground">
-              <Twitter className="size-5 hover:text-primary" />
-              <Linkedin className="size-5 hover:text-primary" />
-              <Github className="size-5 hover:text-primary" />
-            </div>
           </div>
           {columns.map((c: any) => (
             <div key={c.title}>
