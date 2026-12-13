@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     # returns it so local development works. Production signup requires a
     # configured provider when verification is enabled.
     email_verification: bool = True
+    # EMAIL_VERIFICATION_REQUIRED=false lets people register and sign in while no email sender exists. Allowed in
+    # production (EMAIL_VERIFICATION=false is not). Such accounts stay marked unverified and can't use money features
+    # or owner rights (auth.current_user). Set it back to true to require verification again.
+    email_verification_required: bool = True
 
     # Social sign-in (docs/social-sign-in.md). Each provider is offered only
     # once its credentials are set. Callback URLs are
@@ -290,6 +294,10 @@ class Settings(BaseSettings):
     def site_url(self) -> str:
         url = self.public_site_url.strip() or (self.cors_origin_list or ["http://localhost:3000"])[0]
         return url.rstrip("/")
+
+    @property
+    def verification_enforced(self) -> bool:
+        return self.email_verification and self.email_verification_required
 
     @property
     def simulated_modules_mode(self) -> str:

@@ -52,6 +52,9 @@ services:
         value: all
       - key: ALLOW_PUBLIC_SIMULATED_MODULES
         value: "true"
+      # "false" lets people register without an email sender; such accounts stay unverified and can't use money features.
+      - key: EMAIL_VERIFICATION_REQUIRED
+        sync: false
       - key: EMAIL_VERIFICATION
         value: "true"
       # Comma-separated emails that may open the platform-owner pages.

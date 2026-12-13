@@ -62,7 +62,7 @@ def _db_unavailable() -> HTTPException:
 # Email verification
 # --------------------------------------------------------------------------- #
 def verification_enforced() -> bool:
-    return get_settings().email_verification
+    return get_settings().verification_enforced
 
 
 def _needs_verification(doc: dict) -> bool:
@@ -267,8 +267,15 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
         if not terms.versions_match(body.acceptedTerms):
             raise HTTPException(409, "The Terms or Privacy Policy changed while this page was open. Reload and read the new version.")
     profile = _profile_doc(body.profile)
-    production = get_settings().environment == "production"
-    if production:
+    settings = get_settings()
+    production = settings.environment == "production"
+    optional = not settings.email_verification_required
+    if optional and email in settings.owner_email_set:
+        # Owner rights come from the address, so it can't be claimed without proving it.
+        raise HTTPException(403, "This address can't be registered until email verification is available.")
+    # In production an account is normally created only after an emailed code proves the address.
+    proven = production and not optional
+    if proven:
         if not body.signupProof:
             if not mail.enabled():
                 raise HTTPException(503, "Email verification is temporarily unavailable. Please try again.")
@@ -279,7 +286,7 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
     try:
         password_hash = await asyncio.to_thread(hash_password, body.password)
         user = await db.create_user(body.name, email, password_hash, body.role, body.company or None,
-                                    extra={"email_verified": production, "profile": profile})
+                                    extra={"email_verified": proven, "profile": profile})
     except HTTPException:
         raise
     except Exception:
@@ -301,7 +308,7 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
             raise HTTPException(429, "Too many codes were sent to this email. Try again in an hour.",
                                 headers={"Retry-After": "3600"})
         user = await db.replace_pending_user(email, body.name, password_hash, body.role, body.company or None,
-                                             extra={"profile": profile}, verified=production)
+                                             extra={"profile": profile}, verified=proven)
         if not user:
             raise HTTPException(409, "An account with this email already exists.")
     await repo.log_activity(user["id"], "Operator", f"Account created ({body.role})")
@@ -540,8 +547,9 @@ async def forgot_password(body: ForgotBody, background_tasks: BackgroundTasks):
     if not _EMAIL_RE.match(email):
         return generic
     if get_settings().environment == "production":
-        if mail.enabled():
-            background_tasks.add_task(_deliver_password_reset, email)
+        if not mail.enabled():
+            raise HTTPException(503, "Password reset isn't available yet: email delivery is not set up.")
+        background_tasks.add_task(_deliver_password_reset, email)
         return generic
     try:
         link = await _prepare_password_reset(email)
@@ -592,6 +600,7 @@ async def providers():
         # disabled, so developers can see what's available.
         "showUnconfigured": s.environment != "production",
         "emailVerification": {"enforced": verification_enforced(), "delivery": delivery},
+        "passwordReset": mail.enabled() or s.environment != "production",
     }
 
 
@@ -639,7 +648,11 @@ async def _account_for(ident: oauth.Identity, provider: str, role: str) -> tuple
                 raise oauth.OAuthError("retired")
             await db.link_identity(provider, ident.subject, doc["email"])
             if not db.is_email_verified(doc):
-                doc = await db.update_user(doc["email"], {"email_verified": True}, unset=("verify",)) or doc
+                # Whoever set this password never proved the address, the provider just did: drop the password and
+                # every session, so someone who registered another person's address keeps no way in.
+                doc = await db.update_user(
+                    doc["email"], {"email_verified": True, "session_version": doc.get("session_version", 0) + 1},
+                    unset=("verify", "password_hash", "salt")) or doc
             return doc, False
         name = ident.name or ident.email.split("@")[0].replace(".", " ").title()
         created = await db.create_user(name, ident.email, "", role, None, extra={

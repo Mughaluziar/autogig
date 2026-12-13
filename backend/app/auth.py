@@ -95,6 +95,25 @@ _TERMS_PENDING_PREFIXES = ("/auth/me", "/auth/logout", "/me/terms", "/me/export"
 _DELETION_PENDING_PATHS = ("/auth/me", "/auth/logout", "/me/deletion", "/me/export", "/me/terms")
 _UNVERIFIED_PATHS = ("/auth/me", "/auth/verify-email", "/auth/resend-verification")
 
+# With EMAIL_VERIFICATION_REQUIRED=false, an unverified account may read these but never change anything under them.
+MONEY_PATHS = ("/banking", "/capital", "/marketplace", "/treasury", "/credit", "/verification", "/token",
+               "/crypto-pools", "/circle", "/compliance", "/billing", "/pay-links", "/invoices", "/payouts", "/addons",
+               "/client/invoices", "/client/milestones", "/milestones", "/pool/admin")
+
+
+def _limit_unverified(request: Request, account: dict) -> None:
+    """What an unproven email address may not do while verification is optional."""
+    settings = get_settings()
+    relative = request.url.path.removeprefix(settings.api_prefix)
+    if relative in _UNVERIFIED_PATHS:
+        return
+    if account["email"].lower() in settings.owner_email_set:
+        raise HTTPException(403, "This address has owner rights and must be verified before it can be used.")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and any(
+            relative == p or relative.startswith(p + "/") for p in MONEY_PATHS):
+        raise HTTPException(403, "Verify your email address to use money features. "
+                                 "Verification isn't available yet, so these stay read-only for now.")
+
 
 def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(401, detail, headers={"WWW-Authenticate": "Bearer"})
@@ -139,10 +158,12 @@ async def current_user(request: Request) -> dict:
         relative = request.url.path[len(get_settings().api_prefix):] if request.url.path.startswith(get_settings().api_prefix) else request.url.path
         if not relative.startswith(_TERMS_PENDING_PREFIXES):
             raise HTTPException(403, "Accept the current Terms of Service and Privacy Policy to continue.")
-    if claims.get("ev") is False or (get_settings().email_verification and not db.is_email_verified(account)):
+    if claims.get("ev") is False or (get_settings().verification_enforced and not db.is_email_verified(account)):
         prefix = get_settings().api_prefix
         if request.url.path not in {f"{prefix}{p}" for p in _UNVERIFIED_PATHS}:
             raise HTTPException(403, "Verify your email address to continue.")
+    if not get_settings().email_verification_required and not db.is_email_verified(account):
+        _limit_unverified(request, account)
     user = {"id": claims["sub"], "email": claims["email"], "role": account["role"]}
     request.state.account = account          # the stored account, for guards that need more than the token carries
     request.state.user = user
@@ -155,7 +176,11 @@ async def current_user(request: Request) -> dict:
 
 
 def is_owner(user: dict) -> bool:
-    return user["email"].lower() in get_settings().owner_email_set
+    settings = get_settings()
+    # current_user already refuses an unverified owner address; this keeps session responses from claiming the rights.
+    if not settings.email_verification_required and user.get("emailVerified") is False:
+        return False
+    return user["email"].lower() in settings.owner_email_set
 
 
 def require_roles(*roles: str):

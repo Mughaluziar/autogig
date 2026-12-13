@@ -10,6 +10,8 @@ type ProvidersResponse = {
   providers: ProviderInfo[];
   showUnconfigured: boolean;
   emailVerification: { enforced: boolean; delivery: "email" | "dev" | "off" | "unavailable" };
+  /** Missing on older APIs. */
+  passwordReset?: boolean;
 };
 
 const MARKS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -43,14 +45,18 @@ function loadProviders() {
  * Shown where a page depends on email (signup codes, password reset) while the
  * server has no email sender, so nobody fills in a form that cannot succeed.
  */
-export function EmailUnavailableNotice({ children }: { children: React.ReactNode }) {
+export function EmailUnavailableNotice({ feature, children }: { feature: "signup" | "reset"; children: React.ReactNode }) {
   const [off, setOff] = React.useState(false);
   React.useEffect(() => {
     if (!API_URL) return;
     let live = true;
-    loadProviders().then((r) => live && setOff(r?.emailVerification.delivery === "unavailable"));
+    loadProviders().then((r) => {
+      if (!live || !r) return;
+      const noSender = r.emailVerification.delivery === "unavailable";
+      setOff(feature === "reset" && r.passwordReset !== undefined ? !r.passwordReset : noSender);
+    });
     return () => { live = false; };
-  }, []);
+  }, [feature]);
   if (!off) return null;
   return (
     <p role="status" data-testid="email-unavailable" className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-center text-sm">

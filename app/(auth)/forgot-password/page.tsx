@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div>
-      <EmailUnavailableNotice>
+      <EmailUnavailableNotice feature="reset">
         Password reset emails cannot be sent yet: email delivery is not set up.
       </EmailUnavailableNotice>
       <div className="mb-8">

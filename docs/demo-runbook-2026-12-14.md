@@ -5,6 +5,9 @@ Production has no email sender, so signup answers "Email verification is tempora
 reset email can be sent. This has been so since the 2026-12-10 deployment (`docs/deployment-record-2026-12-10.md`).
 
 * **Signed-in demo: use the local stack on the demo laptop** (below). It is the planned route, not a fallback.
+* If the backend has been deployed with `EMAIL_VERIFICATION_REQUIRED=false` (`docs/render-deploy-guard.md`), people can
+  register and sign in on the live site. Check with one test signup before promising it; money modules stay closed to
+  new accounts.
 * Public pages: show them on https://autogig-pi.vercel.app.
 * Live sign-in works only for an account that already exists and is verified. If you have an owner account, try it the
   day before; do not rely on it until you have.

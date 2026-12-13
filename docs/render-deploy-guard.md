@@ -23,6 +23,21 @@ Production has no email sender, so signup and password reset do not work (`/api/
 verified Resend domain) or the `SMTP_*` settings on Render, keep the deployed commit unchanged, and confirm that
 `delivery` reads `email` and a real code arrives.
 
+## Opening registration without email (2026-12-14)
+Set `EMAIL_VERIFICATION_REQUIRED=false` on the Render service before the deploy (the old commit ignores it, so setting
+it early is safe). Leave `EMAIL_VERIFICATION` as it is. Then:
+
+* People register and sign in at once. Their address stays marked unverified.
+* They can't change anything in the money modules (`app.auth.MONEY_PATHS`) or hold owner rights; an address listed in
+  `OWNER_EMAILS` can't be registered. Accounts that are already verified are unaffected.
+* Password reset stays unavailable until an email sender is configured.
+* There is no CAPTCHA in AutoGig. Signup is protected only by the per-address rate limit, so turn verification back on
+  (`EMAIL_VERIFICATION_REQUIRED=true`, no code change) as soon as email works. Unverified accounts must then verify.
+* After the deploy: `BASE=https://autogig-pi.vercel.app node scripts/qa/registration-check.mjs`, then delete the
+  `qa-reg-*@example.com` accounts it created.
+* Rolling back to `7b2c232` closes registration again **and locks out the accounts created in the meantime** (the old
+  code refuses unverified accounts). Their data is kept.
+
 ## Deploy and roll back
 ```
 scripts/ops/render-deploy.sh <main-sha> ~/autogig-backups/evidence.txt        # dry run, prints the rollback command

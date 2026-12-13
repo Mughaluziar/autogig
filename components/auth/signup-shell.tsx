@@ -86,7 +86,7 @@ export function SignupShell({
       >
         <ArrowLeft className="size-3.5" /> All account types
       </Link>
-      <EmailUnavailableNotice>
+      <EmailUnavailableNotice feature="signup">
         New account registration is paused: email delivery is not set up yet, so a verification code cannot be sent.
       </EmailUnavailableNotice>
       <div className="mb-6 text-center">

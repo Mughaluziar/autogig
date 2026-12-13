@@ -1,0 +1,60 @@
+// Registration and sign-in with EMAIL_VERIFICATION_REQUIRED=false, through the website: each role signs up, signs in
+// again, stays unverified and is refused money changes. Creates accounts named "QA Check" at qa-reg-*@example.com
+// (a reserved domain): delete them afterwards if you run it against a live site.
+//   BASE=https://... CHROME=... PLAYWRIGHT_MODULE=... node scripts/qa/registration-check.mjs
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const BASE = (process.env.BASE || "http://localhost:3100").replace(/\/+$/, "");
+const PW = `Qa-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+const RUN = Date.now().toString(36);
+let ok = 0, bad = 0;
+const check = (n, c, d = "") => { c ? ok++ : bad++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${c ? "" : "  -> " + String(d).slice(0, 220)}`); };
+const browser = await chromium.launch({ executablePath: process.env.CHROME });
+
+// A call made by the page itself, so it carries the session and CSRF cookies exactly as the website does.
+const call = (page, method, path) => page.evaluate(async ([method, path]) => {
+  const csrf = document.cookie.match(/(?:^|; )autopilot_csrf=([^;]*)/)?.[1] ?? "";
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: method === "GET" ? undefined : "{}" });
+  return { status: res.status, body: await res.json().catch(() => ({})) };
+}, [method, path]);
+
+for (const role of ["freelancer", "admin", "investor"]) {
+  const email = `qa-reg-${role}-${RUN}@example.com`;
+  const page = await (await browser.newContext({ baseURL: BASE })).newPage();
+  try {
+    await page.goto(`/signup/${role}`, { waitUntil: "networkidle" });
+    check(`${role}: no "registration paused" notice`, (await page.getByTestId("email-unavailable").count()) === 0);
+    for (const [id, value] of [["#first", "QA"], ["#last", "Check"], ["#name", "QA Check"], ["#email", email], ["#agency", "QA Check"], ["#rate", "40"], ["#skills", "React"], ["#password", PW], ["#confirm", PW]]) {
+      if (await page.locator(`input${id}`).count()) await page.fill(id, value);
+    }
+    for (const select of await page.locator("form select").all()) await select.selectOption({ index: 1 }).catch(() => {});
+    await page.getByRole("checkbox").first().check();
+    await page.getByRole("button", { name: /^Sign up with Email$|Create account/ }).click();
+    await page.waitForURL((u) => !/^\/(signup|verify-email)/.test(u.pathname), { timeout: 45000 });
+    let me = await call(page, "GET", "/api/auth/me");
+    check(`${role}: registered and signed in at once (${new URL(page.url()).pathname})`, me.status === 200, me.status);
+    check(`${role}: address is stored as unverified`, me.body.user?.emailVerified === false && me.body.user?.verificationRequired === false, JSON.stringify(me.body.user));
+    check(`${role}: no owner rights`, me.body.user?.owner === false);
+    const money = await call(page, "POST", "/api/banking/accounts");
+    check(`${role}: money changes are refused`, money.status === 403, `${money.status} ${JSON.stringify(money.body)}`);
+
+    await page.context().clearCookies();
+    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: role === "admin" ? /Agency|Admin/ : new RegExp(role, "i") }).first().click();
+    await page.fill("#email", email); await page.fill("#password", PW);
+    await page.getByRole("button", { name: "Sign in with Email", exact: true }).click();
+    await page.waitForURL((u) => !/^\/(login|verify-email)/.test(u.pathname), { timeout: 45000 });
+    me = await call(page, "GET", "/api/auth/me");
+    check(`${role}: signs in again`, me.status === 200, me.status);
+  } catch (e) {
+    check(`${role}: flow completed`, false, `${page.url()} ${e.message}`);
+  }
+}
+
+const p = await (await browser.newContext({ baseURL: BASE })).newPage();
+await p.goto("/forgot-password", { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+// Only production without an email sender reports reset as unavailable; a local stack hands out a development link.
+const off = (await call(p, "GET", "/api/auth/providers")).body.passwordReset === false;
+check(`password reset notice ${off ? "shown: email is not set up" : "not shown: reset is available here"}`, (await p.getByTestId("email-unavailable").isVisible().catch(() => false)) === off);
+await browser.close();
+console.log(`${ok} passed, ${bad} failed (accounts: qa-reg-*-${RUN}@example.com)`);
+process.exit(bad ? 1 : 0);
