@@ -1,3 +1,4 @@
+import { PrivacyVersionNotice } from "@/components/marketing/privacy-version-notice";
 import Link from "next/link";
 import { LegalPage } from "@/components/marketing/legal-page";
 
@@ -31,6 +32,7 @@ export default function PrivacyPage() {
         Some of these are in other countries. Other users see only what the product shows them, for example a
         freelancer&apos;s name on a contract with an agency.
       </p>
+      <PrivacyVersionNotice />
       <h2>4. AutoBot, the help assistant</h2>
       <p>
         Visitors who are not signed in only see a scripted tour: nothing they click is sent to an AI provider.
@@ -40,8 +42,9 @@ export default function PrivacyPage() {
         account ID, page address or records from your account.
       </p>
       <p>
-        Before forwarding, we automatically remove things that look like email addresses, phone and account numbers,
-        card numbers, bank and wallet identifiers, passwords, keys and money amounts. Automatic removal is not
+        Before forwarding, we automatically remove your own name and company, and things that look like other names,
+        street addresses, links, ID numbers, email addresses, phone, account and card numbers, bank and wallet
+        identifiers, passwords, keys and money amounts. Automatic removal is not
         perfect, so <strong>do not type sensitive personal or financial information into the chat.</strong>
       </p>
       <p>

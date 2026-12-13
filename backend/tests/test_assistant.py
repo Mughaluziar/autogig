@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from app import assistant
+from app import assistant, terms
 from app.config import get_settings
 import test_session_cookies
 from conftest import bearer, run, signup
@@ -152,3 +152,46 @@ def test_cookie_sessions_need_the_csrf_header(client, sent, monkeypatch):
     assert device.post(URL, json=ASK).status_code == 403              # session cookie, no CSRF token
     assert sent == []
     assert device.post(URL, json=ASK, headers=csrf(device)).status_code == 200
+
+
+@pytest.mark.parametrize("text,gone", [
+    ("ship it to 221 Baker Street please", "Baker"), ("I live at house no 14, sector 7", "14"), ("postcode SW1A 1AA", "SW1A"),
+    ("my name is Priya and I need help", "Priya"), ("the invoice for John Smith is late", "Smith"),
+    ("How do I message Ayesha Khan about it?", "Ayesha"), ("client Acme wants changes", "Acme"), ("ping @jsmith_dev", "jsmith"),
+    ("see https://example.com/u/jane-doe", "jane-doe"), ("date of birth: 12/03/1990", "1990"), ("CNIC 35202-1234567-1", "35202"),
+])
+def test_names_addresses_and_identifiers_are_removed(text, gone):
+    assert gone not in assistant.redact(text)
+
+
+@pytest.mark.parametrize("text", [
+    "How do I use Job Radar and the Command Center?", "What does Agent Fleet do?", "Can I find Upwork and Fiverr gigs?",
+    "Is the Investor Portal simulated?", "Where is the Privacy Policy?",
+])
+def test_product_questions_are_not_mangled(text):
+    assert assistant.redact(text) == text
+
+
+def test_the_users_own_name_is_removed_however_it_is_typed():
+    private = assistant.private_terms({"name": "Zara Qureshi", "email": "zq.design@example.com", "company": "Bluefin"})
+    out = assistant.redact("zara here, qureshi family, bluefin, zq.design", private)
+    assert not any(word in out.lower() for word in ("zara", "qureshi", "bluefin", "zq.design"))
+
+
+def test_chat_waits_for_the_current_privacy_policy(client, sent, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "require_terms_acceptance", True)
+    res = client.post("/api/auth/signup", json={"name": "Old Member", "email": "old@example.com", "password": "Long-enough-pass-1",
+                                               "role": "freelancer", "acceptedTerms": terms.current()})
+    assert res.status_code == 200, res.text
+    headers = bearer(res.json()["token"])
+    assert client.post(URL, headers=headers, json=ASK).status_code == 200
+    monkeypatch.setattr(s, "privacy_version", "draft-newer")
+    assert client.post(URL, headers=headers, json=ASK).status_code == 403
+    assert len(sent) == 1
+
+
+def test_the_endpoint_removes_the_stored_account_name(client, sent):
+    body = {"messages": [{"role": "user", "content": "zara here: what are approvals? private"}]}
+    assert client.post(URL, headers=_user(client), json=body).status_code == 200
+    assert "zara" not in json.dumps(sent[0]["body"]["messages"][1:]).lower()

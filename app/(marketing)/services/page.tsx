@@ -51,11 +51,11 @@ export default function ServicesPage() {
         <div className="container flex flex-col items-center gap-5 text-center">
           <h2 className="text-2xl font-bold">See it working on your own gigs</h2>
           <p className="max-w-xl text-muted-foreground">
-            Start your 3-day trial — run a real job scan and get a real proposal drafted in the next two minutes.
+            Create a free account — run a real job scan and get a real proposal drafted in the next two minutes.
           </p>
           <Button size="lg" variant="gradient" asChild>
             <Link href="/signup">
-              Start your trial <ArrowRight className="size-4" />
+              Create free account <ArrowRight className="size-4" />
             </Link>
           </Button>
         </div>

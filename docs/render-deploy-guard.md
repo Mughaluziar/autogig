@@ -32,3 +32,12 @@ snapshot only if data is damaged, and only after deciding what to do with writes
 * AutoGig wording in emails, API messages and records. Set `RESEND_FROM` / sender name to AutoGig when email is enabled.
 * Privacy Policy version bump.
 Not included: the browser worker (separate deployable) and any real-money capability; keep those settings unchanged.
+
+## Website newer than the API (the current state)
+| Area | With API `7b2c232` | After the API deploy |
+|---|---|---|
+| AutoBot chat | Endpoint returns 404; the widget says chat is not switched on | Needs key and accepted Privacy Policy |
+| Privacy Policy | Page shows a notice naming the version in force (2026-11-14) | Notice disappears; users re-accept 2026-12-13 |
+| Everything else | Finance, investor and browser suites were run against `7b2c232` on 2026-12-13 | Run the same suites against the new commit |
+
+Deploying the API does not require a website change. If the API is rolled back, the website keeps working as above.

@@ -32,7 +32,7 @@ export default function TransparencyPage() {
           <Badge className="mb-4">Transparency</Badge>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Where the pool&apos;s money is</h1>
           <p className="mt-4 text-muted-foreground">
-            The early-payment pool, the protection fund and the pool token, published from the same double-entry ledger the
+            The early-payment pool, the protection fund and the pool token, a simulated demonstration with no real money, published from the same double-entry ledger the
             platform runs on. When the token is live, its on-chain supply is checked against that ledger on every sync.
           </p>
         </div>

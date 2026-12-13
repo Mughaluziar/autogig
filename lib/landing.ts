@@ -89,8 +89,8 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
     headline: "Fill your agency's pipeline",
     highlight: "with AutoGig.",
     sub: (n) =>
-      `An agent fleet scouts ${n} platforms for projects that fit your team, drafts bids for your approval, tracks every order and invoice, and unlocks up to $10,000 in project funding when you need to hire.`,
-    bullets: ["Agents that scout, write and follow up", "Project funding up to $10k, financing to $250k", "Milestone invoices paid by card or crypto"],
+      `An agent fleet scouts ${n} platforms for projects that fit your team, drafts bids for your approval, tracks every order and invoice, and lets you try our simulated project-funding tools.`,
+    bullets: ["Agents that scout, write and follow up", "Planned funding: up to $10k per project, $250k financing", "Milestone invoicing"],
     cta: { label: "Start my agency free", href: "/signup" },
     secondary: { label: "See funding options", href: "#funding" },
     final: {

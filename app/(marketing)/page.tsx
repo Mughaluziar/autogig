@@ -30,20 +30,20 @@ const usd0 = (n: number) => n.toLocaleString("en-US", { style: "currency", curre
 const painFix = [
   { pain: "Ten tabs, ten inboxes", fix: "One ranked feed for every platform", icon: Layers },
   { pain: "Proposals eat your evenings", fix: "AI drafts them, you approve", icon: Hourglass },
-  { pain: "Cancelled orders, lost income", fix: "Protect new orders for up to 80%", icon: ShieldCheck },
-  { pain: "Paid in weeks, not days", fix: "Card, crypto and early pay", icon: Clock },
+  { pain: "Cancelled orders, lost income", fix: "Order protection (simulated beta)", icon: ShieldCheck },
+  { pain: "Paid in weeks, not days", fix: "Invoicing now; early pay simulated", icon: Clock },
 ];
 
 const faqs = [
   { q: "Will connecting my accounts get me banned?", a: "AutoGig uses each platform's official API where one exists, notification emails where it doesn't, and AI drafts you send yourself everywhere else. No bots, no scraping behind your login, and nothing is sent without your approval." },
   { q: "How does auto-finding jobs and gigs work?", a: `Job Radar and Gigs scan the sources you choose (${PLATFORM_COUNT} marketplaces, talent networks and job boards are supported) and score every listing against your skills, rate and history. New matches show up in your feed and in alerts, with a proposal draft ready when you want one.` },
-  { q: "How do my clients pay me?", a: "Create an invoice, split it into milestones if you like, and share one secure pay link. Clients pay by debit card, credit card or crypto (USDC) without creating an account. Paid milestones show up in your Money dashboard automatically." },
-  { q: "Is freelancer protection real insurance?", a: `It's order protection backed by the AutoGig protection fund, not a policy from a licensed insurer. You can add cover to a new order in its first ${COVER.windowHours} hours, for up to ${Math.round(COVER.maxPct * 100)}% of its value (up to ${usd0(COVER.maxCover)}), for a one-time ${Math.round(COVER.premiumPct * 100)}% premium. If the platform cancels or refunds the order, you're paid the covered amount. Settlement is simulated during beta.` },
-  { q: "When do AutoGig Cards launch?", a: "The countdown on this page runs to the planned launch date. Waitlist members get access first, plus founding-member perks. Cards will be issued by a partner bank, subject to approval." },
-  { q: "Does joining a waitlist affect my credit?", a: "No. Waitlists only record your interest: there's no credit check and no application. Cards and financing will be offered through licensed partners, subject to approval." },
+  { q: "How do my clients pay me?", a: "Create an invoice, split it into milestones if you like, and share one secure pay link your client opens without an account. Online card and crypto payment is not switched on during the beta, so arrange the money with your client directly; no real payments are processed." },
+  { q: "Is freelancer protection real insurance?", a: `No. It is a simulated demonstration of order protection, not insurance: no premium is charged and nothing is paid out in real money. In the simulation you can add cover to a new order in its first ${COVER.windowHours} hours, for up to ${Math.round(COVER.maxPct * 100)}% of its value (up to ${usd0(COVER.maxCover)}), for a one-time ${Math.round(COVER.premiumPct * 100)}% premium, and a claim may be approved after review, limited to what the simulated protection fund holds.` },
+  { q: "When do AutoGig Cards launch?", a: "Cards are not available yet. The countdown shows a target date that may change. They are planned to be issued by a partner bank, subject to agreements and approval; waitlist members would hear first." },
+  { q: "Does joining a waitlist affect my credit?", a: "No. Waitlists only record your interest: there's no credit check and no application. Cards and financing are not available yet; any future offer would come through licensed partners, subject to approval." },
   { q: "Who can invest in the marketplace?", a: "Accredited or professional investors in eligible countries, after identity verification. You can back individual freelancers and agencies or the diversified Platform Index. Investing involves risk, including loss of principal, and settlement is simulated during beta." },
-  { q: "How does the free trial work?", a: "Basic is free forever with 10 bids and 2 profiles, no card needed. Plus and Pro start with a 3-day free trial at checkout, extended to 7 days when you share AutoGig. Cancel any time during the trial." },
-  { q: "Do I need crypto to use AutoGig?", a: "No. Crypto is optional. Clients can pay by card, and you can keep everything in US dollars." },
+  { q: "How does the free trial work?", a: "Basic is free with 10 bids and 2 profiles, no card needed. Plus and Pro are designed around a 3-day free trial (7 days when you share AutoGig); paid checkout is not taking real payments during the beta." },
+  { q: "Do I need crypto to use AutoGig?", a: "No. Crypto is optional and only simulated during the beta. Amounts are shown in US dollars." },
 ];
 
 export default function HomePage() {
@@ -77,7 +77,7 @@ export default function HomePage() {
             {[
               { i: BadgeCheck, t: "Official APIs where they exist" },
               { i: ShieldCheck, t: "Nothing sent without your approval" },
-              { i: Wallet, t: "Card, bank and crypto payouts" },
+              { i: Wallet, t: "Payouts simulated during beta" },
             ].map((x) => <span key={x.t} className="inline-flex items-center gap-1.5"><x.i className="size-4 text-primary" />{x.t}</span>)}
           </div>
           <p className="mt-3 px-4 text-center text-[11px] text-muted-foreground">
@@ -259,8 +259,8 @@ export default function HomePage() {
               <ol className="mt-8 space-y-3">
                 {[
                   { i: Timer, t: "A new order arrives and a cover offer pops up with a 24-hour countdown." },
-                  { i: ShieldCheck, t: "Add cover in one tap. The premium is a one-time fee." },
-                  { i: Wallet, t: "If the platform's own data shows a cancellation or refund, the payout is yours." },
+                  { i: ShieldCheck, t: "Add cover in one tap. In the beta, no real premium is charged." },
+                  { i: Wallet, t: "If the platform's data shows a cancellation or refund, the simulated claim goes to review." },
                 ].map((s) => (
                   <li key={s.t} className="flex gap-3 text-white/85"><s.i className="mt-0.5 size-5 shrink-0 text-emerald-300" />{s.t}</li>
                 ))}
@@ -269,9 +269,8 @@ export default function HomePage() {
             <Reveal delay={120}>
               <InsuranceCalculator />
               <p className="mt-4 text-[11px] leading-relaxed text-white/60">
-                Order protection is backed by the AutoGig protection fund, not a licensed insurer. Cover is up to {usd0(COVER.maxCover)} per order, for
-                fixed-price orders confirmed through the Upwork or Freelancer.com API. Claims follow the platform&apos;s own cancellation or refund data.
-                Settlement is simulated during beta.
+                Simulated demonstration, not insurance: no real premiums or payouts. Modelled cover is up to {usd0(COVER.maxCover)} per order, for
+                fixed-price orders confirmed through the Upwork or Freelancer.com API. Claims would follow the platform&apos;s own cancellation or refund data.
               </p>
             </Reveal>
           </div>
@@ -283,13 +282,13 @@ export default function HomePage() {
           <div className="container relative">
             <div className="mx-auto mb-10 max-w-3xl text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-fuchsia-500">
-                <CreditCard className="size-3.5" /> AutoGig Debit &amp; Credit · Launch countdown
+                <CreditCard className="size-3.5" /> AutoGig Debit &amp; Credit · Planned, not yet available
               </span>
               <h2 className="mt-5 text-4xl font-black tracking-tight md:text-6xl">
                 Cards built for people <span className="gradient-text">paid by the gig.</span>
               </h2>
               <p className="mt-4 text-lg text-muted-foreground">
-                Spend what you earn the moment it lands, and get credit that understands freelance income. Reserve yours before launch to lock in founding-member perks.
+                The plan: spend what you earn when it lands, with credit that understands freelance income. No card is issued today; join the waitlist to hear about launch.
               </p>
             </div>
             <CardsSection />
@@ -299,8 +298,8 @@ export default function HomePage() {
         {/* ---------------- Get paid ---------------- */}
         <section id="get-paid" className="scroll-mt-20 py-20">
           <div className="container">
-            <SectionHeading eyebrow="Get paid" title="Invoices and milestones, paid in-app by debit, credit or crypto."
-              subtitle="Create an invoice in under a minute, split it into milestones, and share one secure link. Clients pay the way they like; you see it land." />
+            <SectionHeading eyebrow="Get paid" title="Invoices and milestones, tracked in one place."
+              subtitle="Create an invoice in under a minute, split it into milestones, and share one secure link. Online payment by card or crypto is planned; no real money is processed during the beta." />
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
               <Reveal>
                 <div className="panel p-5 md:p-6">
@@ -344,11 +343,11 @@ export default function HomePage() {
         <section id="funding" className="scroll-mt-20 border-t bg-muted/30 py-20">
           <div className="container">
             <div className="mx-auto mb-12 max-w-3xl text-center">
-              <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">Funding · Early access</p>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">Funding · Planned · simulated in beta</p>
               <h2 className="text-4xl font-black tracking-tight md:text-6xl">
-                Access up to <span className="gradient-text">{usd0(FUNDING.financingMax)}</span> in business financing.
+                Planned business financing of up to <span className="gradient-text">{usd0(FUNDING.financingMax)}</span>.
               </h2>
-              <p className="mt-4 text-lg text-muted-foreground">Build your business with access to capital, based on how it actually performs.</p>
+              <p className="mt-4 text-lg text-muted-foreground">Not available today: no funds are lent. Join early access to hear when a licensed partner offers it.</p>
             </div>
             <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
               <Reveal>
@@ -357,7 +356,7 @@ export default function HomePage() {
                     { icon: Layers, t: "Flexible financing options" },
                     { icon: TrendingUp, t: "Funding based on business performance" },
                     { icon: CreditCard, t: "Credit options for freelancers and agencies" },
-                    { icon: Rocket, t: "Build your business with access to capital" },
+                    { icon: Rocket, t: "Designed to support business growth" },
                   ].map((b) => (
                     <li key={b.t} className="flex items-center gap-3 rounded-xl border bg-card p-3 text-sm font-semibold">
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><b.icon className="size-4" /></span>{b.t}
@@ -368,9 +367,9 @@ export default function HomePage() {
                 <p className="mb-3 mt-8 text-sm font-semibold">Your funding grows with your track record</p>
                 <ol className="relative space-y-3 border-l-2 border-primary/30 pl-5">
                   {[
-                    { i: Zap, t: "Early pay", v: `Up to ${Math.round(EARLY_PAY.advancePct * 100)}% of a verified order`, d: `Flat ${Math.round(EARLY_PAY.feePct * 100)}% fee, repaid within ${EARLY_PAY.termDays} days.`, s: "Beta" },
-                    { i: Gauge, t: "Project funding", v: `Up to ${usd0(FUNDING.projectMax)}`, d: "An agency can borrow to hire additional developers, purchase equipment or expand its operations.", s: "Early access" },
-                    { i: Landmark, t: "Business financing", v: `Up to ${usd0(FUNDING.financingMax)}`, d: "Credit lines and term financing sized to your business performance.", s: "Early access" },
+                    { i: Zap, t: "Early pay", v: `Up to ${Math.round(EARLY_PAY.advancePct * 100)}% of a verified order`, d: `Flat ${Math.round(EARLY_PAY.feePct * 100)}% fee, repaid within ${EARLY_PAY.termDays} days.`, s: "Simulated" },
+                    { i: Gauge, t: "Project funding", v: `Up to ${usd0(FUNDING.projectMax)}`, d: "Planned: help an agency hire developers, buy equipment or expand.", s: "Planned" },
+                    { i: Landmark, t: "Business financing", v: `Up to ${usd0(FUNDING.financingMax)}`, d: "Planned: credit lines and term financing sized to business performance.", s: "Planned" },
                   ].map((r) => (
                     <li key={r.t} className="relative rounded-2xl border bg-card p-4">
                       <span className="absolute -left-[31px] top-5 flex size-5 items-center justify-center rounded-full bg-primary text-white ring-4 ring-background"><r.i className="size-3" /></span>

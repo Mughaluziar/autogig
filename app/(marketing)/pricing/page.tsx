@@ -31,7 +31,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-8 flex items-center justify-center gap-3">
             <span className={cn("text-sm", !yearly && "font-semibold")}>Monthly</span>
-            <Switch checked={yearly} onCheckedChange={setYearly} />
+            <Switch checked={yearly} onCheckedChange={setYearly} aria-label="Show yearly prices" />
             <span className={cn("text-sm", yearly && "font-semibold")}>
               Yearly <Badge variant="success" className="ml-1">Save 20%</Badge>
             </span>

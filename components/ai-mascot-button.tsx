@@ -460,7 +460,7 @@ export function AiMascotButton() {
           role="dialog"
           aria-label="AutoBot AI Assistant"
           className={cn(
-            "absolute bottom-[88px] flex max-h-[min(78dvh,560px)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
+            "absolute bottom-[88px] max-sm:bottom-0 flex max-h-[min(78dvh,560px)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
             alignLeft ? "left-0" : "right-0",
             animationsOn && "animate-scale-in"
           )}
@@ -758,6 +758,8 @@ export function AiMascotButton() {
           aria-expanded={panelOpen}
           className={cn(
             "group relative flex size-16 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 sm:size-[72px]",
+            // On phones the panel needs the whole height; the robot steps aside (still focusable, for Escape).
+            panelOpen && "max-sm:pointer-events-none max-sm:opacity-0",
             dragging ? "cursor-grabbing scale-105" : "cursor-grab",
             animationsOn && !dragging && !isJumping && "animate-mascot-float",
             animationsOn && isJumping && "animate-mascot-jump"
@@ -791,7 +793,8 @@ export function AiMascotButton() {
           aria-hidden="true"
           className={cn(
             "pointer-events-none -mt-1.5 h-2 w-10 rounded-full bg-indigo-950/35 blur-[3px] dark:bg-cyan-400/25",
-            animationsOn && !dragging && "animate-mascot-shadow"
+            animationsOn && !dragging && "animate-mascot-shadow",
+            panelOpen && "max-sm:opacity-0"
           )}
         />
       </div>

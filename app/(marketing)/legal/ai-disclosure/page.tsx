@@ -3,15 +3,12 @@ import { LegalPage } from "@/components/marketing/legal-page";
 export default function AiDisclosurePage() {
   return (
     <LegalPage title="AI Disclosure" updated="December 13, 2026">
-      <p>
-        AutoGig uses artificial intelligence throughout its workflows. In <strong>Compliance mode</strong>, we
-        proactively disclose the use of AI in client communications. This page documents how AI is used across the
-        platform.
-      </p>
+      <p>This page describes how artificial intelligence is used on AutoGig.</p>
       <h2>Where AI is used</h2>
       <p>
-        AI agents assist with lead discovery, proposal drafting, client communication, freelancer coordination,
-        quality assurance, and delivery. A human-in-the-loop reviews escalations and approves payouts.
+        AI helps draft proposals, gig listings, messages and outreach, and answers questions in the AutoBot help chat.
+        Drafts can be wrong: check facts, prices and timelines before you send anything. You review and approve what
+        is sent. Some automation features are still in beta and only simulate their steps.
       </p>
       <h2>AutoBot help assistant</h2>
       <p>
@@ -25,16 +22,8 @@ export default function AiDisclosurePage() {
         reviewed and sent by the user, and users are responsible for disclosing AI assistance where the law or
         a marketplace's rules require it.
       </p>
-      <h2>Anti-hallucination safeguards</h2>
-      <p>
-        Retrieval-augmented generation is strictly bounded to verified context. Agents may only reference projects
-        that exist in the provided portfolio and never promise delivery timelines without engineering review.
-      </p>
-      <h2>Human oversight</h2>
-      <p>
-        Sentiment monitoring automatically escalates frustrated conversations to a human administrator, and all
-        capital movements require explicit human approval.
-      </p>
+      <h2>Limits</h2>
+      <p>AI output is not professional, legal or financial advice. No real money is moved by any AI feature.</p>
     </LegalPage>
   );
 }

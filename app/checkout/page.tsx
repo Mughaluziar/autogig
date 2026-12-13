@@ -3,7 +3,7 @@ import { CheckoutView } from "@/components/checkout/checkout-view";
 
 export const metadata: Metadata = {
   title: "Checkout · AutoGig",
-  description: "Start your free trial or top up credits. Payments are processed securely by Stripe.",
+  description: "Plans and credit top-ups. Real payments are not processed during the beta.",
   robots: { index: false, follow: false },
 };
 

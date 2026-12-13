@@ -7,17 +7,20 @@ export function Switch({
   onCheckedChange,
   className,
   id,
+  "aria-label": ariaLabel,
 }: {
   checked: boolean;
   onCheckedChange: (v: boolean) => void;
   className?: string;
   id?: string;
+  "aria-label"?: string;
 }) {
   return (
     <button
       id={id}
       type="button"
       role="switch"
+      aria-label={ariaLabel}
       aria-checked={checked}
       onClick={() => onCheckedChange(!checked)}
       className={cn(

@@ -3,7 +3,7 @@ reach a provider. See app/assistant.py for what is sent and how usage is capped.
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import assistant
@@ -29,7 +29,8 @@ async def status(user: dict = Depends(current_user)):
 
 
 @router.post("/assistant/chat")
-async def chat(body: ChatBody, user: dict = Depends(current_user)):
+async def chat(body: ChatBody, request: Request, user: dict = Depends(current_user)):
+    # current_user already refuses anyone who has not accepted the current Terms and Privacy Policy.
     if body.messages[-1].role != "user":
         raise HTTPException(422, "The last message must be yours.")
     if assistant.configuration() is None:
@@ -41,7 +42,8 @@ async def chat(body: ChatBody, user: dict = Depends(current_user)):
         raise HTTPException(503, "AutoBot is unavailable right now.")
     if refusal:
         raise HTTPException(429, refusal)
-    reply = await assistant.complete(body.section, [(t.role, t.content) for t in body.messages])
+    reply = await assistant.complete(body.section, [(t.role, t.content) for t in body.messages],
+                                     assistant.private_terms(request.state.account))
     if not reply:
         raise HTTPException(502, "AutoBot couldn't answer. Please try again.")
     return {"reply": reply}
