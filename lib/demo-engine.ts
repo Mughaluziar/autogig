@@ -15,6 +15,7 @@ import {
   agents as agentsSeed,
 } from "@/lib/mock-data";
 import { PAYMENTS_LIVE } from "@/lib/flags";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 export type Row = Record<string, any>;
 export type AuditEvent = { id: string; agent: string; action: string; status: string; time: string };
@@ -992,7 +993,7 @@ export function trialExtended(g: Growth): boolean {
 }
 
 function maybeExtendTrial(s: DemoState): boolean {
-  if (trialExtended(s.growth)) return false;
+  if (!SUBSCRIPTIONS_LIVE || trialExtended(s.growth)) return false;
   // Anti-cheat: extension requires verification — either a referred friend
   // actually signed up, or shares on 2+ distinct channels plus a real invite.
   const verified = s.growth.referrals.some((r) => r.status === "Signed up");

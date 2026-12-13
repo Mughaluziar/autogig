@@ -1,6 +1,7 @@
 # Guarded Render deploy (backend)
 
 **Status: not to be run yet.** The backend stays on `7b2c232` until every prerequisite below is met.
+Checked 2026-12-13: still waiting for Atlas access, the backup evidence file and `RENDER_API_KEY`.
 
 ## Prerequisites
 1. An Atlas snapshot from the last 24 hours, recorded in a file kept outside the repository:
@@ -15,6 +16,12 @@
 3. CI green on the `main` commit being deployed.
 4. The client knows that **every user will be asked to accept the updated Privacy Policy** (`draft-2026-12-13`, adds
    AutoBot data processing). Check Render has no `PRIVACY_VERSION` variable pinning the old one.
+
+## Email is separate, and blocks signup today
+Production has no email sender, so signup and password reset do not work (`/api/auth/providers` reports
+`"delivery": "unavailable"`). A backend deploy does not fix this. Set `RESEND_API_KEY` and `RESEND_FROM` (address on a
+verified Resend domain) or the `SMTP_*` settings on Render, keep the deployed commit unchanged, and confirm that
+`delivery` reads `email` and a real code arrives.
 
 ## Deploy and roll back
 ```

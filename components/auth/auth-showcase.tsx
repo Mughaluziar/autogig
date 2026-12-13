@@ -1,5 +1,5 @@
 const TASKS = [
-  { text: "Scan 40+ job & gig feeds and score high-fit matches", state: "Working...", dot: "bg-orange-400", opacity: "opacity-100" },
+  { text: "Scan job & gig feeds and score high-fit matches", state: "Working...", dot: "bg-orange-400", opacity: "opacity-100" },
   { text: "Draft tailored proposal & milestone schedule", state: "Done", dot: "bg-emerald-400", opacity: "opacity-85" },
   { text: "Verify order cover & send client invoice pay link", state: "Done", dot: "bg-emerald-400", opacity: "opacity-55" },
 ];

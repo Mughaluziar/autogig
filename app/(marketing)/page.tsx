@@ -20,10 +20,8 @@ import { FinancingForm, InvestorForm } from "@/components/marketing/landing/capi
 import { InvestModes } from "@/components/marketing/landing/invest-modes";
 import { StickyCta } from "@/components/marketing/landing/sticky-cta";
 import { ScrollCapture } from "@/components/marketing/landing/scroll-capture";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
-const PLATFORM_COUNT = PLATFORM_MATRIX.length;
-const JOB_SOURCES = PLATFORM_MATRIX.filter((p) => ["board", "network", "search", "company"].includes(p.category)).length;
-const GIG_SOURCES = PLATFORM_MATRIX.filter((p) => ["marketplace", "creative"].includes(p.category)).length;
 const MARQUEE = PLATFORM_MATRIX.filter((p) => ["marketplace", "network", "creative", "board"].includes(p.category)).slice(0, 32).map((p) => p.name);
 const usd0 = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
@@ -36,13 +34,15 @@ const painFix = [
 
 const faqs = [
   { q: "Will connecting my accounts get me banned?", a: "AutoGig uses each platform's official API where one exists, notification emails where it doesn't, and AI drafts you send yourself everywhere else. No bots, no scraping behind your login, and nothing is sent without your approval." },
-  { q: "How does auto-finding jobs and gigs work?", a: `Job Radar and Gigs scan the sources you choose (${PLATFORM_COUNT} marketplaces, talent networks and job boards are supported) and score every listing against your skills, rate and history. New matches show up in your feed and in alerts, with a proposal draft ready when you want one.` },
+  { q: "How does auto-finding jobs and gigs work?", a: `Job Radar and Gigs scan the sources you choose (marketplaces, talent networks and job boards are supported) and score every listing against your skills, rate and history. New matches show up in your feed and in alerts, with a proposal draft ready when you want one.` },
   { q: "How do my clients pay me?", a: "Create an invoice, split it into milestones if you like, and share one secure pay link your client opens without an account. Online card and crypto payment is not switched on during the beta, so arrange the money with your client directly; no real payments are processed." },
   { q: "Is freelancer protection real insurance?", a: `No. It is a simulated demonstration of order protection, not insurance: no premium is charged and nothing is paid out in real money. In the simulation you can add cover to a new order in its first ${COVER.windowHours} hours, for up to ${Math.round(COVER.maxPct * 100)}% of its value (up to ${usd0(COVER.maxCover)}), for a one-time ${Math.round(COVER.premiumPct * 100)}% premium, and a claim may be approved after review, limited to what the simulated protection fund holds.` },
-  { q: "When do AutoGig Cards launch?", a: "Cards are not available yet. The countdown shows a target date that may change. They are planned to be issued by a partner bank, subject to agreements and approval; waitlist members would hear first." },
+  { q: "When do AutoGig Cards launch?", a: "Cards are not available yet. No launch date has been announced. They are planned to be issued by a partner bank, subject to agreements and approval; waitlist members would hear first." },
   { q: "Does joining a waitlist affect my credit?", a: "No. Waitlists only record your interest: there's no credit check and no application. Cards and financing are not available yet; any future offer would come through licensed partners, subject to approval." },
   { q: "Who can invest in the marketplace?", a: "Accredited or professional investors in eligible countries, after identity verification. You can back individual freelancers and agencies or the diversified Platform Index. Investing involves risk, including loss of principal, and settlement is simulated during beta." },
-  { q: "How does the free trial work?", a: "Basic is free with 10 bids and 2 profiles, no card needed. Plus and Pro are designed around a 3-day free trial (7 days when you share AutoGig); paid checkout is not taking real payments during the beta." },
+  SUBSCRIPTIONS_LIVE
+    ? { q: "How does the free trial work?", a: "Basic is free with 10 bids and 2 profiles, no card needed. Plus and Pro start with a 3-day free trial (7 days when you share AutoGig)." }
+    : { q: "Can I buy a paid plan?", a: "Not yet. Basic is free with 10 bids and 2 profiles, no card needed. Plus and Pro prices are shown for information: subscription payments are not switched on during the beta, so nothing is charged." },
   { q: "Do I need crypto to use AutoGig?", a: "No. Crypto is optional and only simulated during the beta. Amounts are shown in US dollars." },
 ];
 
@@ -56,13 +56,13 @@ export default function HomePage() {
         {/* ---------------- Hero (rewritten per persona) ---------------- */}
         <section id="hero" className="relative overflow-hidden hero-grid">
           <div className="aurora absolute inset-0 -z-0" />
-          <Hero platformCount={PLATFORM_COUNT} />
+          <Hero />
         </section>
 
         {/* ---------------- Trust strip ---------------- */}
         <section className="border-y bg-muted/30 py-8" aria-label="Supported platforms">
           <p className="mb-5 px-4 text-center text-sm font-medium text-muted-foreground">
-            Works with the {PLATFORM_COUNT} platforms freelancers actually use
+            Built around the platforms freelancers actually use
           </p>
           <div className="marquee-mask overflow-hidden">
             <div className="flex w-max animate-marquee gap-3 hover:[animation-play-state:paused]">
@@ -140,7 +140,7 @@ export default function HomePage() {
                     <h3 className="mt-1 text-2xl font-black md:text-3xl">Roles that fit you, before everyone else sees them.</h3>
                     <ul className="mt-5 space-y-3">
                       {[
-                        `Full-time, contract and part-time roles from ${JOB_SOURCES} job boards, talent networks and career pages`,
+                        `Full-time, contract and part-time roles from job boards, talent networks and career pages`,
                         "A match score on every role: skills, rate and seniority",
                         "Saved searches with alerts, so new roles come to you",
                         "Every application tracked from applied to offer",
@@ -158,7 +158,7 @@ export default function HomePage() {
                     <h3 className="mt-1 text-2xl font-black md:text-3xl">Projects you can win, with the pitch already written.</h3>
                     <ul className="mt-5 space-y-3">
                       {[
-                        `Projects and buyer requests from ${GIG_SOURCES} marketplaces, including Upwork, Fiverr and Freelancer.com`,
+                        `Projects and buyer requests from marketplaces such as Upwork, Fiverr and Freelancer.com`,
                         "A tailored proposal for each one, in your voice",
                         "A bid pipeline, so no lead goes cold",
                         "AI Gig Builder writes your own listings with 3-tier pricing",
@@ -276,7 +276,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ---------------- Cards + 90-day countdown ---------------- */}
+        {/* ---------------- Cards ---------------- */}
         <section id="cards" className="relative scroll-mt-20 overflow-hidden border-b bg-muted/30 py-20">
           <div className="aurora absolute inset-0" />
           <div className="container relative">
@@ -480,14 +480,14 @@ export default function HomePage() {
         <section id="pricing" className="scroll-mt-20 py-20">
           <div className="container">
             <SectionHeading eyebrow="Pricing" title="Start free. Upgrade when AutoGig pays for itself."
-              subtitle="A single small project can cover a year of Pro. Paid plans start with a free trial." />
+              subtitle="A single small project can cover a year of Pro." />
             <div className="grid gap-4 md:grid-cols-3">
               {LANDING_PLANS.map((t) => (
                 <div key={t.id} className={`relative flex flex-col rounded-2xl border bg-card p-6 ${t.hot ? "border-2 border-primary shadow-xl glow-primary md:-translate-y-2" : ""}`}>
                   {t.hot && <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-primary to-fuchsia-500 px-3 py-0.5 text-xs font-semibold text-white">Most popular</span>}
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-semibold">{t.name}</h3>
-                    {t.price > 0 && <Badge variant="outline" className="font-normal">Free trial</Badge>}
+                    {t.price > 0 && <Badge variant="outline" className="font-normal">{SUBSCRIPTIONS_LIVE ? "Free trial" : "Not yet on sale"}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground">{t.who}</p>
                   <p className="mt-3 text-4xl font-extrabold">${t.price}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
@@ -501,7 +501,7 @@ export default function HomePage() {
               ))}
             </div>
             <p className="mt-6 text-center text-sm text-muted-foreground">
-              3-day free trial on paid plans, extended to 7 days when you share. Cancel any time during the trial.{" "}
+              {SUBSCRIPTIONS_LIVE ? "3-day free trial on paid plans, extended to 7 days when you share. Cancel any time during the trial." : "Subscription payments are not switched on during the beta."}{" "}
               <Link href="/pricing" className="font-medium text-primary hover:underline">Compare all plans</Link>
             </p>
           </div>

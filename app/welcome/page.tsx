@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowLeft, Bot, Gauge, Network, DollarSign, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const steps = [
   {
     icon: Bot,
     title: "Welcome to AutoGig",
     body: "The AI client-finding engine for freelancers. Find work, send better proposals, and manage your whole business in one workspace.",
-    bullets: ["Live job radar across 40+ sources", "AI-drafted proposals you approve", "Clients, contracts & revenue in one place"],
+    bullets: ["Job Radar across the sources you choose", "AI-drafted proposals you approve", "Clients, contracts & revenue in one place"],
   },
   {
     icon: Network,
@@ -22,8 +23,12 @@ const steps = [
   {
     icon: DollarSign,
     title: "Grow with referrals",
-    body: "Every account starts with a 3-day full-access trial. Share AutoGig or refer a friend and your trial extends to a full week — then keep the momentum with outreach campaigns.",
-    bullets: ["3-day trial, extends to 7 on share", "Referral link & tracking built in", "Upgrade for unlimited bids & profiles"],
+    body: SUBSCRIPTIONS_LIVE
+      ? "Every account starts with a 3-day full-access trial. Share AutoGig or refer a friend and your trial extends to a full week — then keep the momentum with outreach campaigns."
+      : "Share AutoGig or refer a friend with your own link, see who joined, and keep the momentum with outreach campaigns.",
+    bullets: SUBSCRIPTIONS_LIVE
+      ? ["3-day trial, extends to 7 on share", "Referral link & tracking built in", "Upgrade for unlimited bids & profiles"]
+      : ["Your own referral link", "Referral tracking built in", "Free to use during the beta"],
   },
 ];
 

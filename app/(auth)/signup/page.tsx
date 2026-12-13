@@ -3,6 +3,7 @@ import { ArrowRight, Briefcase, Gauge, Landmark, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { safeNext, withNext } from "@/lib/safe-next";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const roles = [
   {
@@ -32,7 +33,7 @@ export default async function SignupPage(props: { searchParams?: Promise<{ next?
     <div>
       <div className="mb-8 text-center">
         <Badge className="mb-3 gap-1.5" variant="default">
-          <Sparkles className="size-3.5" /> 3-day trial on all paid plans
+          <Sparkles className="size-3.5" /> {SUBSCRIPTIONS_LIVE ? "3-day trial on all paid plans" : "Free to join during the beta"}
         </Badge>
         <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
         <p className="mt-1 text-sm text-muted-foreground">Choose the account type that fits you.</p>

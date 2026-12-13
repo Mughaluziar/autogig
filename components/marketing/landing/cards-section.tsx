@@ -31,6 +31,9 @@ export function Countdown({ compact }: { compact?: boolean }) {
   const c = useCountdown(CARD_LAUNCH_AT);
   const launch = new Date(CARD_LAUNCH_AT);
   const dateLabel = Number.isNaN(launch.getTime()) ? "" : launch.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  if (!CARD_LAUNCH_AT) {
+    return <p className="text-center text-sm font-medium text-muted-foreground">Launch date not yet announced.</p>;
+  }
   if (c?.done) {
     return <p className="text-center text-lg font-semibold text-primary">Rolling out now, waitlist members first.</p>;
   }
@@ -89,7 +92,7 @@ function CardArt({ kind, className }: { kind: "debit" | "credit"; className?: st
         </div>
         <div className="h-7 w-10 rounded-md bg-gradient-to-br from-amber-200 to-amber-400 opacity-90" />
         <div className="flex items-end justify-between">
-          <p className="font-mono text-sm tracking-[0.2em] text-white/90">•••• 2027</p>
+          <p className="font-mono text-sm tracking-[0.2em] text-white/90">•••• 0000</p>
           <p className="text-[10px] uppercase tracking-wider text-white/70">Founding member</p>
         </div>
       </div>

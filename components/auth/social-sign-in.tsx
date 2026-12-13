@@ -9,7 +9,7 @@ type ProviderInfo = { id: string; name: string; configured: boolean };
 type ProvidersResponse = {
   providers: ProviderInfo[];
   showUnconfigured: boolean;
-  emailVerification: { enforced: boolean; delivery: "email" | "dev" | "off" };
+  emailVerification: { enforced: boolean; delivery: "email" | "dev" | "off" | "unavailable" };
 };
 
 const MARKS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -37,6 +37,26 @@ function loadProviders() {
     return r;
   });
   return cache;
+}
+
+/**
+ * Shown where a page depends on email (signup codes, password reset) while the
+ * server has no email sender, so nobody fills in a form that cannot succeed.
+ */
+export function EmailUnavailableNotice({ children }: { children: React.ReactNode }) {
+  const [off, setOff] = React.useState(false);
+  React.useEffect(() => {
+    if (!API_URL) return;
+    let live = true;
+    loadProviders().then((r) => live && setOff(r?.emailVerification.delivery === "unavailable"));
+    return () => { live = false; };
+  }, []);
+  if (!off) return null;
+  return (
+    <p role="status" data-testid="email-unavailable" className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-center text-sm">
+      {children}
+    </p>
+  );
 }
 
 /**

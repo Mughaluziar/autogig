@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 import {
   LayoutDashboard,
   Gauge,
@@ -108,7 +109,7 @@ export const adminNav: NavSection[] = [
   {
     title: "Grow",
     items: [
-      { href: "/dashboard/refer", label: "Refer & Extend", icon: Gift },
+      { href: "/dashboard/refer", label: SUBSCRIPTIONS_LIVE ? "Refer & Extend" : "Refer & Share", icon: Gift },
       { href: "/dashboard/growth", label: "Outreach", icon: Megaphone },
       { href: "/dashboard/onboarding", label: "Client Onboarding", icon: UserPlus },
     ],

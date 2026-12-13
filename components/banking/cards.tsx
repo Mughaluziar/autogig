@@ -48,6 +48,7 @@ export function CardCountdown({ compact, onDark }: { compact?: boolean; onDark?:
   ];
   const day = now == null ? null : Math.min(CARD_COUNTDOWN_DAYS, Math.max(1, Math.ceil((now - start) / 86_400_000)));
   const launch = Number.isNaN(end) ? "" : new Date(end).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  if (!CARD_LAUNCH_AT) return <p className={cn("text-sm", onDark ? "text-white/70" : "text-muted-foreground")}>Launch date not yet announced.</p>;
   if (ms === 0) return <p className="font-semibold">Rolling out now, waitlist members first.</p>;
   return (
     <div>
@@ -94,7 +95,7 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
           {card?.status === "frozen" && <span className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold"><Snowflake className="size-3" /> Frozen</span>}
         </div>
         <div>
-          <p className="font-mono text-xs tracking-[0.2em] text-white/90">•••• •••• •••• {card?.last4 ?? "2027"}</p>
+          <p className="font-mono text-xs tracking-[0.2em] text-white/90">•••• •••• •••• {card?.last4 ?? "0000"}</p>
           {card && <p className="mt-1 flex justify-between font-mono text-[10px] text-white/80"><span className="truncate">{card.nameOnCard}</span><span>{card.expires}</span></p>}
         </div>
       </div>
@@ -112,7 +113,7 @@ export function CardsView({ base }: { base: string }) {
         <section className="panel p-5 sm:p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Credit card launch countdown</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Credit card waitlist</p>
               <h2 className="mt-1 text-xl font-bold">Waitlist members get cards first</h2>
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {FOUNDING_PERKS.map((p) => <li key={p} className="flex items-center gap-2"><Gift className="size-3.5 text-primary" /> {p}</li>)}

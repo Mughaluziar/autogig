@@ -16,6 +16,7 @@ import { DEMO_MODE } from "@/lib/auth";
 import { usePool, type BidCredits } from "@/lib/pool";
 import { useEntity } from "@/lib/use-entity";
 import { cn } from "@/lib/utils";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 type Purchase = { id: string; item?: string; description?: string; amount: number; status: string; date?: string; recurring?: boolean };
 type Monetization = { plan: string; bidCredits: number; profileCredits: number; purchases?: Purchase[] };
@@ -44,7 +45,7 @@ export default function FreelancerBillingPage() {
   const plans: Plan[] = config?.plans ?? [];
   const current = plans.find((p) => p.id === plan);
   const trialDays = config?.trialDays ?? 3;
-  const trialAvailable = config?.trialAvailable ?? true;
+  const trialAvailable = SUBSCRIPTIONS_LIVE && (config?.trialAvailable ?? true);
   const left = Math.max(0, Number(credits.data?.left ?? mon?.bidCredits ?? 0) || 0);
   const creditsOn = credits.data ? credits.data.enabled : true;
   const purchases = mon?.purchases ?? [];
@@ -171,7 +172,7 @@ export default function FreelancerBillingPage() {
           {/* Compare plans */}
           <section aria-labelledby="compare">
             <p id="compare" className="mb-3 text-sm font-semibold">Plans</p>
-            {!config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
+            {!config && configFailed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reloadConfig()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
               <div className="grid gap-4 md:grid-cols-3">
                 {plans.map((p) => {
                   const isCurrent = p.id === plan;

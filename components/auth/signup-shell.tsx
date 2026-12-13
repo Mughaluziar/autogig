@@ -11,7 +11,7 @@ import { apiCall, apiGet } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { SIGNUP_EMAIL_KEY } from "@/lib/landing";
 import { nextFromLocation, rememberNext, withNext } from "@/lib/safe-next";
-import { SocialSignIn } from "./social-sign-in";
+import { EmailUnavailableNotice, SocialSignIn } from "./social-sign-in";
 import { normalizeLinkedAccount } from "./linked-account-field";
 import { VERIFICATION_KEY } from "./verification";
 
@@ -86,6 +86,9 @@ export function SignupShell({
       >
         <ArrowLeft className="size-3.5" /> All account types
       </Link>
+      <EmailUnavailableNotice>
+        New account registration is paused: email delivery is not set up yet, so a verification code cannot be sent.
+      </EmailUnavailableNotice>
       <div className="mb-6 text-center">
         <div className="mx-auto mb-3.5 flex size-11 items-center justify-center rounded-2xl border border-black/[0.06] bg-white text-zinc-700 shadow-sm dark:border-white/10 dark:bg-card dark:text-zinc-200">
           <UserPlus className="size-5" />

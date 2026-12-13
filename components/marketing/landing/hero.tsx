@@ -9,7 +9,7 @@ import { RadarDemo } from "./radar-demo";
 import { MarketplacePreview } from "./marketplace-preview";
 
 /** Hero: the pitch is rewritten for whoever picked "I'm a…". */
-export function Hero({ platformCount }: { platformCount: number }) {
+export function Hero() {
   const { persona } = usePersona();
   const c = PERSONA_COPY[persona];
   const investor = persona === "investor";
@@ -23,7 +23,7 @@ export function Hero({ platformCount }: { platformCount: number }) {
           <h1 className="text-[2.6rem] font-black leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
             {c.headline} <span className="gradient-text">{c.highlight}</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground md:text-xl lg:mx-0">{c.sub(platformCount)}</p>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground md:text-xl lg:mx-0">{c.sub}</p>
           <ul className="mx-auto mt-5 flex max-w-xl flex-col gap-2 text-left text-sm font-medium sm:text-base lg:mx-0">
             {c.bullets.map((b) => (
               <li key={b} className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />{b}</li>

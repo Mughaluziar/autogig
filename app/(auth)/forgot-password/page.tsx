@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { API_URL, apiCall } from "@/lib/api";
+import { EmailUnavailableNotice } from "@/components/auth/social-sign-in";
 
 export default function ForgotPasswordPage() {
   const [sent, setSent] = React.useState(false);
@@ -54,6 +55,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <div>
+      <EmailUnavailableNotice>
+        Password reset emails cannot be sent yet: email delivery is not set up.
+      </EmailUnavailableNotice>
       <div className="mb-8">
         <h1 className="text-2xl font-bold tracking-tight">Forgot password?</h1>
         <p className="mt-1 text-sm text-muted-foreground">

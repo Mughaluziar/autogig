@@ -23,6 +23,7 @@ import { useDemoStore } from "@/lib/demo-store";
 import { useAuth } from "@/lib/auth";
 import { apiCall, apiGet } from "@/lib/api";
 import { formatRelative, cn } from "@/lib/utils";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const PLATFORMS = ["Fiverr", "Upwork", "LinkedIn", "Reddit", "Facebook", "Contra", "X / Twitter"];
 const AGENCY_STAGES = ["Target", "Contacted", "Replied", "Converted"];
@@ -151,7 +152,7 @@ export default function GrowthPage() {
       if (!res.data.aiGenerated) toast({ title: "Draft ready", description: "AI offline — used a solid template. Edit freely." });
     } else {
       s = `${first?.name ?? "Your agency"} + AutoGig — more client work, less overhead`;
-      b = `Hi {name},\n\nWe built AutoGig — AI that finds freelance work and drafts proposals your team reviews and sends. Agencies use it to win more deals without hiring.\n\nI'd love to set {agency} up with ${offer === "enterprise" ? "an enterprise trial for your whole team" : "a 3-day trial (extends to 7 when you share it)"}. No card required.\n\nWorth a look?\n\n${user?.name ?? "The AutoGig team"}`;
+      b = `Hi {name},\n\nWe built AutoGig — AI that finds freelance work and drafts proposals your team reviews and sends. Agencies use it to win more deals without hiring.\n\nI'd love to set {agency} up with ${offer === "enterprise" ? "an enterprise trial for your whole team" : SUBSCRIPTIONS_LIVE ? "a 3-day trial (extends to 7 when you share it)" : "a free account"}. No card required.\n\nWorth a look?\n\n${user?.name ?? "The AutoGig team"}`;
       toast({ title: "Draft ready", description: "Backend offline — used a local template." });
     }
     if (forAgency) { setAgencyDraft({ subject: s, body: b.replace("{agency}", forAgency.name).replace("{name}", forAgency.name) }); setAgencyDrafting(false); }
@@ -338,7 +339,7 @@ export default function GrowthPage() {
     { key: "name", header: "Campaign", render: (r) => (
       <button className="font-medium text-primary hover:underline" onClick={() => setOpenCampaign(r)}>{r.name}</button>
     ) },
-    { key: "offer", header: "Offer", render: (r) => <Badge variant="outline">{r.offer === "enterprise" ? "Enterprise trial" : "3-day trial"}</Badge> },
+    { key: "offer", header: "Offer", render: (r) => <Badge variant="outline">{r.offer === "enterprise" ? "Enterprise trial" : SUBSCRIPTIONS_LIVE ? "3-day trial" : "Free account"}</Badge> },
     { key: "sent", header: "Sent", render: (r) => <span className="font-semibold text-success">{r.sent}</span> },
     { key: "failed", header: "Failed", render: (r) => r.failed ? <span className="font-semibold text-destructive">{r.failed}</span> : <span className="text-muted-foreground">0</span> },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
@@ -434,7 +435,7 @@ export default function GrowthPage() {
                   <div className="space-y-1.5">
                     <Label>Offer</Label>
                     <Select value={offer} onChange={(e) => setOffer(e.target.value as "trial" | "enterprise")}>
-                      <option value="trial">3-day trial (extends to 7 on share)</option>
+                      <option value="trial">{SUBSCRIPTIONS_LIVE ? "3-day trial (extends to 7 on share)" : "Free account"}</option>
                       <option value="enterprise">Enterprise trial — whole team, 1 week</option>
                     </Select>
                   </div>
@@ -557,7 +558,7 @@ export default function GrowthPage() {
             <DialogHeader>
               <DialogTitle>{openCampaign.name}</DialogTitle>
               <DialogDescription>
-                {openCampaign.offer === "enterprise" ? "Enterprise trial" : "3-day trial"} · {formatRelative(openCampaign.createdAt)} · {openCampaign.status}
+                {openCampaign.offer === "enterprise" ? "Enterprise trial" : SUBSCRIPTIONS_LIVE ? "3-day trial" : "Free account"} · {formatRelative(openCampaign.createdAt)} · {openCampaign.status}
               </DialogDescription>
             </DialogHeader>
             <div className="max-h-72 space-y-1.5 overflow-y-auto">
@@ -586,7 +587,7 @@ export default function GrowthPage() {
       <Dialog open={agencyOpen} onOpenChange={setAgencyOpen}>
         <DialogHeader>
           <DialogTitle>Add target agency</DialogTitle>
-          <DialogDescription>Agencies you want to offer a trial to.</DialogDescription>
+          <DialogDescription>Agencies you want to invite.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5"><Label>Agency name</Label><Input value={agency.name} onChange={(e) => setAgency({ ...agency, name: e.target.value })} placeholder="Acme Studio" /></div>

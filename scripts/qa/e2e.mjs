@@ -235,7 +235,9 @@ await guard("auth", "login again", async () => {
   const bad = await newCtx(); const p = await newPage(bad);
   await p.goto("/login"); await p.getByRole("button", { name: "Freelancer" }).first().click();
   await p.fill("#email", ann.email); await p.fill("#password", "wrong-password-1");
-  await p.getByRole("button", { name: "Sign in with Email", exact: true }).click(); await p.waitForTimeout(1500);
+  await p.getByRole("button", { name: "Sign in with Email", exact: true }).click();
+  // Wait for the answer, not a fixed time: password hashing takes seconds on a busy machine.
+  await p.getByText(/invalid|credentials/i).first().waitFor({ timeout: 15000 }).catch(() => {});
   check("auth", "wrong password stays on /login and shows an error", /\/login/.test(p.url()) && /invalid|credentials/i.test(await text(p)), (await text(p)).slice(0, 80));
   await bad.close();
 });

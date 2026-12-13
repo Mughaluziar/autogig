@@ -15,6 +15,7 @@ import { useEntity } from "@/lib/use-entity";
 import { fmtDate, money } from "@/components/money/format";
 import { openBillingPortal, PENDING_PLAN_KEY, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
 import { cn } from "@/lib/utils";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 type Monetization = { plan: string; bidCredits: number; profileCredits: number; purchases?: any[] };
 
@@ -53,7 +54,7 @@ export default function PlanPage() {
   const current = plans.find((p) => p.id === plan);
   const purchases: any[] = mon.purchases ?? [];
   const trialDays = config?.trialDays ?? 3;
-  const trialAvailable = config?.trialAvailable ?? true;
+  const trialAvailable = SUBSCRIPTIONS_LIVE && (config?.trialAvailable ?? true);
 
   const portal = async () => {
     setBusy("portal");
@@ -161,7 +162,7 @@ export default function PlanPage() {
       {/* Compare */}
       <section aria-labelledby="compare">
         <p id="compare" className="mb-3 text-sm font-semibold">Compare plans</p>
-        {!config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
+        {!config && failed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reload()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
           <div className="grid gap-4 md:grid-cols-3">
             {plans.map((p) => {
               const isCurrent = p.id === plan;

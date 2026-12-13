@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { useDemoStore } from "@/lib/demo-store";
 import { formatRelative } from "@/lib/utils";
 import { trialDaysLeft, trialExtended, TRIAL_BASE_DAYS, TRIAL_EXTENDED_DAYS } from "@/lib/demo-engine";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 export default function ReferPage() {
   const { toast } = useToast();
@@ -37,8 +38,8 @@ export default function ReferPage() {
   const share = (channel: string, url?: string) => {
     const res = demo?.recordShare(channel);
     toast({
-      title: res?.extended ? "Trial extended to 7 days!" : "Share recorded",
-      description: res?.extended ? "Full access for a whole week — nice." : undefined,
+      title: SUBSCRIPTIONS_LIVE && res?.extended ? "Trial extended to 7 days!" : "Share recorded",
+      description: SUBSCRIPTIONS_LIVE && res?.extended ? "Full access for a whole week — nice." : undefined,
       variant: "success",
     });
     if (url) window.open(url, "_blank", "noopener");
@@ -49,8 +50,8 @@ export default function ReferPage() {
     if (!refName.trim()) return;
     const res = demo?.addReferral(refName.trim(), "Direct");
     toast({
-      title: res?.extended ? "Trial extended to 7 days!" : "Referral tracked",
-      description: res?.extended ? `${refName} invited — and your trial just got longer.` : `${refName} added to your referral list.`,
+      title: SUBSCRIPTIONS_LIVE && res?.extended ? "Trial extended to 7 days!" : "Referral tracked",
+      description: SUBSCRIPTIONS_LIVE && res?.extended ? `${refName} invited — and your trial just got longer.` : `${refName} added to your referral list.`,
       variant: "success",
     });
     setRefName("");
@@ -80,13 +81,28 @@ export default function ReferPage() {
   return (
     <>
       <PageHeader
-        title="Refer & Extend"
-        description="Share AutoGig, grow your trial, and track every friend who joins through your link."
+        title={SUBSCRIPTIONS_LIVE ? "Refer & Extend" : "Refer & Share"}
+        description={SUBSCRIPTIONS_LIVE ? "Share AutoGig, grow your trial, and track every friend who joins through your link." : "Share AutoGig and track every friend who joins through your link."}
       />
 
       <div className="grid gap-4 lg:grid-cols-5">
-        {/* Trial status hero */}
-        <Card className="lg:col-span-2">
+        {/* Trial status hero, or plain share buttons while subscriptions are not sold */}
+        {!SUBSCRIPTIONS_LIVE ? (
+          <Card className="lg:col-span-2">
+            <CardContent className="p-6">
+              <p className="text-sm font-medium">Share AutoGig</p>
+              <p className="mt-1 text-xs text-muted-foreground">Post your referral link. Signups through it are tracked here.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {shareButtons.map((s: any) => (
+                  <Button key={s.label} size="sm" variant="outline" className="gap-1.5" onClick={() => share(s.label, s.url)}>
+                    <s.icon className="size-3.5" /> {s.label}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+<Card className="lg:col-span-2">
           <CardContent className="p-6">
             <div className="flex items-start justify-between">
               <div>
@@ -139,6 +155,7 @@ export default function ReferPage() {
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Referral link + invite */}
         <Card className="lg:col-span-3">
@@ -160,7 +177,7 @@ export default function ReferPage() {
               <Button onClick={invite} disabled={!refName.trim()}><Users className="size-4" /> Invite</Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Inviting a friend also extends your trial — same reward, more personal.
+              {SUBSCRIPTIONS_LIVE ? "Inviting a friend also extends your trial — same reward, more personal." : "Invite someone directly to keep track of who you asked."}
             </p>
 
             {growth && growth.referrals.length > 0 ? (

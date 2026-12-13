@@ -36,6 +36,7 @@ import { CoverOfferPrompt } from "@/components/capital/cover-offer-prompt";
 import { PageTransition } from "@/components/page-transition";
 import { isDemoOnlyRoute, type NavSection } from "./nav-config";
 import { isSimulatedPath } from "@/lib/access";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const ROLE_NAMES: Record<string, string> = { admin: "Administrator", freelancer: "Freelancer", investor: "Investor" };
 
@@ -232,7 +233,7 @@ export function DashboardShell({
 
           <div className="ml-auto flex items-center gap-1.5">
             {/* Trial countdown */}
-            {roleLabel === "Administrator" && !isPro && growth && trialLeft > 0 && (
+            {SUBSCRIPTIONS_LIVE && roleLabel === "Administrator" && !isPro && growth && trialLeft > 0 && (
               <Link href="/dashboard/refer" className="hidden md:block">
                 <Button
                   variant="outline"

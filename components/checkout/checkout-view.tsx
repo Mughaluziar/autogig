@@ -12,6 +12,7 @@ import { useDemoStore } from "@/lib/demo-store";
 import { cn } from "@/lib/utils";
 import { withNext } from "@/lib/safe-next";
 import { PACKS, PENDING_PLAN_KEY, PLANS, planPageFor, startCheckout, TRIAL_DAYS, useBillingConfig, type PackId, type PlanId } from "./billing";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 const inDays = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toLocaleDateString("en", { month: "short", day: "numeric" }); };
@@ -37,7 +38,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
   const planPage = config?.planPage ?? planPageFor(user?.role);
   const freelancer = user?.role === "freelancer";
   const trialDays = config?.trialDays ?? TRIAL_DAYS;
-  const trial = !pack && (config?.trialAvailable ?? true) && trialDays > 0;
+  const trial = SUBSCRIPTIONS_LIVE && !pack && (config?.trialAvailable ?? true) && trialDays > 0;
   const currentPlan = config?.plan ?? demo?.state.monetization.plan ?? "free";
   const alreadyOnPlan = !pack && currentPlan === planId;
   const proHasEverything = !!pack && currentPlan === "pro";
@@ -116,7 +117,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {plan.features.map((f) => <li key={f} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-success" />{f}</li>)}
                 </ul>
-                {planId === "plus" && <p className="mt-4 text-xs text-muted-foreground">Want unlimited bids? <Link href="/checkout?plan=pro" className="font-medium text-primary hover:underline">Try Pro instead</Link>.</p>}
+                {planId === "plus" && <p className="mt-4 text-xs text-muted-foreground">Want unlimited bids? <Link href="/checkout?plan=pro" className="font-medium text-primary hover:underline">See Pro instead</Link>.</p>}
               </CardContent>
             </Card>
           )}

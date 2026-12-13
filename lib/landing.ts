@@ -5,23 +5,29 @@
  * whatever this file says, the team has to honour at launch.
  */
 
+/**
+ * Subscription payments are not operational, so no trial or free-subscription
+ * offer is shown. Set NEXT_PUBLIC_SUBSCRIPTIONS_LIVE=true (and redeploy) once
+ * checkout takes real payments.
+ */
+export const SUBSCRIPTIONS_LIVE = process.env.NEXT_PUBLIC_SUBSCRIPTIONS_LIVE === "true";
+
 /** Hands an email typed on the landing page to the signup form (sessionStorage). */
 export const SIGNUP_EMAIL_KEY = "autopilot-signup-email";
 /** The skill a visitor tried in the hero radar, for the signup flow to prefill (sessionStorage). */
 export const SIGNUP_SKILL_KEY = "autopilot-signup-skill";
 
 /**
- * When AutoGig Cards open: a fixed date, 90 days after the countdown went
- * live on 2026-11-12. It never resets per visit. Set NEXT_PUBLIC_CARD_LAUNCH_AT
- * (ISO 8601) to move it.
+ * When AutoGig Cards open, as an ISO 8601 date in NEXT_PUBLIC_CARD_LAUNCH_AT.
+ * Empty until the client confirms a date: no date or countdown is shown.
  */
-export const CARD_LAUNCH_AT = process.env.NEXT_PUBLIC_CARD_LAUNCH_AT || "2027-02-10T14:00:00Z";
+export const CARD_LAUNCH_AT = process.env.NEXT_PUBLIC_CARD_LAUNCH_AT || "";
 /** Length of the launch countdown, for the "day X of 90" progress bar. */
 export const CARD_COUNTDOWN_DAYS = 90;
 
 /** Perks every card-waitlist member gets. */
 export const FOUNDING_PERKS = [
-  "3 months of AutoGig Pro, free",
+  ...(SUBSCRIPTIONS_LIVE ? ["3 months of AutoGig Pro, free"] : []),
   "Priority access on launch day",
   "Founding-member card design",
 ];
@@ -57,7 +63,7 @@ export type PersonaCopy = {
   eyebrow: string;
   headline: string;
   highlight: string;
-  sub: (platforms: number) => string;
+  sub: string;
   bullets: string[];
   cta: { label: string; href: string };
   secondary: { label: string; href: string };
@@ -72,8 +78,7 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
     eyebrow: "For freelancers",
     headline: "Stop hunting for work.",
     highlight: "Let the work find you.",
-    sub: (n) =>
-      `AutoGig scans Upwork, Fiverr, Freelancer.com and ${n - 3} more platforms around the clock, ranks every job and gig against your skills, and drafts the proposal. You review it and hit send.`,
+    sub: "AutoGig searches the job sources you choose, ranks jobs and gigs against your skills, and drafts the proposal. You review it and send it yourself.",
     bullets: ["Jobs and gigs matched to you, in one feed", "AI proposals in your voice, in seconds", "Order protection up to 80% (simulated beta)"],
     cta: { label: "Find my matches", href: "/signup" },
     secondary: { label: "Watch it scan", href: "#auto-find" },
@@ -88,8 +93,7 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
     eyebrow: "For agencies",
     headline: "Fill your agency's pipeline",
     highlight: "with AutoGig.",
-    sub: (n) =>
-      `An agent fleet scouts ${n} platforms for projects that fit your team, drafts bids for your approval, tracks every order and invoice, and lets you try our simulated project-funding tools.`,
+    sub: "An agent fleet scouts the platforms you choose for projects that fit your team, drafts bids for your approval, tracks every order and invoice, and lets you try our simulated project-funding tools.",
     bullets: ["Agents that scout, write and follow up", "Planned funding: up to $10k per project, $250k financing", "Milestone invoicing"],
     cta: { label: "Start my agency free", href: "/signup" },
     secondary: { label: "See funding options", href: "#funding" },
@@ -104,7 +108,7 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
     eyebrow: "For investors",
     headline: "Invest in the people",
     highlight: "powering the freelance economy.",
-    sub: () =>
+    sub:
       "Back verified freelancers and agencies directly, or spread your capital across the Platform Index of high-rated talent. Track performance, distributions and risk in one portfolio.",
     bullets: ["Pick names or buy the diversified index", "Revenue-sharing agreements with defined terms", "One view of performance, distributions and risk"],
     cta: { label: "Create investor account", href: "/signup/investor" },
@@ -126,10 +130,10 @@ export type LandingPlan = { id: string; name: string; price: number; who: string
 
 export const LANDING_PLANS: LandingPlan[] = [
   { id: "free", name: "Basic", price: 0, who: "Try the platform", href: "/signup", cta: "Start free",
-    features: ["10 job bids included", "2 platform profile slots", "Job Radar and Gigs scans", "Invoices with card and crypto pay links"] },
-  { id: "plus", name: "Plus", price: 9, who: "Freelancers getting started", href: "/checkout?plan=plus", cta: "Start free trial",
+    features: ["10 job bids included", "2 platform profile slots", "Job Radar and Gigs scans", "Invoices with shareable pay links"] },
+  { id: "plus", name: "Plus", price: 9, who: "Freelancers getting started", href: "/checkout?plan=plus", cta: SUBSCRIPTIONS_LIVE ? "Start free trial" : "View Plus",
     features: ["50 job bids a month", "5 platform profiles", "AI Gig Builder and proposals", "Outreach tools"] },
-  { id: "pro", name: "Pro", price: 19, who: "Serious freelancers and agencies", href: "/checkout?plan=pro", cta: "Start free trial", hot: true,
+  { id: "pro", name: "Pro", price: 19, who: "Serious freelancers and agencies", href: "/checkout?plan=pro", cta: SUBSCRIPTIONS_LIVE ? "Start free trial" : "View Pro", hot: true,
     features: ["Unlimited bids and profiles", "Full agent fleet and priority matching", "Campaign suite and invoice chasing", "Priority support"] },
 ];
 

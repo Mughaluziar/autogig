@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn, formatCurrency } from "@/lib/utils";
 import { subscriptionPlans as subscriptionPlansSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 export default function PricingPage() {
   const subscriptionPlans = useEntity("plans", subscriptionPlansSeed);
@@ -20,14 +21,15 @@ export default function PricingPage() {
       <section className="border-b bg-muted/30 py-20">
         <div className="container max-w-3xl text-center">
           <Badge className="mb-4 gap-1.5" variant="default">
-            <Sparkles className="size-3.5" /> 3-day trial on every paid plan
+            <Sparkles className="size-3.5" /> {SUBSCRIPTIONS_LIVE ? "3-day trial on every paid plan" : "Free plan available now"}
           </Badge>
           <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
             Simple pricing that <span className="gradient-text">pays for itself.</span>
           </h1>
           <p className="mt-5 text-lg text-muted-foreground">
-            Start free, upgrade when your pipeline fills up. Share or refer a friend and your
-            trial extends from 3 days to a full week.
+            {SUBSCRIPTIONS_LIVE
+              ? "Start free, upgrade when your pipeline fills up. Share or refer a friend and your trial extends from 3 days to a full week."
+              : "Start free. Paid plan prices are shown for information: subscription payments are not switched on during the beta."}
           </p>
           <div className="mt-8 flex items-center justify-center gap-3">
             <span className={cn("text-sm", !yearly && "font-semibold")}>Monthly</span>
@@ -55,7 +57,7 @@ export default function PricingPage() {
                 <CardTitle className="flex items-center justify-between text-lg">
                   {t.name}
                   {t.id !== "free" && (
-                    <Badge variant="outline" className="font-normal">3-day trial</Badge>
+                    <Badge variant="outline" className="font-normal">{SUBSCRIPTIONS_LIVE ? "3-day trial" : "Not yet on sale"}</Badge>
                   )}
                 </CardTitle>
                 <div className="mt-2 flex items-end gap-1">
@@ -79,7 +81,7 @@ export default function PricingPage() {
                 </ul>
                 <Button className="mt-6 w-full" variant={t.highlight ? "gradient" : "outline"} asChild>
                   <Link href={t.id === "free" ? "/signup" : `/checkout?plan=${t.id}`} data-cta={`pricing-page-${t.id}`}>
-                    {t.id === "free" ? "Get started" : "Start free trial"}
+                    {t.id === "free" ? "Get started" : SUBSCRIPTIONS_LIVE ? "Start free trial" : `View ${t.name}`}
                   </Link>
                 </Button>
               </CardContent>
@@ -87,7 +89,7 @@ export default function PricingPage() {
           ))}
         </div>
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          Every paid plan starts with a 3-day trial — share or refer and it extends to 7 days.
+          {SUBSCRIPTIONS_LIVE ? "Every paid plan starts with a 3-day trial — share or refer and it extends to 7 days." : "Nothing is charged during the beta."}
         </p>
       </section>
 
@@ -99,12 +101,12 @@ export default function PricingPage() {
               <Rocket className="size-10" />
               <h3 className="text-2xl font-bold">Find your next client this week</h3>
               <p className="max-w-md text-white/85">
-                Run your first job scan, get a proposal drafted, and send it — all inside your trial.
+                Run your first job scan, get a proposal drafted, and send it — on the free plan.
               </p>
               <Button size="lg" variant="secondary" className="mt-2" asChild>
                 <Link href="/signup">Start free</Link>
               </Button>
-              <p className="text-xs text-white/70">Free plan, no card required · upgrade to a trial any time</p>
+              <p className="text-xs text-white/70">Free plan, no card required</p>
             </CardContent>
           </Card>
         </div>
