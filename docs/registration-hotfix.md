@@ -1,5 +1,10 @@
 # Registration hotfix (prepared 2026-12-14, not deployed)
 
+> **Do not run this as things stand.** The GitHub deployment record shows Render deployed the full release `d2274f3`
+> at 2026-12-13 19:31 UTC (00:31 on 14 December, local). The hotfix applies only if production is first rolled back to
+> `7b2c232`. `d2274f3` already contains the flag: to open registration on it, set `EMAIL_VERIFICATION_REQUIRED` = `false`
+> in Render, save and redeploy the same commit, then run the verification in step 5.
+
 **Commit `c99aeb9`** (branch `hotfix/optional-email-verification`) = the live backend `7b2c232` plus optional email
 verification, nothing else.
 
