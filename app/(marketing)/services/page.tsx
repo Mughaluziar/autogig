@@ -3,6 +3,7 @@ import { ArrowRight, Radar, PenLine, Store, Megaphone, MessagesSquare, DollarSig
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const services = [
   { icon: Radar, title: "Job Radar", desc: "Live scans across remote boards and marketplaces, ranked by how well each gig matches your skills.", price: "Included in all plans" },
@@ -11,7 +12,7 @@ const services = [
   { icon: Megaphone, title: "Agency Outreach", desc: "Target lists, AI-drafted campaigns and delivery tracking for agency pipeline.", price: "Plus & Pro" },
   { icon: MessagesSquare, title: "Client Workspace", desc: "Conversations, contracts and milestones in one place — chase invoices in one click.", price: "Included in all plans" },
   { icon: DollarSign, title: "Revenue Tracking", desc: "Earnings, invoices, payouts and market-rate intelligence on one dashboard.", price: "Included in all plans" },
-  { icon: Gift, title: "Referral Growth", desc: "Share your link, extend your trial from 3 days to 7, and track every signup.", price: "Included in all plans" },
+  { icon: Gift, title: "Referral Growth", desc: SUBSCRIPTIONS_LIVE ? "Share your link, extend your trial from 3 days to 7, and track every signup." : "Share your link and track every signup.", price: "Included in all plans" },
   { icon: Plug, title: "Platform Connections", desc: "Link your Upwork, Fiverr, LinkedIn and other accounts — the workspace works through them.", price: "Plus & Pro" },
   { icon: ShieldCheck, title: "Human-First Controls", desc: "Approval queues, audit logs and compliance mode — you stay in control of every send.", price: "Included in all plans" },
 ];
