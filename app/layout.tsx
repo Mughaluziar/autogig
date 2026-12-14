@@ -15,7 +15,7 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://autogig-pi.vercel.app";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://autogig.com";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -28,6 +28,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
+  // Each page names its own address on the official domain, also when served from the *.vercel.app fallback.
+  alternates: { canonical: "./" },
   title: "AutoGig — Every platform. Every payment. One AutoGig.",
   description:
     "Connect Upwork, Fiverr, Freelancer.com and 76 more. Find jobs and gigs, send AI-drafted proposals, invoice clients who pay by card or crypto, and unlock funding to grow.",
