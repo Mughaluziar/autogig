@@ -29,7 +29,7 @@ services:
       # Must include your Vercel frontend URL (add your custom domain later).
       # https only: production refuses to start with any http:// origin (and localhost is not needed).
       - key: CORS_ORIGINS
-        value: https://autogig-pi.vercel.app
+        value: https://autogig.com,https://autogig-pi.vercel.app
       # Edge proof (docs/staging-verification.md): the website signs every /api request it proxies with this secret, so
       # the API knows the visitor address it reports and can refuse requests that skip the website. Generate a random
       # 48+ character value ONCE and set the SAME value as EDGE_SHARED_SECRET in Vercel (server-side variable, never
@@ -53,8 +53,9 @@ services:
       - key: ALLOW_PUBLIC_SIMULATED_MODULES
         value: "true"
       # "false" lets people register without an email sender; such accounts stay unverified and can't use money features.
+      # Temporary, until an email sender is configured: then set "true" first, and only after that add the sender.
       - key: EMAIL_VERIFICATION_REQUIRED
-        sync: false
+        value: "false"
       - key: EMAIL_VERIFICATION
         value: "true"
       # Comma-separated emails that may open the platform-owner pages.
@@ -171,7 +172,7 @@ services:
       - key: CIRCLE_WALLET_SET_ID
         sync: false
       - key: PUBLIC_SITE_URL
-        value: https://autogig-pi.vercel.app
+        value: https://autogig.com
       # Demo: free pool bidding while Stripe is unavailable. Set true only when
       # paid credits are deliberately enabled; existing balances and code remain.
       - key: POOL_BID_CREDITS
