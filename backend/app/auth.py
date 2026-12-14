@@ -20,6 +20,7 @@ Platform owners (emails listed in OWNER_EMAILS) can also reach platform-wide
 endpoints — credential vault, all users, audit log, demo reset — and pass
 every role check.
 """
+import re
 import hashlib
 import hmac
 import time
@@ -99,6 +100,13 @@ _UNVERIFIED_PATHS = ("/auth/me", "/auth/verify-email", "/auth/resend-verificatio
 MONEY_PATHS = ("/banking", "/capital", "/marketplace", "/treasury", "/credit", "/verification", "/token",
                "/crypto-pools", "/circle", "/compliance", "/billing", "/pay-links", "/invoices", "/payouts", "/addons",
                "/client/invoices", "/client/milestones", "/milestones", "/pool/admin")
+# Publishing and closing a freelancer pool spec move no money. Awarding and everything about payments stay refused.
+_UNVERIFIED_MAY_POST = re.compile(r"/pool/admin/specs(/[^/]+/close)?")
+
+
+def is_unproven(account: dict | None) -> bool:
+    """Using the app without having proven the email address (only possible while verification is optional)."""
+    return bool(account) and not get_settings().email_verification_required and not db.is_email_verified(account)
 
 
 def _limit_unverified(request: Request, account: dict) -> None:
@@ -109,6 +117,8 @@ def _limit_unverified(request: Request, account: dict) -> None:
         return
     if account["email"].lower() in settings.owner_email_set:
         raise HTTPException(403, "This address has owner rights and must be verified before it can be used.")
+    if request.method == "POST" and _UNVERIFIED_MAY_POST.fullmatch(relative):
+        return
     if request.method not in ("GET", "HEAD", "OPTIONS") and any(
             relative == p or relative.startswith(p + "/") for p in MONEY_PATHS):
         raise HTTPException(403, "Verify your email address to use money features. "

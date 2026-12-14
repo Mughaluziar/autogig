@@ -436,6 +436,9 @@ async def resend_verification(session: dict = Depends(current_user)):
                             headers={"Retry-After": str(wait)})
     if len(sent_at) >= RESENDS_PER_HOUR:
         raise HTTPException(429, "Too many codes requested. Try again in an hour.", headers={"Retry-After": "3600"})
+    if "verify" not in doc:
+        # Created while verification was optional, so it may hold real work: a new signup must not replace it.
+        doc = await db.update_user(doc["email"], {"keep_account": True}) or doc
     return {"ok": True, **(await _issue_code(doc, sent_at))}
 
 

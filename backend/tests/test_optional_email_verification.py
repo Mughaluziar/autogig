@@ -89,12 +89,17 @@ def test_weak_password_and_signup_rate_limit_still_apply(client, optional):
     assert 429 in codes
 
 
+OPEN_TO_UNVERIFIED = ("/pool/admin/specs", "/pool/admin/specs/{spec_id}/close")
+
+
 def money_routes():
     """Every state-changing route under a money prefix, with placeholders filled in."""
     found = []
     for path, operations in app.openapi()["paths"].items():
         methods = {m.upper() for m in operations} & {"POST", "PUT", "PATCH", "DELETE"}
         relative = path.removeprefix("/api")
+        if relative in OPEN_TO_UNVERIFIED:
+            continue  # publishing and closing a spec move no money
         if not methods or "webhook" in relative or relative.startswith("/pay/"):
             continue  # signed provider callbacks and the client's pay link have no account
         if any(relative == p or relative.startswith(p + "/") for p in auth.MONEY_PATHS):
@@ -177,3 +182,101 @@ def test_signups_without_email_proof_are_capped_per_address(client, optional):
 
 def test_the_tighter_signup_cap_does_not_apply_while_email_is_proven(client, settings):
     assert 429 not in signup_statuses(client, 7, "proven")
+
+
+# ------------------------------------------------------------------------- the freelancer pool without email proof
+def spec_body(title="Landing page build"):
+    return {"title": title, "summary": "A small site.", "stack": ["React"], "estHours": 10, "deadline": "2099-01-01",
+            "maxRate": 100}
+
+
+def account_headers(client, email, role):
+    res = register(client, email, role=role)
+    assert res.status_code == 200, res.text
+    return bearer(res.json()["token"])
+
+
+def post_spec(client, headers, title="Landing page build"):
+    ratelimit._auth_hits.clear()
+    return client.post("/api/pool/admin/specs", headers=headers, json=spec_body(title))
+
+
+def test_unverified_agency_and_freelancer_can_post_bid_message_and_close(client, optional):
+    agency = account_headers(client, "agency@example.com", "admin")
+    freelancer = account_headers(client, "free@example.com", "freelancer")
+    spec = post_spec(client, agency)
+    assert spec.status_code == 200, spec.text
+    spec_id = spec.json()["id"]
+    assert [s["id"] for s in client.get("/api/pool/specs", headers=freelancer).json()] == [spec_id]
+    bid = client.post(f"/api/pool/specs/{spec_id}/bid", headers=freelancer, json={"hours": 10, "rate": 50})
+    assert bid.status_code == 200, bid.text
+    hello = client.post("/api/pool/threads", headers=freelancer, json={"specId": spec_id, "message": "Hello"})
+    assert hello.status_code == 200, hello.text
+    reply = client.post(f"/api/pool/threads/{hello.json()['thread']['id']}/messages", headers=agency,
+                        json={"body": "Hi"})
+    assert reply.status_code == 200, reply.text
+
+    award = client.post(f"/api/pool/admin/specs/{spec_id}/award", headers=agency, json={"bidId": bid.json()["id"]})
+    assert award.status_code == 403 and MONEY_REFUSAL in award.text
+    assert client.post(f"/api/pool/admin/specs/{spec_id}/close", headers=agency).status_code == 200
+    for email in ("agency@example.com", "free@example.com"):
+        assert stored(client, email)["email_verified"] is False
+
+
+def test_an_unverified_agency_may_only_hold_a_few_open_specs(client, optional):
+    agency = account_headers(client, "agency@example.com", "admin")
+    codes = [post_spec(client, agency, f"Spec {i}").status_code for i in range(6)]
+    assert codes == [200] * 5 + [429]
+
+
+def test_closing_specs_does_not_reset_the_daily_posting_limit(client, optional):
+    agency = account_headers(client, "agency@example.com", "admin")
+    for i in range(10):
+        spec = post_spec(client, agency, f"Spec {i}")
+        assert spec.status_code == 200, spec.text
+        assert client.post(f"/api/pool/admin/specs/{spec.json()['id']}/close", headers=agency).status_code == 200
+    assert post_spec(client, agency, "One more").status_code == 429
+
+
+def test_unverified_posting_bursts_are_limited(client, optional):
+    agency = account_headers(client, "agency@example.com", "admin")
+    ratelimit._auth_hits.clear()
+    codes = [client.post("/api/pool/admin/specs", headers=agency, json=spec_body(f"Spec {i}")).status_code
+             for i in range(4)]
+    assert codes == [200] * 3 + [429]
+
+
+def test_unverified_messaging_is_slower_than_verified(client, optional):
+    agency = account_headers(client, "agency@example.com", "admin")
+    freelancer = account_headers(client, "free@example.com", "freelancer")
+    spec_id = post_spec(client, agency).json()["id"]
+    thread = client.post("/api/pool/threads", headers=freelancer, json={"specId": spec_id}).json()["thread"]["id"]
+    ratelimit._hits.clear()
+    codes = [client.post(f"/api/pool/threads/{thread}/messages", headers=freelancer, json={"body": f"m{i}"}).status_code
+             for i in range(11)]
+    assert codes == [200] * 10 + [429]
+
+
+def test_a_verified_agency_has_no_posting_limit_of_this_kind(client, optional):
+    make_account(client, "old@example.com", role="admin")
+    headers = bearer(login(client, "old@example.com").json()["token"])
+    ratelimit._auth_hits.clear()
+    codes = [client.post("/api/pool/admin/specs", headers=headers, json=spec_body(f"Spec {i}")).status_code
+             for i in range(12)]
+    assert codes == [200] * 12
+
+
+def test_an_account_that_later_verifies_cannot_be_replaced_by_a_new_signup(client, optional, monkeypatch):
+    token = register(client).json()["token"]
+    first = stored(client)["id"]
+    monkeypatch.setattr(optional, "email_verification_required", True)
+    monkeypatch.setattr(optional, "resend_api_key", "test-key")
+
+    async def sent(*args, **kwargs):
+        return True
+    monkeypatch.setattr(auth_routes.mail, "send_email", sent)
+    assert client.post("/api/auth/resend-verification", headers=bearer(token)).status_code == 200
+    assert "verify" in stored(client)
+    assert db.is_pending_signup(stored(client)) is False
+    taken = run(client, db.replace_pending_user, "new@example.com", "Someone", "hash", "freelancer", None)
+    assert taken is None and stored(client)["id"] == first

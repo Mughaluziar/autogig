@@ -160,11 +160,14 @@ async def update_password_hash(email: str, password_hash: str) -> None:
 # A password signup that was issued a code and never confirmed it, and was
 # never reached through social sign-in. Its session could only ever call the
 # verification endpoints, so a new signup for the same email may replace it.
-_PENDING_FILTER = {"email_verified": False, "verify": {"$exists": True}, "auth_provider": {"$exists": False}}
+# `keep_account` marks an account that was usable without email proof: it is never a throwaway signup.
+_PENDING_FILTER = {"email_verified": False, "verify": {"$exists": True}, "auth_provider": {"$exists": False},
+                   "keep_account": {"$exists": False}}
 
 
 def is_pending_signup(doc: dict) -> bool:
-    return doc.get("email_verified") is False and "verify" in doc and "auth_provider" not in doc
+    return (doc.get("email_verified") is False and "verify" in doc and "auth_provider" not in doc
+            and "keep_account" not in doc)
 
 
 async def replace_pending_user(email: str, name: str, password_hash: str, role: str, company: str | None,

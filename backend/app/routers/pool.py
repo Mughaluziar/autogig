@@ -19,13 +19,13 @@ cannot see another freelancer's bid.
 """
 import logging
 from decimal import Decimal
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import db, repo
-from ..auth import current_user, require_roles
+from .. import db, ratelimit, repo
+from ..auth import current_user, is_unproven, require_roles
 from ..pool import credits, store
 
 log = logging.getLogger("autopilot.pool")
@@ -34,6 +34,10 @@ router = APIRouter(tags=["pool"])
 freelancer_only = require_roles("freelancer")
 agency_only = require_roles("admin")
 MAX_MILESTONES = 12
+# Spam limits for agencies that haven't proven their email address.
+UNPROVEN_OPEN_SPECS = 5
+UNPROVEN_SPECS_PER_DAY = 10
+UNPROVEN_SPECS_PER_MINUTE = 3
 
 
 def _usd(cents: int | None) -> float | None:
@@ -265,6 +269,24 @@ class SpecBody(BaseModel):
     maxRate: float | None = Field(default=None, gt=0, le=2000)
 
 
+async def _limit_unproven_posting(user: dict) -> None:
+    if not is_unproven(await db.find_user(user["email"])):
+        return
+    ok, wait = await ratelimit.allow("auth", f"spec:{user['id']}", UNPROVEN_SPECS_PER_MINUTE)
+    if not ok:
+        raise HTTPException(429, "You're posting too quickly. Wait a moment and try again.",
+                            headers={"Retry-After": str(wait)})
+    mine = await store.find("specs", {"owner_id": user["id"]})
+    if sum(1 for s in mine if s["status"] == "open") >= UNPROVEN_OPEN_SPECS:
+        raise HTTPException(429, f"Until your email is verified you can have {UNPROVEN_OPEN_SPECS} open specs. "
+                                 "Close one to post another.")
+    # The store returns times as "YYYY-MM-DDTHH:MM:SSZ" text, which sorts in time order.
+    since = (store.now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if sum(1 for s in mine if s["created_at"] >= since) >= UNPROVEN_SPECS_PER_DAY:
+        raise HTTPException(429, f"Until your email is verified you can post {UNPROVEN_SPECS_PER_DAY} specs a day. "
+                                 "Try again tomorrow.")
+
+
 @router.post("/pool/admin/specs")
 async def create_spec(body: SpecBody, user: dict = Depends(agency_only)):
     try:
@@ -273,6 +295,7 @@ async def create_spec(body: SpecBody, user: dict = Depends(agency_only)):
         raise HTTPException(422, "Enter a valid deadline.")
     if due < date.today():
         raise HTTPException(422, "The deadline can't be in the past.")
+    await _limit_unproven_posting(user)
     spec = await store.insert("specs", {
         "owner_id": user["id"], "title": body.title.strip(), "summary": body.summary.strip(),
         "stack": [s.strip()[:40] for s in body.stack if s.strip()], "est_hours": body.estHours, "deadline": body.deadline,
