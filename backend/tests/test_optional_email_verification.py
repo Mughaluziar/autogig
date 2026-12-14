@@ -6,7 +6,7 @@ from conftest import bearer, run
 from app import auth, db, oauth, ratelimit
 from app.config import get_settings
 from app.main import app
-from app.routers import auth as auth_routes
+from app.routers import auth as auth_routes, pool as pool_routes
 
 PASSWORD = "a-long-password-123"
 MONEY_REFUSAL = "Verify your email address to use money features."
@@ -197,7 +197,6 @@ def account_headers(client, email, role):
 
 
 def post_spec(client, headers, title="Landing page build"):
-    ratelimit._auth_hits.clear()
     return client.post("/api/pool/admin/specs", headers=headers, json=spec_body(title))
 
 
@@ -223,13 +222,15 @@ def test_unverified_agency_and_freelancer_can_post_bid_message_and_close(client,
         assert stored(client, email)["email_verified"] is False
 
 
-def test_an_unverified_agency_may_only_hold_a_few_open_specs(client, optional):
+def test_an_unverified_agency_may_only_hold_a_few_open_specs(client, optional, monkeypatch):
+    monkeypatch.setattr(pool_routes, "UNPROVEN_SPECS_PER_MINUTE", 100)  # its own test is below
     agency = account_headers(client, "agency@example.com", "admin")
     codes = [post_spec(client, agency, f"Spec {i}").status_code for i in range(6)]
     assert codes == [200] * 5 + [429]
 
 
-def test_closing_specs_does_not_reset_the_daily_posting_limit(client, optional):
+def test_closing_specs_does_not_reset_the_daily_posting_limit(client, optional, monkeypatch):
+    monkeypatch.setattr(pool_routes, "UNPROVEN_SPECS_PER_MINUTE", 100)  # its own test is below
     agency = account_headers(client, "agency@example.com", "admin")
     for i in range(10):
         spec = post_spec(client, agency, f"Spec {i}")
