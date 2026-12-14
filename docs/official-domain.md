@@ -1,7 +1,7 @@
 # Official domain autogig.com (state on 2026-12-14)
 
-**The website is live on `https://autogig.com`.** Sign-in and signup there wait for step 2. Keep using
-`https://autogig-pi.vercel.app` for those.
+**The website, sign-in and registration are live on `https://autogig.com`** (step 2 was deployed on 2026-12-14, see
+`deployment-record-2026-12-14.md`). `https://autogig-pi.vercel.app` still works.
 
 ## Done
 * Vercel project `mughaluziar/autogig`: `autogig.com` (primary) and `www.autogig.com` (308 to it). Let's Encrypt

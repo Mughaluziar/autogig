@@ -9,3 +9,18 @@
   proceeding and accepted responsibility. This exception covers this deploy only; the backup rule in
   `render-deploy-guard.md` is unchanged.
 * **Rollback:** set `EMAIL_VERIFICATION_REQUIRED=true` and redeploy `d2274f3` (closes registration again).
+
+## Production results on https://autogig.com
+* Render: deploy succeeded in 1m56s. Logs for the following hour: no traceback, no 5xx; only the "No SENTRY_DSN" warning.
+* Smoke check 10/10; API health ok; direct API call without the website's proof 401.
+* Freelancer, agency and investor: register, immediate sign-in, unverified, no owner rights, cookies (HttpOnly/Secure/
+  Lax), CSRF, payments reported off, owner data refused, export, dashboards at three widths, logout, sign-in again.
+  One agency run stopped on a browser "Failed to fetch" at data export; the full agency rerun passed (18/18).
+* Sign-in on the Vercel fallback works.
+* **Limit:** an unverified agency cannot post a spec to the freelancer pool (`/pool/admin` counts as a money path), so
+  accounts created now cannot complete the pool workflow with each other until email verification is available.
+
+## Test accounts
+`qa-prod-freelancer-mxnisp7q`, `qa-prod-investor-mxnisp7q`, `qa-prod-admin-mxnisp7q`, `qa-prod-admin-mxnj64ol`
+(all `@example.com`): deletion scheduled, removed automatically on 2026-12-28. Credentials are in a private file on the
+release machine, not in the repository.
