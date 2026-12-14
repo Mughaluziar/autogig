@@ -1,41 +1,25 @@
-# Connecting autogig.com (state on 2026-12-14)
+# Official domain autogig.com (state on 2026-12-14)
 
-`https://autogig-pi.vercel.app` keeps working throughout and is the address to use until every check below passes.
+**The website is live on `https://autogig.com`.** Sign-in and signup there wait for step 2. Keep using
+`https://autogig-pi.vercel.app` for those.
 
 ## Done
-* `autogig.com` and `www.autogig.com` are on the Vercel project `mughaluziar/autogig`; `www` redirects (308) to
-  `autogig.com`. Vercel issues the certificates once DNS points at it.
-* Branch `feat/official-domain` (`dcaa506`) makes `autogig.com` the canonical address. **Merge it after step 3.**
+* Vercel project `mughaluziar/autogig`: `autogig.com` (primary) and `www.autogig.com` (308 to it). Let's Encrypt
+  certificate for both names, valid to 2027-03-14, renewed by Vercel.
+* GoDaddy (client account, delegate access; lease-to-own, nameserver change confirmed with GoDaddy): nameservers
+  changed from `ns1/ns2.afternic.com` to `ns57/ns58.domaincontrol.com`. Lease, ownership and billing untouched.
+* Canonical URLs, metadata, sitemap and robots name `autogig.com`.
 
-## DNS before the change
-Nameservers `ns1.afternic.com`, `ns2.afternic.com` (GoDaddy's parking / resale service). Registrar GoDaddy.
-
-| Name | Type | Value |
+| Type | Name | Value |
 |---|---|---|
-| `@`, `www` and any other name | A | `99.83.224.181`, `166.117.53.61` (parked page) |
-| `@` and any other name | TXT | `v=spf1 -all` (sends no mail) |
-| `@` | MX | `0 .` (receives no mail) |
+| A | `@` | `216.198.79.1` (was "Parked") |
+| A | `@` | `64.29.17.1` (added) |
+| CNAME | `www` | `ead3b2cea452ab2e.vercel-dns-017.com` (was `autogig.com`) |
+| TXT | `@` | `v=spf1 -all` (added back; the parking nameservers served it) |
+| TXT, CNAME | `_dmarc`, `_domainconnect` | GoDaddy defaults, left as they were |
 
-No CAA record, so nothing blocks certificate issue.
-
-## 1. GoDaddy, in the account that owns autogig.com
-1. If the domain is listed for sale (Afternic / "List for sale"), remove the listing. Ask the client first.
-2. **Domain → DNS → Nameservers → Change → GoDaddy nameservers (default).** Needed because records cannot be edited
-   while the parking nameservers are in use. This is not a transfer and ownership does not change.
-3. **DNS records.** Note down everything already in the zone first, and leave MX, TXT and unrelated records alone.
-
-| Action | Type | Name | Value | TTL |
-|---|---|---|---|---|
-| Delete | A | `@` | any "Parked" / forwarding value | |
-| Add | A | `@` | `216.198.79.1` | 600 |
-| Add | A | `@` | `64.29.17.1` | 600 |
-| Replace | CNAME | `www` | `ead3b2cea452ab2e.vercel-dns-017.com` | 600 |
-| Add if missing | TXT | `@` | `v=spf1 -all` | 1 hour |
-
-   Remove any **AAAA** record on `@` or `www`, and any GoDaddy domain forwarding. If GoDaddy refuses the `0 .` MX
-   record, leave MX empty (the domain has no mail today). Change the SPF record later, when an email sender is set up.
-
-Nameserver changes usually take minutes to a few hours, and can take up to 48 hours.
+The domain has no MX record: it sends and receives no mail. The parking nameservers served a null MX (`0 .`).
+Resolvers that cached the old nameservers may show the parked page for up to 48 hours.
 
 ## 2. Render (backup first: this deploys the service)
 The API refuses sign-in and signup from `autogig.com` (`403 unexpected origin`, confirmed on 2026-12-14) until
@@ -51,16 +35,12 @@ After a verified Atlas backup, set these together with `EMAIL_VERIFICATION_REQUI
 same guarded release as the next backend deploy. No cookie, edge proof or API address change is needed: the website
 proxies `/api` on whichever domain serves it. Social sign-in callbacks point at the API and are not configured.
 
-## 3. Verify
+## 3. Verify after step 2
 ```
-dig +short autogig.com; dig +short www.autogig.com
-curl -sI https://autogig.com | head -1                 # 200, valid certificate
-curl -sI https://www.autogig.com | grep -i location    # https://autogig.com/
 node scripts/ops/staging-check.mjs --web https://autogig.com
 BASE=https://autogig.com node scripts/qa/live-review.mjs
 ```
-Then merge `feat/official-domain`, and after step 2 sign in and register from `https://autogig.com` on a phone and a
-computer.
+Then sign in and register from `https://autogig.com` on a phone and a computer.
 
 ## Undo
 Set the nameservers back to `ns1.afternic.com` / `ns2.afternic.com`. The Vercel address is unaffected.
