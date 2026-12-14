@@ -71,6 +71,19 @@ try {
   check("pool: agency can close the spec", closed.status === 200, `${closed.status} ${JSON.stringify(closed.body)}`);
 } catch (e) { check("pool: flow completed", false, e.message); }
 
+// Locally (no email sender) the server shows the code on the page, so verifying an existing account can be followed too.
+const offered = await call(pages.freelancer, "GET", "/api/auth/providers");
+if (offered.body.emailVerification?.delivery !== "off") try {
+  const f = pages.freelancer;
+  await f.goto("/freelancer", { waitUntil: "networkidle" });
+  await f.getByTestId("verify-email-prompt").getByRole("link", { name: "Verify" }).click();
+  const code = (await f.getByText(/^\d{6}$/).first().textContent({ timeout: 15000 })).trim();
+  await f.getByRole("textbox").first().pressSequentially(code);
+  await f.waitForURL((u) => !u.pathname.startsWith("/verify-email"), { timeout: 30000 });
+  const me = await call(f, "GET", "/api/auth/me");
+  check("verify: an existing account verifies itself and stays signed in", me.body.user?.emailVerified === true, JSON.stringify(me.body.user));
+} catch (e) { check("verify: flow completed", false, `${pages.freelancer.url()} ${e.message}`); }
+
 const p = await (await browser.newContext({ baseURL: BASE })).newPage();
 await p.goto("/forgot-password", { waitUntil: "networkidle" }); await p.waitForTimeout(800);
 // Only production without an email sender reports reset as unavailable; a local stack hands out a development link.

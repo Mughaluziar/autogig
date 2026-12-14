@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { apiCall, apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { VerifyEmailPrompt } from "@/components/auth/verify-email-prompt";
 
 type Versions = { terms: string; privacy: string; required: boolean };
 
@@ -96,5 +97,10 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
       </Panel>
     );
   }
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <VerifyEmailPrompt />
+    </>
+  );
 }

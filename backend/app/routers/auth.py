@@ -106,6 +106,11 @@ def _send_welcome(doc: dict) -> None:
         asyncio.create_task(mail.send_email(doc["email"], subject, html))
 
 
+async def _notify_password_changed(doc: dict) -> None:
+    if mail.enabled() and db.is_email_verified(doc):
+        await mail.send_email(doc["email"], *mail.password_changed_email(doc.get("name", "")))
+
+
 def _session(doc: dict, **extra) -> dict:
     user = db._public_user(doc)
     pending = _needs_verification(doc)
@@ -243,9 +248,7 @@ async def _email_signup_proof(email: str) -> None:
         if not allowed:
             return
         code = await oauth.create_signup_proof(email_key)
-        await mail.send_email(email, "Confirm your AutoGig signup",
-                              f"<p>Paste this code into the AutoGig signup form within 15 minutes.</p><p><code>{code}</code></p>"
-                              "<p>If you did not request this code, you can ignore this email.</p>")
+        await mail.send_email(email, *mail.signup_proof_email(code, 15))
     except Exception as exc:
         log.error("Signup email failed (%s)", type(exc).__name__)
 
@@ -320,7 +323,8 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
         verification = await _issue_code(doc, sent_at)
     else:
         verification = {"required": False}
-        _send_welcome(doc)
+        if db.is_email_verified(doc):
+            _send_welcome(doc)
     return sessions.issue(request, response, _session(doc, verification=verification))
 
 
@@ -425,7 +429,8 @@ async def resend_verification(session: dict = Depends(current_user)):
     doc = await _session_doc(session)
     if db.is_email_verified(doc):
         return {"ok": True, "alreadyVerified": True}
-    if not verification_enforced():
+    # While verification is optional, anyone can still prove their address, as long as a code can be sent.
+    if not verification_enforced() and not mail.enabled() and get_settings().environment == "production":
         return {"ok": True, "required": False}
     if get_settings().environment == "production" and not mail.enabled():
         raise HTTPException(503, "Email verification is temporarily unavailable. Please try again.")
@@ -471,6 +476,7 @@ async def change_password(body: ChangePasswordBody, request: Request, response: 
         raise HTTPException(409, "Credentials changed. Sign in again and retry.")
     await clear_login_failures(email)
     await repo.log_activity(doc["id"], "Operator", "Password changed")
+    await _notify_password_changed(doc)
     fresh = create_access_token(db._public_user(doc), email_verified=not _needs_verification(doc),
                                 session_version=doc.get("session_version", 0))
     return sessions.issue(request, response, {"ok": True, "token": fresh})
@@ -583,6 +589,7 @@ async def reset_password(body: ResetBody):
         raise HTTPException(400, "This reset link is invalid or has expired. Request a new one.")
     await clear_login_failures(email)
     await repo.log_activity(doc["id"], "Operator", "Password reset completed")
+    await _notify_password_changed(doc)
     return {"ok": True}
 
 
@@ -592,10 +599,13 @@ async def reset_password(body: ResetBody):
 @router.get("/providers")
 async def providers():
     s = get_settings()
-    if not verification_enforced():
-        delivery = "off"
+    # What the server can send, whether or not verification is required ("off": optional, and it can't).
+    if mail.enabled():
+        delivery = "email"
+    elif s.environment != "production":
+        delivery = "dev"
     else:
-        delivery = "email" if mail.enabled() else ("unavailable" if s.environment == "production" else "dev")
+        delivery = "unavailable" if verification_enforced() else "off"
     return {
         "providers": [{"id": p.id, "name": p.name, "configured": oauth.configured(p.id, s)}
                       for p in oauth.PROVIDERS.values()],

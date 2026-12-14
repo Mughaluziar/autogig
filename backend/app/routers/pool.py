@@ -402,6 +402,11 @@ async def award(spec_id: str, body: AwardBody, user: dict = Depends(agency_only)
     bid = await store.get("bids", body.bidId)
     if not bid or bid["spec_id"] != spec["id"] or bid["status"] != "submitted":
         raise HTTPException(404, "That bid isn't available to award.")
+    # A contract is a payment commitment, so both sides need a proven address. (An unproven agency never gets here.)
+    freelancer = await db.find_user_by_id(bid["freelancer_id"])
+    if freelancer and not db.is_email_verified(freelancer):
+        raise HTTPException(409, "This freelancer hasn't verified their email address yet, so a contract can't be "
+                                 "awarded. Ask them to verify it, then award.")
     total = bid["hours"] * bid["rate_cents"]
     if body.milestones:
         amounts = [_cents(m.amount) for m in body.milestones]
