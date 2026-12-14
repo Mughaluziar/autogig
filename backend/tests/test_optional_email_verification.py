@@ -159,3 +159,21 @@ def test_linking_a_social_login_to_an_unverified_account_removes_the_old_passwor
     assert created is False and doc["email_verified"] is True
     assert not doc.get("password_hash")
     assert login(client).status_code == 401
+
+
+def signup_statuses(client, count, prefix):
+    """Back-to-back signups from one address, without clearing the request counters."""
+    ratelimit._auth_hits.clear()
+    return [client.post("/api/auth/signup", json={"name": "New Person", "email": f"{prefix}{i}@example.com",
+                                                  "password": PASSWORD, "role": "freelancer"}).status_code
+            for i in range(count)]
+
+
+def test_signups_without_email_proof_are_capped_per_address(client, optional):
+    assert signup_statuses(client, 7, "burst") == [200] * 5 + [429] * 2
+    assert stored(client, "burst5@example.com") is None
+    assert login(client, "burst0@example.com").status_code == 200   # signing in keeps its own allowance
+
+
+def test_the_tighter_signup_cap_does_not_apply_while_email_is_proven(client, settings):
+    assert 429 not in signup_statuses(client, 7, "proven")
