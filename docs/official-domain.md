@@ -21,19 +21,18 @@
 The domain has no MX record: it sends and receives no mail. The parking nameservers served a null MX (`0 .`).
 Resolvers that cached the old nameservers may show the parked page for up to 48 hours.
 
-## 2. Render (backup first: this deploys the service)
-The API refuses sign-in and signup from `autogig.com` (`403 unexpected origin`, confirmed on 2026-12-14) until
-`autopilot-api → Environment` has:
+## 2. Render (backup first: a deploy applies the saved settings)
+Saved on `autopilot-api` on 2026-12-14 with **Save only** (nothing deployed), and matched in `render.yaml`:
 
 ```
 CORS_ORIGINS=https://autogig.com,https://autogig-pi.vercel.app
 PUBLIC_SITE_URL=https://autogig.com
+EMAIL_VERIFICATION_REQUIRED=false
 ```
 
-After a verified Atlas backup, set these together with `EMAIL_VERIFICATION_REQUIRED=false` and deploy `d2274f3` once.
-`render.yaml` still names the Vercel address: a later Blueprint sync would put the old values back, so update it in the
-same guarded release as the next backend deploy. No cookie, edge proof or API address change is needed: the website
-proxies `/api` on whichever domain serves it. Social sign-in callbacks point at the API and are not configured.
+Until a deploy applies them, the API refuses `autogig.com` and registration stays closed. After a verified backup less
+than 24 hours old: **Manual Deploy → Deploy a specific commit → `d2274f3`**. Do not pick a newer commit and do not use
+"Manual sync" on the Blueprint.
 
 ## 3. Verify after step 2
 ```
@@ -45,9 +44,14 @@ Then sign in and register from `https://autogig.com` on a phone and a computer.
 ## Undo
 Set the nameservers back to `ns1.afternic.com` / `ns2.afternic.com`. The Vercel address is unaffected.
 
-## Automatic deploys (check before pushing)
-* **Website:** every push to `main` deploys production on Vercel; other branches get preview builds.
-* **Backend:** `render.yaml` sets `autoDeploy: false`, yet the push that changed `render.yaml` on 2026-12-13 started a
-  Render deploy two seconds later. Treat any push to `main` that touches `render.yaml` as a backend deploy.
-* **Blueprint Auto Sync:** not checked, Render was not signed in. Render → Blueprints → turn **Auto Sync** off.
-* **Signup limit:** `fix/signup-rate-limit` (`df29a88`) stays unmerged until a verified backup.
+## Automatic deploys (checked in Render on 2026-12-14)
+* **Backend:** none. Blueprint `autogig` **Auto Sync = No** (it was Yes, which is how a push that changed `render.yaml`
+  deployed on 2026-12-13); service Auto-Deploy **Off**; pull request previews **Off**; no repository webhook, secret or
+  workflow calls a deploy hook. A backend deploy now needs a person: Manual Deploy, Manual sync, or a deploy hook URL.
+* **Website:** every push to `main` still deploys production on Vercel; other branches get preview builds.
+
+## Later release: signup limit (not part of the step 2 deploy)
+Branch `fix/signup-rate-limit` adds a limit of 5 signups per minute per network address while email proof is off. It
+changes `backend/app/security.py` and its test only: no data, dependency or setting. After the step 2 deploy is verified:
+take a fresh verified backup, merge the branch into `main`, deploy that commit manually, then check that a sixth signup
+within a minute from one address answers 429 and sign-in still works. Undo: redeploy `d2274f3`.
