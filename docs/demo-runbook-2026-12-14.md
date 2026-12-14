@@ -17,6 +17,28 @@ curl -s https://autogig-pi.vercel.app/api/auth/providers     # open when it show
   It has not been run.
 * When an email sender exists: turn `EMAIL_VERIFICATION_REQUIRED` back to `true` first, then set the sender.
 
+## Open registration (needs Fahim and Render access; about 15 minutes)
+1. **Fahim, Atlas:** Cluster → Backup → Snapshots. Take a snapshot now (M10 or larger) or run
+   `scripts/backup/mongo-backup.sh` and `scripts/backup/restore-drill.sh`. Record ID, UTC time, size and status in
+   `~/autogig-backups/evidence.txt` (never commit it).
+2. **Render → `autopilot-api` → Environment:** `EMAIL_VERIFICATION_REQUIRED` = `false`, then **Save, rebuild, and deploy**
+   of the current commit `d2274f3` (Manual Deploy → the same commit; do not pick a newer one). Change nothing else.
+3. **Check:** `curl -s https://autogig-pi.vercel.app/api/auth/providers` shows `"enforced":false`, then
+   `BASE=https://autogig-pi.vercel.app node scripts/qa/registration-check.mjs` (19 checks). It creates three
+   `qa-reg-*@example.com` accounts: write the printed run ID down and delete them afterwards.
+4. **If it fails:** set the variable back to `true` and redeploy `d2274f3`. No code or database rollback.
+
+Password recovery stays unavailable until an email sender is configured; the forgot-password page says so.
+
+## Keep the backend where it is
+* **A push that changes `render.yaml` deploys the backend.** `d2274f3` was deployed 2 seconds after the push that added a
+  variable to that file (GitHub deployment record); earlier pushes that changed backend code did not deploy. Most likely
+  Render Blueprint sync. Confirm in Render (the deploy's trigger) and turn **Blueprint Auto Sync** off.
+* A push to `main` always deploys the website (Vercel).
+* **Website rollback** (to the build before the 14 December afternoon fixes):
+  `vercel rollback https://autogig-3ak34otwx-mughaluziar.vercel.app`, then check the home page and sign-in.
+  Prepared, not exercised. No backend or database step is involved.
+
 ## Say this up front
 "AutoGig is in beta. No real money moves. Protection, early pay, investing, pools, tokens and crypto are simulations.
 Cards and lending are not available, and online payments are off."

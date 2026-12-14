@@ -172,7 +172,8 @@ export default function AutomationPage() {
       {!status?.workerConfigured && (
         <div className="mt-4 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
           Running in <span className="font-medium text-foreground">simulation mode</span> — the queue and approval flow work, but nothing is sent.{" "}
-          {status?.note ?? "Real browser automation needs the worker service."}
+          {/* An older API names server settings in its note; never show those to users. */}
+          {status?.note && !status.note.includes("WORKER_") ? status.note : "Real browser automation isn't switched on yet."}
         </div>
       )}
 
