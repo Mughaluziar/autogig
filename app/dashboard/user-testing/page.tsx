@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { apiGet, apiPatch } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useToast } from "@/components/ui/toast";
 import { formatRelative } from "@/lib/utils";
 
@@ -15,17 +16,21 @@ const ROLES: Record<string, string> = { freelancer: "Freelancer", agency: "Agenc
 
 export default function UserTestingPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const owner = !!user?.owner;
   const [testers, setTesters] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     const data = await apiGet("/api/beta-testers");
     setTesters(Array.isArray(data) ? data : []);
+    setFailed(!Array.isArray(data));
     setLoading(false);
   }, []);
 
-  React.useEffect(() => { void load(); }, [load]);
+  React.useEffect(() => { if (owner) void load(); }, [load, owner]);
 
   const setStatus = async (t: any, status: string) => {
     const res = await apiPatch(`/api/beta-testers/${t.id}`, { status });
@@ -62,6 +67,18 @@ export default function UserTestingPage() {
   ];
 
   const withFeedback = testers.filter((t: any) => t.feedback).length;
+
+  // The API refuses everyone else (require_owner); say so instead of showing an empty list.
+  if (!owner || failed) {
+    return (
+      <>
+        <PageHeader title="Beta testers" />
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          {owner ? "Couldn't load the beta testers. Refresh the page to try again." : "Only platform owners can see beta tester signups."}
+        </p>
+      </>
+    );
+  }
 
   return (
     <>
