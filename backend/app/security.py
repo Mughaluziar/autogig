@@ -28,6 +28,9 @@ _hits = ratelimit._hits
 # Credential endpoints get a much tighter per-IP budget (brute force, signup
 # and reset-email abuse) on top of the general limit.
 _AUTH_RATE_MAX = 20
+# While accounts are created without an emailed proof (EMAIL_VERIFICATION_REQUIRED=false), signup costs an abuser
+# nothing, so it also gets its own, smaller budget per address.
+_UNPROVEN_SIGNUP_MAX = 5
 _AUTH_PATHS = ("/auth/login", "/auth/signup", "/auth/forgot-password", "/auth/reset-password",
                "/auth/verify-email", "/auth/resend-verification", "/auth/change-password")
 _auth_hits = ratelimit._auth_hits
@@ -93,6 +96,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if not ok:
                 return JSONResponse(
                     {"detail": "Too many attempts. Wait a minute and try again."}, status_code=429,
+                    headers={"Retry-After": str(wait or int(_RATE_WINDOW))},
+                )
+        if (request.method == "POST" and request.url.path.endswith("/auth/signup")
+                and not get_settings().email_verification_required):
+            ok, wait = await ratelimit.allow("auth", f"signup:{ip}", _UNPROVEN_SIGNUP_MAX)
+            if not ok:
+                return JSONResponse(
+                    {"detail": "Too many new accounts from this network. Wait a minute and try again."}, status_code=429,
                     headers={"Retry-After": str(wait or int(_RATE_WINDOW))},
                 )
         ok, wait = await ratelimit.allow("general", ip, get_settings().rate_limit_per_minute)
