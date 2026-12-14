@@ -1,18 +1,21 @@
 # Investor and partner demonstration, Monday 2026-12-14
 
-## Before anything else: the live site cannot register accounts
-Production has no email sender, so signup answers "Email verification is temporarily unavailable" and no password
-reset email can be sent. This has been so since the 2026-12-10 deployment (`docs/deployment-record-2026-12-10.md`).
+## Before anything else: check whether live registration is open
+The full release `d2274f3` is live (deployed 2026-12-14 00:31 local). Registration on it opens only once
+`EMAIL_VERIFICATION_REQUIRED` = `false` is set in Render (take an Atlas backup first, then Save and deploy). Check:
 
-* **Signed-in demo: use the local stack on the demo laptop** (below). It is the planned route, not a fallback.
-* If the backend has been deployed with `EMAIL_VERIFICATION_REQUIRED=false` (`docs/render-deploy-guard.md`), people can
-  register and sign in on the live site. Check with one test signup before promising it; money modules stay closed to
-  new accounts.
-* Public pages: show them on https://autogig-pi.vercel.app.
-* Live sign-in works only for an account that already exists and is verified. If you have an owner account, try it the
-  day before; do not rely on it until you have.
-* To open registration: set `RESEND_API_KEY` and `RESEND_FROM` (an address on a domain verified in Resend) on the Render
-  service, then check that a code really arrives. Keep the deployed commit unchanged while doing it.
+```
+curl -s https://autogig-pi.vercel.app/api/auth/providers     # open when it shows "enforced":false
+```
+
+* **`"enforced":true`:** nobody can register on the live site. Run the signed-in demo on the local stack (below).
+* **`"enforced":false`:** make one test signup of each type before promising it. New accounts are unverified, so money
+  modules refuse their changes, and password reset stays unavailable.
+* Live sign-in otherwise works only for an account that already exists and is verified.
+* Verified live demo accounts: `scripts/ops/seed-demo-accounts.py` creates them (accounts only, random passwords in a
+  private file). It writes to the production database, so it needs a backup, the connection string and your approval.
+  It has not been run.
+* When an email sender exists: turn `EMAIL_VERIFICATION_REQUIRED` back to `true` first, then set the sender.
 
 ## Say this up front
 "AutoGig is in beta. No real money moves. Protection, early pay, investing, pools, tokens and crypto are simulations.
@@ -57,5 +60,5 @@ model. Say "sample response" when you show them. Do not present them as AI quali
 Insurance cover or payouts, benefits, returns, a card or loan date, platform counts, live payments, bank partners.
 
 ## If something fails
-Refresh once; then continue with screenshots. Do not deploy anything on the day. Open the live site a few minutes early:
+Refresh once; then continue with screenshots. Do not deploy new code on the day. Open the live site a few minutes early:
 the API host can take a while to answer the first request after being idle.
