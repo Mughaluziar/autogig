@@ -27,7 +27,7 @@ export default function ReferPage() {
   const daysLeft = growth ? trialDaysLeft(growth) : TRIAL_BASE_DAYS;
   const extended = growth ? trialExtended(growth) : false;
   const expired = daysLeft <= 0;
-  const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://autogig-pi.vercel.app"}/signup?ref=${growth?.referralCode ?? ""}`;
+  const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://autogig.com"}/signup?ref=${growth?.referralCode ?? ""}`;
 
   const copy = async (text: string, label: string) => {
     try { await navigator.clipboard.writeText(text); toast({ title: `${label} copied`, variant: "success" }); }

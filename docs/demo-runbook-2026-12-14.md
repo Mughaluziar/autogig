@@ -67,7 +67,7 @@ Every name and figure is invented; say so.
 model. Say "sample response" when you show them. Do not present them as AI quality.
 
 ## Running order (about 15 minutes)
-1. **Public site** (live): home page, freelancer/agency/investor switch, job radar preview, pricing, transparency.
+1. **Public site** (live, https://autogig.com; fallback https://autogig-pi.vercel.app): home page, freelancer/agency/investor switch, job radar preview, pricing, transparency.
 2. **Freelancer automation** (local, `maya.freelancer@demo.example.test`): profile, Specs, submit a bid, messages,
    contracts, earnings. Point out that a person reviews and sends every proposal.
 3. **Agency dashboard** (local, `hana.agency@demo.example.test`): command view, pool, accept a bid, orders, agent
