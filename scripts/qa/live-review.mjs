@@ -2,7 +2,7 @@
 // console errors, horizontal overflow, broken images, dead in-page anchors, broken links and placeholder content.
 //   BASE=https://... CHROME=... PLAYWRIGHT_MODULE=... [SHOTS=dir] node scripts/qa/live-review.mjs
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
-const BASE = (process.env.BASE || "https://autogig-pi.vercel.app").replace(/\/+$/, "");
+const BASE = (process.env.BASE || "https://autogig.com").replace(/\/+$/, "");
 const SEEDS = ["/", "/about", "/services", "/pricing", "/contact", "/beta", "/portfolio", "/transparency", "/login", "/signup",
   "/signup/freelancer", "/forgot-password", "/legal/privacy", "/legal/terms", "/legal/ai-disclosure", "/checkout", "/no-such-page"];
 const PLACEHOLDER = /[Ll]orem ipsum|555-0\d{3}|[Pp]laceholder\b|TODO|[Aa]uto[Pp]ilot-|Autopilot|\bundefined\b|\bNaN\b|\[object/;
