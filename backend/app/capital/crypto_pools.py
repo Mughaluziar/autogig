@@ -96,7 +96,10 @@ CATALOGUE: tuple[dict, ...] = (
         "summary": "Funds early payments to identity-verified freelancers against fixed-price orders the marketplace's "
                    "own API has verified, repaid within 30 days.",
         "programs": {"early_payments": "Early payments on verified orders",
-                     "protection_backstop": "Protection fund backstop"},
+                     "protection_backstop": "Protection fund backstop",
+                     # Capital lent to the Safety Net advance book through its liquidity facility (protection/liquidity.py),
+                     # which enforces exposure limits and reserves. Only that module deploys or settles this program.
+                     "safety_net_lending": "Safety Net advance facility"},
         "risk": "moderate",
         "min_deposit_cents": 100_00, "max_deposit_cents": 250_000_00,
         "notice_hours": 0, "approval_over_cents": 10_000_00, "dual_over_cents": 50_000_00,

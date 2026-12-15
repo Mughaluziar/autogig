@@ -98,7 +98,7 @@ _UNVERIFIED_PATHS = ("/auth/me", "/auth/verify-email", "/auth/resend-verificatio
 # With EMAIL_VERIFICATION_REQUIRED=false, an unverified account may read these but never change anything under them.
 MONEY_PATHS = ("/banking", "/capital", "/marketplace", "/treasury", "/credit", "/verification", "/token",
                "/crypto-pools", "/circle", "/compliance", "/billing", "/pay-links", "/invoices", "/payouts", "/addons",
-               "/client/invoices", "/client/milestones", "/milestones", "/pool/admin")
+               "/client/invoices", "/client/milestones", "/milestones", "/pool/admin", "/protection")
 
 
 def _limit_unverified(request: Request, account: dict) -> None:

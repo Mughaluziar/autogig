@@ -142,6 +142,8 @@ async def startup() -> None:
             await capital_store.ensure_indexes()
             await capital_ledger.ensure_indexes()
             await records.ensure_indexes()
+            from .protection import ledger as protection_ledger
+            await protection_ledger.ensure_indexes()
             await assistant.ensure_indexes()
             await compliance_audit.ensure_indexes()
             await payments_store.ensure_indexes()
@@ -238,6 +240,13 @@ app.include_router(provider_routes.public_router, prefix=settings.api_prefix)
 # Circle sandbox (testnet only): staff routes are permission-gated, the webhook authenticates by Circle's ECDSA signature.
 from .routers import circle as circle_routes  # noqa: E402
 app.include_router(circle_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+# Protection & Benefits Center (docs/protection-benefits-center.md): gated by PROTECTION_CENTER (404 when off); staff routes
+# also need protection.view/manage. The free safety tools and the journey status endpoints only need a session.
+from .routers import protection as protection_routes  # noqa: E402
+app.include_router(protection_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.admin_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.tools_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.journey_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(circle_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])

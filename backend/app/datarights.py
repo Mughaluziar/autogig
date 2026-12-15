@@ -75,6 +75,11 @@ def _audit_mem():
     return audit._mem
 
 
+def _protection_journal():
+    from .protection import ledger
+    return ledger._mem_journal
+
+
 def _crypto_pools():
     from .capital import crypto_pools  # imported late: it registers approval handlers and imports the capital service
     return crypto_pools
@@ -245,6 +250,58 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("provider_operations", _uid(), "keep", "Simulated provider operations (transfers, payouts) tied to a person; kept with the ledger.", True, lambda: _rec("provider_operations")),
     Coll("compliance_approvals", (("subject.user_id", "id"),), "keep", "Dual-control approval requests about a person's "
          "money (staff identities and amounts). Kept as compliance records.", True, lambda: _rec("compliance_approvals")),
+    # --- Protection & Benefits Center (app/protection) ------------------------------------------------------------
+    Coll("protection_profiles", _uid(), "delete", "Coverage profile: country, region, occupation, age band, work setting "
+         "and dependents count, used to match insurance.", True, lambda: _rec("protection_profiles")),
+    Coll("protection_consents", _uid(), "keep", "Which disclosure version the person accepted and when (hashed network "
+         "address). Kept as proof of consent.", True, lambda: _rec("protection_consents")),
+    Coll("protection_partners", (), "none", "Insurance, legal, bank and other partner settings; no personal data."),
+    Coll("protection_partner_calls", _uid(), "keep", "Log of calls to partners (operation, outcome, latency, a hash of "
+         "what was sent). Kept with the records the calls created.", False, lambda: _rec("protection_partner_calls")),
+    Coll("protection_settings", (), "none", "Program settings such as the assistance budget; no personal data."),
+    Coll("protection_alerts", _uid(), "delete", "Income-gap and identity alerts shown to the person.", True,
+         lambda: _rec("protection_alerts")),
+    Coll("protection_scores", _uid(), "delete", "Monthly Safety Score snapshots (score and its components).", True,
+         lambda: _rec("protection_scores")),
+    Coll("insurance_quotes", _uid(), "delete", "Insurance quotes the person requested (product, option, premium).", True,
+         lambda: _rec("insurance_quotes")),
+    Coll("insurance_enrollments", _uid(), "keep", "Insurance applications and policies with partner references. Kept as "
+         "insurance records for the retention period.", True, lambda: _rec("insurance_enrollments")),
+    Coll("insurance_premiums", _uid(), "keep", "Premiums collected, reported or paid by a sponsor; kept with the fund "
+         "ledger entries.", True, lambda: _rec("insurance_premiums")),
+    Coll("insurance_claims", _uid(), "keep", "Insurance claims sent to partners and their outcomes. Kept as insurance "
+         "records.", True, lambda: _rec("insurance_claims")),
+    Coll("insurance_documents", _uid(), "keep", "Policy documents issued by partners (metadata). Kept with the policy.",
+         True, lambda: _rec("insurance_documents")),
+    Coll("insurance_commissions", _uid(), "keep", "Commissions expected and received per policy period: financial "
+         "records with ids and amounts only.", False, lambda: _rec("insurance_commissions")),
+    Coll("sponsored_programs", (), "none", "Platform-sponsored coverage programs (rules, budget); no personal data."),
+    Coll("assistance_applications", _uid(), "scrub", "Emergency assistance requests. Unpaid requests are deleted; paid "
+         "grants are kept as financial records with the description removed.", True,
+         lambda: _rec("assistance_applications"), scrub=("description", "decision_note", "payout_error"),
+         decide=lambda row, ctx: "scrub" if row.get("status") in ("approved", "paying", "paid", "payout_failed") else "delete"),
+    Coll("assistance_documents", _uid(), "delete", "Supporting documents for an assistance request (file contents are "
+         "never exported).", True, lambda: _rec("assistance_documents"), exclude=("data",)),
+    Coll("savings_accounts", _uid(), "scrub", "The link to the bank partner's savings account and the person's savings "
+         "rules; the partner reference is removed, the row stays for ledger reconciliation.", True,
+         lambda: _rec("savings_accounts"), scrub=("account_ref", "baseline_refs"), exclude=("baseline_refs",)),
+    Coll("savings_transfers", _uid(), "keep", "Savings transfers the bank partner confirmed; kept with the memorandum "
+         "ledger.", True, lambda: _rec("savings_transfers")),
+    Coll("legal_requests", _uid(), "scrub", "Referrals to the legal network; the person's description is removed.", True,
+         lambda: _rec("legal_requests"), scrub=("summary",)),
+    Coll("cyber_incidents", _uid(), "delete", "Security incidents the person reported and their recovery checklist.",
+         True, lambda: _rec("cyber_incidents")),
+    Coll("identity_monitoring", _uid(), "delete", "Identity monitoring enrollment with the protection partner.", True,
+         lambda: _rec("identity_monitoring")),
+    Coll("retirement_links", _uid(), "delete", "Links to retirement provider accounts (type and partner reference).",
+         True, lambda: _rec("retirement_links")),
+    Coll("funding_assessments", _uid(), "keep", "Safety Net advance assessments (ranking, signals, limit) behind a "
+         "funding decision. Kept as credit decision records.", True, lambda: _rec("funding_assessments")),
+    Coll("liquidity_facilities", (), "none", "The liquidity facility's limits and status; no personal data."),
+    Coll("liquidity_allocations", (), "none", "Capital drawn from and returned to a crypto pool; no member data."),
+    Coll("protection_journal", (("refs.user_id", "id"),), "keep", "Hash-chained protection fund ledger. Editing or "
+         "deleting an entry would break the chain; entries hold ids and amounts only.", True, lambda: _protection_journal()),
+    Coll("protection_head", (), "none", "The protection ledger's cached balances; no personal data."),
     Coll("compliance_audit", (("subject.user_id", "id"),), "keep", "Hash-chained staff audit log. Editing or deleting an entry "
          "would break the chain, so entries are kept (they hold ids, not profile data).", False, lambda: _audit_mem()),
     Coll("finance_config_versions", (), "none", "Versioned finance settings (fees, limits, protection bands); no investor data."),
