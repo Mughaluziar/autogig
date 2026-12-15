@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { subscriptionPlans as subscriptionPlansSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
@@ -14,7 +14,9 @@ import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 export default function PricingPage() {
   const subscriptionPlans = useEntity("plans", subscriptionPlansSeed);
   const [yearly, setYearly] = React.useState(false);
-  const price = (p: number) => (yearly ? Math.round(p * 0.8) : p);
+  // Paid prices always end in .99 (yearly is 20% off, rounded to the next .99 below).
+  const price = (p: number) => (yearly && p > 0 ? Math.round(p * 0.8) - 0.01 : p);
+  const usd = (n: number) => (n === 0 ? "$0" : `$${n.toFixed(2)}`);
 
   return (
     <div>
@@ -62,7 +64,7 @@ export default function PricingPage() {
                 </CardTitle>
                 <div className="mt-2 flex items-end gap-1">
                   <span className="text-4xl font-bold">
-                    {formatCurrency(price(t.price))}
+                    {usd(price(t.price))}
                   </span>
                   <span className="mb-1 text-sm text-muted-foreground">/mo{yearly && t.price > 0 ? " billed yearly" : ""}</span>
                 </div>
