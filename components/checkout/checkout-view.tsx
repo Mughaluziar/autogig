@@ -96,43 +96,69 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* What you're getting */}
-        <div className="min-w-0 space-y-5">
-          <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              <Sparkles className="size-3.5" /> {pack ? "One-time top-up" : trial ? `${trialDays}-day free trial` : "Monthly plan"}
-            </p>
-            <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-3xl">
-              {pack ? <>Add <span className="text-primary">{packInfo!.label.toLowerCase()}</span></> : trial ? <>Try <span className="text-primary">{plan.name}</span> free for {trialDays} days</> : <>Upgrade to <span className="text-primary">{plan.name}</span></>}
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              {pack ? (pack === "bids" ? (freelancer ? "Ten more spec bids for the freelancer pool. They never expire." : "Ten more bids your agents can send on your behalf. They never expire.") : "One more marketplace profile your agents can work from.")
-                : trial ? `Full ${plan.name} access today. Pay nothing until ${inDays(trialDays)}, and cancel any time before then.` : `${usd(plan.price)} a month. Cancel anytime.`}
-            </p>
-          </div>
+        <div className="min-w-0 space-y-4">
+          <ol aria-label="Checkout steps" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <li className="flex items-center gap-1.5 text-primary"><span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">1</span>{pack ? "Top-up" : "Plan"}</li>
+            <li aria-hidden className="h-px w-6 bg-border" />
+            <li className="flex items-center gap-1.5"><span className="grid size-5 place-items-center rounded-full bg-muted text-[11px]">2</span>Payment</li>
+            <li aria-hidden className="h-px w-6 bg-border" />
+            <li className="flex items-center gap-1.5"><span className="grid size-5 place-items-center rounded-full bg-muted text-[11px]">3</span>Done</li>
+          </ol>
 
           {!pack && (
-            <Card>
-              <CardContent className="p-4">
-                <p className="mb-3 text-sm font-semibold">Everything in {plan.name}</p>
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {plan.features.map((f) => <li key={f} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-success" />{f}</li>)}
-                </ul>
-                {planId === "plus" && <p className="mt-4 text-xs text-muted-foreground">Want unlimited bids? <Link href="/checkout?plan=pro" className="font-medium text-primary hover:underline">See Pro instead</Link>.</p>}
-              </CardContent>
-            </Card>
+            <div role="tablist" aria-label="Choose a plan" className="inline-flex rounded-full border bg-muted/40 p-1 text-sm">
+              {(["plus", "pro"] as const).map((id) => {
+                const p = plans.find((x) => x.id === id) ?? PLANS.find((x) => x.id === id)!;
+                return (
+                  <Link key={id} role="tab" aria-selected={planId === id} href={`/checkout?plan=${id}`} replace
+                    className={cn("rounded-full px-4 py-1.5 font-medium transition-colors", planId === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                    {p.name} · {usd(p.price)}
+                  </Link>
+                );
+              })}
+            </div>
           )}
 
-          {trial && (
-            <ol className="relative space-y-4 border-l border-primary/30 pl-6">
-              <Step when="Today" title={`${plan.name} unlocks`} body="$0 due. Your agents get everything in the plan right away." active />
-              <Step when={`Before ${inDays(trialDays)}`} title="Change your mind?" body="Cancel from Plan & credits in two taps and you won't be charged anything." />
-              <Step when={inDays(trialDays)} title={`First ${usd(plan.price)} charge`} body="Then monthly. Cancel anytime and keep access to the end of the month you paid for." />
-            </ol>
-          )}
+          <Card>
+            <CardContent className="space-y-5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+                    <Sparkles className="size-3.5" /> {pack ? "One-time top-up" : trial ? `${trialDays}-day free trial` : "Monthly plan"}
+                  </p>
+                  <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+                    {pack ? packInfo!.label : trial ? `Try ${plan.name} free` : `${plan.name} plan`}
+                  </h1>
+                </div>
+                <p className="text-right">
+                  <span className="text-3xl font-bold tabular-nums tracking-tight sm:text-4xl">{usd(price)}</span>
+                  <span className="block text-xs text-muted-foreground">{pack ? "one-time" : "per month"}</span>
+                </p>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {pack ? (pack === "bids" ? (freelancer ? "Ten more spec bids for the freelancer pool. They never expire." : "Ten more bids your agents can send on your behalf. They never expire.") : "One more marketplace profile slot. It never expires.")
+                  : trial ? `Full ${plan.name} access today. Pay nothing until ${inDays(trialDays)}, and cancel any time before then.` : "Cancel anytime."}
+              </p>
+              {!pack && (
+                <>
+                  <ul className="grid gap-x-6 gap-y-2 border-t pt-4 sm:grid-cols-2">
+                    {plan.features.map((f) => <li key={f} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-success" />{f}</li>)}
+                  </ul>
+                  {trial && (
+                    <ol className="grid gap-3 border-t pt-4 sm:grid-cols-3" aria-label="Trial timeline">
+                      <Step when="Today" title={`${plan.name} unlocks`} body="$0 due" active />
+                      <Step when={`Before ${inDays(trialDays)}`} title="Cancel free" body="Two taps in Billing" />
+                      <Step when={inDays(trialDays)} title={`First ${usd(plan.price)}`} body="Then monthly" />
+                    </ol>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         {/* Pay */}
-        <Card className="h-fit md:sticky md:top-6">
+        <Card className="h-fit md:sticky md:top-6 md:mt-0">
           <CardContent className="p-4 sm:p-5">
             {!restored || (user && !config && !failed) ? (
               <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Getting checkout ready…</div>
@@ -189,9 +215,12 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
                       {failed ? "Couldn't reach the server. Check your connection and try again. Nothing was charged." : "Online checkout isn't switched on yet, so nothing can be charged here and no card details are collected."}
                     </p>
                     {config?.simulated && (!pack ? planId === "pro" : true) ? (
-                      <Button variant="outline" className="w-full" disabled={busy} onClick={simulate}>
-                        {busy ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />} Simulate {pack ? "purchase" : "upgrade"} · {DEMO_MODE ? "demo" : "development only"}
-                      </Button>
+                      <div className="rounded-lg border border-dashed p-3" data-testid="dev-simulation">
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Development only</p>
+                        <Button variant="outline" className="w-full" disabled={busy} onClick={simulate}>
+                          {busy ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />} Simulate {pack ? "purchase" : "upgrade"} · {DEMO_MODE ? "demo" : "no charge"}
+                        </Button>
+                      </div>
                     ) : config?.simulated ? (
                       <p className="text-xs text-muted-foreground">Simulation covers Pro and credit packs.</p>
                     ) : null}
@@ -214,10 +243,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
 
 function Step({ when, title, body, active }: { when: string; title: string; body: string; active?: boolean }) {
   return (
-    <li className="relative">
-      <span className={cn("absolute -left-[31px] top-0.5 flex size-4 items-center justify-center rounded-full ring-4 ring-background", active ? "bg-primary" : "bg-muted")}>
-        {active && <Zap className="size-2.5 text-white" />}
-      </span>
+    <li className={cn("rounded-lg border p-3", active && "border-primary/50 bg-primary/5")}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">{when}</p>
       <p className="text-sm font-semibold">{title}</p>
       <p className="text-xs text-muted-foreground">{body}</p>
@@ -256,7 +282,7 @@ export function Shell({ children, back }: { children: React.ReactNode; back?: st
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5" /> <span className="hidden min-[400px]:inline">Secure checkout</span></span>
         </div>
       </header>
-      <main className="relative mx-auto w-full max-w-5xl px-4 pb-16 pt-4">{children}</main>
+      <main className="relative mx-auto w-full max-w-5xl px-4 pb-28 pt-4">{children}</main>
     </div>
   );
 }

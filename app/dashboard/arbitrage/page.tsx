@@ -1,7 +1,7 @@
 "use client";
 import { Network, Users, TrendingDown, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -60,12 +60,12 @@ export default function ArbitragePage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGroup>
         <StatCard label="Active Auctions" value="6" icon={<Network className="size-5" />} href="/dashboard/freelancers" />
         <StatCard label="Avg Freelancers/Spec" value="16" icon={<Users className="size-5" />} hint="10–20 pool" href="/dashboard/freelancers" />
         <StatCard label="Avg Price Drop" value="-27%" icon={<TrendingDown className="size-5" />} hint="blind auction" href="/dashboard/margins" />
         <StatCard label="NDA Shielded" value="100%" icon={<ShieldCheck className="size-5" />} href="/dashboard/security" />
-      </div>
+      </StatGroup>
 
       <Card className="mt-6">
         <CardHeader>

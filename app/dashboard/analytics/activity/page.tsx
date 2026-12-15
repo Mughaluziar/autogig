@@ -1,5 +1,5 @@
 "use client";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { AnalyticsFrame } from "@/components/analytics/frame";
 import { ChartCard, EmptyChart, RankedBars, TrendArea } from "@/components/analytics/charts";
 import { agentMetrics, calendarMetrics, orderMetrics, outreachMetrics } from "@/components/analytics/data";
@@ -14,12 +14,12 @@ export default function ActivityAnalyticsPage() {
         const cal = calendarMetrics(src);
         return (
           <div className="space-y-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatGroup>
               <StatCard label="Agent runs" value={String(a.runs)} hint={`${a.succeeded} succeeded · ${a.failed} failed`} />
               <StatCard label="Agent success rate" value={a.successRate === null ? "—" : `${a.successRate}%`} hint="finished runs only" />
               <StatCard label="Orders in range" value={String(ord.total)} hint={src.ordersAvailable ? `${ord.active} active now` : "connect accounts to track"} href="/dashboard/orders" />
               <StatCard label="Calendar, next 7 days" value={String(cal.upcoming)} hint="Calendar is coming soon" />
-            </div>
+            </StatGroup>
 
             <ChartCard title="Agent runs over time" subtitle="Dry runs excluded" table={{ columns: ["Period", "Runs"], rows: a.series.map((r) => [r.label, r.value]) }}>
               {a.runs ? <TrendArea id="runs" data={a.series} name="runs" height={260} /> : <EmptyChart text="Agent activity will show here once Agent Fleet is available (coming soon)." />}

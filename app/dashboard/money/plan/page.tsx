@@ -8,6 +8,7 @@ import {
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { API_URL, apiCall, apiGet } from "@/lib/api";
@@ -98,7 +99,7 @@ export default function PlanPage() {
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid ? "text-warning" : "")} /> Current plan</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{current?.name ?? planName(plan)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{current?.name ?? planName(plan)}<span className="ml-2 text-sm font-normal text-muted-foreground">{current?.price ? `$${current.price.toFixed(2)}/mo` : "Free"}</span></p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4" />{statusLine()}</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -125,6 +126,13 @@ export default function PlanPage() {
         <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />Couldn&apos;t load billing details. Your plan and credits below are still current.</p>
       )}
 
+      <Tabs defaultValue="usage">
+        <TabsList>
+          <TabsTrigger value="usage">Usage</TabsTrigger>
+          <TabsTrigger value="plans">Plans</TabsTrigger>
+          <TabsTrigger value="history">Billing history</TabsTrigger>
+        </TabsList>
+        <TabsContent value="usage" className="space-y-6">
       {/* Credits */}
       <div className="grid gap-4 sm:grid-cols-2">
         <Meter icon={Zap} label="Bid credits" left={bids} of={plan === "plus" ? 50 : 10} unlimited={isPro}
@@ -158,6 +166,8 @@ export default function PlanPage() {
         </Card>
       )}
 
+        </TabsContent>
+        <TabsContent value="plans">
       {/* Compare */}
       <section aria-labelledby="compare">
         <p id="compare" className="mb-3 text-sm font-semibold">Compare plans</p>
@@ -171,6 +181,8 @@ export default function PlanPage() {
         )}
       </section>
 
+        </TabsContent>
+        <TabsContent value="history">
       {/* History */}
       <Card>
         <CardContent className="p-4 sm:p-5">
@@ -188,6 +200,8 @@ export default function PlanPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

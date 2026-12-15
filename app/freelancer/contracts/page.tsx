@@ -1,11 +1,12 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FolderKanban, MessageSquare, Send } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, MessageSquare } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
-import { StatCard } from "@/components/shared/stat-card";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,15 +47,17 @@ export default function FreelancerContractsPage() {
   return (
     <>
       <PageHeader title="My Contracts" description="Contracts awarded to you through the blind-auction process. Deliver each milestone; your agency reviews it." />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Active Contracts" value={String(active.length)} icon={<FolderKanban className="size-5" />} href="/freelancer/contracts" />
-        <StatCard label="Total Value" value={formatCurrency(contracts.reduce((a, c) => a + (c.value || 0), 0))} icon={<FolderKanban className="size-5" />} href="/freelancer/earnings" />
-        <StatCard label="Awaiting Review" value={String(contracts.reduce((a, c) => a + c.milestones.filter((m) => m.status === "delivered").length, 0))} icon={<Send className="size-5" />} href="/freelancer/contracts" />
-      </div>
-      <div className="mt-6 space-y-4">
+      <SummaryBar items={[
+        { label: "Contract value", value: formatCurrency(contracts.reduce((a, c) => a + (c.value || 0), 0)), hint: `${active.length} active`, href: "/freelancer/earnings" },
+        { label: "Awaiting review", value: String(contracts.reduce((a, c) => a + c.milestones.filter((m) => m.status === "delivered").length, 0)), hint: "milestones delivered" },
+        { label: "To deliver", value: String(contracts.reduce((a, c) => a + c.milestones.filter((m) => m.status === "pending").length, 0)), hint: "milestones open" },
+        { label: "Approved", value: String(contracts.reduce((a, c) => a + c.milestonesDone, 0)), hint: "milestones paid out", tone: "success" },
+      ]} />
+      <div className="mt-5 space-y-4">
         <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
         {!pool.loading && !pool.error && !contracts.length && (
-          <EmptyState title="No contracts yet" description="When an agency awards one of your bids, the contract and its milestones appear here." />
+          <EmptyState title="No contracts yet" description="When an agency awards one of your bids, the contract and its milestones appear here."
+            action={<Button asChild size="sm"><Link href="/freelancer/specs">Browse open specs</Link></Button>} />
         )}
         {contracts.map((c) => (
           <Card key={c.id}>

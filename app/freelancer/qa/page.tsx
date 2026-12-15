@@ -1,7 +1,7 @@
 "use client";
 import { GitPullRequest, CheckCircle2, XCircle, Upload } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -39,11 +39,11 @@ export default function FreelancerQaPage() {
           </Button>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <StatGroup>
         <StatCard label="Submissions" value={String(myRuns.length)} icon={<GitPullRequest className="size-5" />} href="/freelancer/qa" />
         <StatCard label="Passed" value={String(myRuns.filter((r: any) => r.status === "Passed").length)} icon={<CheckCircle2 className="size-5" />} href="/freelancer/contracts" />
         <StatCard label="Failed" value={String(myRuns.filter((r: any) => r.status === "Failed").length)} icon={<XCircle className="size-5" />} href="/freelancer/messages" />
-      </div>
+      </StatGroup>
       <div className="mt-6">
         <DataTable columns={columns} data={myRuns} searchKeys={["contract"]} searchPlaceholder="Search runs..." />
       </div>

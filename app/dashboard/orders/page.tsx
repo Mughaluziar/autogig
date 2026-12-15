@@ -2,7 +2,7 @@
 import * as React from "react";
 import { BadgeCheck, CircleDashed, PackageCheck, RefreshCw, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -108,14 +108,14 @@ export default function OrdersPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <StatGroup className="mb-6">
         <StatCard label="Orders" value={String(data.summary.total)} icon={<PackageCheck className="size-4" />} hint="Matching the filters" />
         <StatCard label="Verified" value={String(s.verified)} icon={<BadgeCheck className="size-4" />}
           hint={value.length ? value.map(([cur, amt]) => formatMoney(amt, cur)).join(" · ") : "Confirmed by the platform"} />
         <StatCard label="Pending" value={String(s.pending)} icon={<CircleDashed className="size-4" />} hint="Awaiting confirmation" />
         <StatCard label="Failed / rejected" value={String(s.failed + s.rejected)} icon={<ShieldAlert className="size-4" />} hint="Needs your attention" />
         <StatCard label="Unverifiable" value={String(s.unverifiable)} icon={<ShieldQuestion className="size-4" />} hint="Confirm on the platform" />
-      </div>
+      </StatGroup>
 
       {failing.length > 0 && (
         <Card className="mb-4 border-destructive/40">

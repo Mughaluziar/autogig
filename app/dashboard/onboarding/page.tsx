@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, FileSignature, Mail, Plus, Receipt, Rocket, Search, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,12 +52,12 @@ export default function OnboardingPage() {
         <FirstRun templates={state.templates.length} />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatGroup>
             <StatCard label="In progress" value={String(rows.filter((r) => r.o.status === "active").length)} hint={`${rows.filter((r) => r.o.status === "active" && r.progress >= 100).length} ready to complete`} />
             <StatCard label="Completed this month" value={String(completed.filter((o) => Date.parse(o.completedAt!) >= monthStart).length)} hint={`${completed.length} all time`} />
             <StatCard label="Avg time to onboard" value={avgDays === null ? "—" : `${avgDays}d`} hint="start to completed" />
             <StatCard label="Deposits waiting" value={String(rows.filter((r) => r.o.status === "active" && r.depositWaiting).length)} hint="invoiced, not paid yet" href="/dashboard/money/invoices" />
-          </div>
+          </StatGroup>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="inline-flex rounded-lg bg-muted p-1">

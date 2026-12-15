@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { ADVANCE_LABELS, usd, type AdvanceStatus } from "@/lib/capital";
 import { SEVERITY_VARIANT, ago, useFetch, type Approval, type AuditEntry, type Flag, type Overview, type Severity } from "@/lib/compliance";
 import { formatDate } from "@/lib/utils";
@@ -20,7 +20,7 @@ export function OverviewPanel({ data, go }: { data: Overview | null; go: (tab: s
   const sev = data.flags.bySeverity;
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGroup className="sm:grid-flow-row sm:grid-cols-4">
         <button type="button" className="text-left" onClick={() => go("approvals")}>
           <StatCard label="Waiting for approval" value={String(data.approvals.open)} icon={<Gavel className="size-4" />}
             hint={data.approvals.awaitingSecond ? `${data.approvals.awaitingSecond} need a second approver` :
@@ -49,7 +49,7 @@ export function OverviewPanel({ data, go }: { data: Overview | null; go: (tab: s
           <StatCard label="Provider operations needing attention" value={String(data.providers.operations.attention)}
             icon={<AlertTriangle className="size-4" />} hint={data.providers.allSimulated ? "all providers simulated" : "live provider selected"} />
         </button>
-      </div>
+      </StatGroup>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">Verification statuses</CardTitle>

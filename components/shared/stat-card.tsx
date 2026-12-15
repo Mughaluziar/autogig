@@ -24,6 +24,7 @@ export function StatCard({
   const up = (trend ?? 0) >= 0;
   const body = (
     <div
+      data-stat
       className={cn(
         "relative overflow-hidden rounded-xl border bg-card px-3.5 py-3",
         href && "group cursor-pointer hover:border-primary/50 hover:bg-accent/40"
@@ -66,4 +67,16 @@ export function StatCard({
     );
   }
   return content;
+}
+
+/** Several StatCards as one unified strip (one panel, hairline dividers) instead of a row of separate boxes. */
+export function StatGroup({ children, className, ...rest }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...rest} data-testid="stat-group" className={cn(
+      "grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-flow-col sm:auto-cols-fr",
+      "[&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1",
+      "[&_[data-stat]]:h-full [&_[data-stat]]:rounded-none [&_[data-stat]]:border-0", className)}>
+      {children}
+    </div>
+  );
 }

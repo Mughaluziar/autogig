@@ -1,4 +1,5 @@
 "use client";
+import { StatGroup } from "@/components/shared/stat-card";
 import * as React from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -37,7 +38,7 @@ export function CreditAdmin() {
       {t && (
         <div className="space-y-6">
           <SimNotice>Treasury figures are demo-ledger balances. They are kept apart from any real company account and must never be reported as real funds.</SimNotice>
-          <section aria-label="Treasury" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatGroup aria-label="Treasury" className="mb-0">
             <Stat label="Contributions" value={usd(t.contributionsCents)} />
             <Stat label="Available" value={usd(t.availableCents)} hint={`${usd(t.committedCents)} committed to open offers`} />
             <Stat label="Outstanding credit" value={usd(t.outstandingCents)} hint={`${t.agreements?.active ?? 0} active · ${t.agreements?.late ?? 0} late`} />
@@ -46,7 +47,7 @@ export function CreditAdmin() {
             <Stat label="Defaults and losses" value={usd(t.lossesCents)} tone={t.lossesCents > 0 ? "bad" : undefined} hint={`${t.agreements?.defaulted ?? 0} defaulted`} />
             <Stat label="Disbursed in total" value={usd(t.disbursedCents)} />
             <Stat label="Ledger check" value={t.ledgerCheck ? "Balanced" : "MISMATCH"} tone={t.ledgerCheck ? "good" : "bad"} hint="Cash and credit agree with the journal" />
-          </section>
+          </StatGroup>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <Link href="/dashboard/treasury" className="text-sm font-medium text-primary underline-offset-4 hover:underline">All-program treasury and reports</Link>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void runJobs()}>{busy && <Loader2 className="animate-spin" />} Run late / default checks</Button>

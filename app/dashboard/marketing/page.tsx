@@ -1,7 +1,7 @@
 "use client";
 import { Megaphone, Mail, Globe, CalendarCheck } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,12 +41,12 @@ export default function MarketingPage() {
         description="B2B direct lead-gen — Clutch/LinkedIn scraping, cold email via n8n, personalized micro-sites, Cal.com booking."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGroup>
         <StatCard label="B2B Leads" value="268" trend={18} icon={<Megaphone className="size-5" />} href="/dashboard/bidding" />
         <StatCard label="Emails Sent" value="1,840" trend={22} icon={<Mail className="size-5" />} href="/dashboard/marketing" />
         <StatCard label="Micro-sites Live" value="86" icon={<Globe className="size-5" />} href="/dashboard/portfolio" />
         <StatCard label="Calls Booked" value="14" trend={6} icon={<CalendarCheck className="size-5" />} href="/dashboard/voice" />
-      </div>
+      </StatGroup>
 
       <Tabs defaultValue="leads" className="mt-6">
         <TabsList>

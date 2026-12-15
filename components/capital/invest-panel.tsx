@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { useToast } from "@/components/ui/toast";
 import { apiCall } from "@/lib/api";
 import { useBankingOverview } from "@/lib/banking";
@@ -18,7 +18,7 @@ export function PoolStats({ pool }: { pool: PoolSummary }) {
   const p = pool.policy;
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatGroup className="mb-4">
         <StatCard label="Pool value" value={usd(pool.navCents)} icon={<Landmark className="size-4" />}
           hint={`${usd(pool.sharePriceCents)} per share`} />
         <StatCard label="Out in early payments" value={usd(pool.outstandingCents)} icon={<ArrowUpFromLine className="size-4" />}
@@ -27,7 +27,7 @@ export function PoolStats({ pool }: { pool: PoolSummary }) {
           hint={`${usd(pool.writtenOffCents)} written off · ${(pool.defaultRate * 100).toFixed(1)}% default rate`} />
         <StatCard label="Protection fund" value={usd(pool.protectionFundCents)} icon={<ShieldCheck className="size-4" />}
           hint={`${usd(pool.protectionPaidCents)} paid in claims`} />
-      </div>
+      </StatGroup>
       <p className="mb-4 text-xs text-muted-foreground">
         Each early payment is up to {pct(p.advanceRateBps)} of a verified fixed-price order, with a flat {pct(p.feeBps)} fee over
         {" "}{p.termDays} days ({p.graceDays}-day grace). Fees split {pct(p.investorShareBps)} to investors, {pct(p.protectionShareBps)} to

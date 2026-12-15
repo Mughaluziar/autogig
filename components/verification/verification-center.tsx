@@ -73,7 +73,7 @@ function LevelStepper({ data }: { data: VerificationState }) {
   );
 }
 
-function CheckCard({ icon, title, description, check, children, extra }: {
+export function CheckCard({ icon, title, description, check, children, extra }: {
   icon: React.ReactNode; title: string; description: string; check: VerificationCheck | null; children?: React.ReactNode;
   extra?: React.ReactNode;
 }) {
@@ -104,7 +104,7 @@ function CheckCard({ icon, title, description, check, children, extra }: {
   );
 }
 
-function useAction(onChanged: () => void) {
+export function useAction(onChanged: () => void) {
   const { toast } = useToast();
   const [busy, setBusy] = React.useState(false);
   const run = async (path: string, body: unknown, success: (data: VerificationCheck) => string) => {
@@ -145,7 +145,7 @@ function IdentityCard({ data, onChanged }: { data: VerificationState; onChanged:
   );
 }
 
-function IdentityDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function IdentityForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [form, setForm] = React.useState({ legalName: "", dateOfBirth: "", country: "US", idType: "passport", idNumber: "" });
   const { busy, run } = useAction(onDone);
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -153,7 +153,7 @@ function IdentityDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
   const valid = form.legalName.trim().length >= 3 && /^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth)
     && /^[A-Z]{2}$/.test(form.country) && form.idNumber.replace(/[\s-]/g, "").length >= 4;
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
       <DialogHeader>
         <DialogTitle>Verify your identity</DialogTitle>
         <DialogDescription>Enter your details exactly as they appear on the document.</DialogDescription>
@@ -190,12 +190,16 @@ function IdentityDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
           {busy && <Loader2 className="animate-spin" />} Submit
         </Button>
       </DialogFooter>
-    </Dialog>
+    </>
   );
 }
 
+function IdentityDialog(props: React.ComponentProps<typeof IdentityForm>) {
+  return <Dialog open onOpenChange={(v) => !v && props.onClose()}><IdentityForm {...props} /></Dialog>;
+}
+
 // ------------------------------------------------------------------------------------------------------ bank account
-function BankCard({ data, bankingHref, onChanged }: { data: VerificationState; bankingHref: string; onChanged: () => void }) {
+export function BankCard({ data, bankingHref, onChanged }: { data: VerificationState; bankingHref: string; onChanged: () => void }) {
   const { busy, run } = useAction(onChanged);
   const [deposits, setDeposits] = React.useState<Record<string, [string, string]>>({});
   return (
@@ -267,14 +271,14 @@ function IncomeCard({ data, onChanged }: { data: VerificationState; onChanged: (
   );
 }
 
-function IncomeDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function IncomeForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [amount, setAmount] = React.useState("");
   const [source, setSource] = React.useState("platform_earnings");
   const [method, setMethod] = React.useState("platform_earnings");
   const { busy, run } = useAction(onDone);
   const cents = toCents(amount);
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
       <DialogHeader>
         <DialogTitle>Verify your income</DialogTitle>
         <DialogDescription>Tell us your yearly income and how to confirm it.</DialogDescription>
@@ -310,8 +314,12 @@ function IncomeDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
           {busy && <Loader2 className="animate-spin" />} Submit
         </Button>
       </DialogFooter>
-    </Dialog>
+    </>
   );
+}
+
+function IncomeDialog(props: React.ComponentProps<typeof IncomeForm>) {
+  return <Dialog open onOpenChange={(v) => !v && props.onClose()}><IncomeForm {...props} /></Dialog>;
 }
 
 // ----------------------------------------------------------------------------------------- background and credit
@@ -340,7 +348,7 @@ function ConsentCheckCard({ kind, data, onChanged }: { kind: "background" | "cre
   );
 }
 
-function ConsentDialog({ kind, onClose, onDone }: { kind: "background" | "credit"; onClose: () => void; onDone: () => void }) {
+export function ConsentForm({ kind, onClose, onDone }: { kind: "background" | "credit"; onClose: () => void; onDone: () => void }) {
   const { toast } = useToast();
   const [disclosure, setDisclosure] = React.useState<Disclosure | null>(null);
   const [agree, setAgree] = React.useState(false);
@@ -355,7 +363,7 @@ function ConsentDialog({ kind, onClose, onDone }: { kind: "background" | "credit
     await run(`/api/verification/${kind}`, {}, () => `${CONSENT_COPY[kind].title} finished`);
   };
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
       <DialogHeader>
         <DialogTitle>{disclosure?.title ?? CONSENT_COPY[kind].title}</DialogTitle>
         <DialogDescription>Read the disclosure, then authorize this one check.</DialogDescription>
@@ -376,8 +384,12 @@ function ConsentDialog({ kind, onClose, onDone }: { kind: "background" | "credit
           {busy && <Loader2 className="animate-spin" />} Authorize and run
         </Button>
       </DialogFooter>
-    </Dialog>
+    </>
   );
+}
+
+function ConsentDialog(props: React.ComponentProps<typeof ConsentForm>) {
+  return <Dialog open onOpenChange={(v) => !v && props.onClose()}><ConsentForm {...props} /></Dialog>;
 }
 
 function SimulatedValues() {

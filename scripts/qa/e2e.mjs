@@ -519,12 +519,33 @@ await guard("messages", "freelancer and agency talk about the contract (UI)", as
 await guard("billing", "freelancer billing and bid credits", async () => {
   const p = pages.bob;
   await p.goto("/freelancer/billing", { waitUntil: "networkidle" }); await p.waitForTimeout(600);
+  await p.getByRole("tab", { name: "Plans" }).click(); await p.waitForTimeout(300);
   const t = await text(p);
-  check("billing", "Billing & Plan shows the current plan, bids left and the freelancer plans", /Current plan/.test(t) && /left/.test(t) && /Unlimited spec bids/.test(t), t.slice(0, 200));
+  check("billing", "Billing & Plan shows the current plan, bids left and the freelancer plans", /Current plan/.test(t) && /Unlimited spec bids/.test(t), t.slice(0, 200));
+  await p.getByRole("tab", { name: "Usage" }).click(); await p.waitForTimeout(300);
+  check("billing", "the Usage tab shows bids left", /left/.test(await text(p)));
   const c = (await api(ctxs.bob, "GET", "/api/pool/bid-credits")).body;
   check("billing", "each spec Bob bid on used one credit from the 10 included", c.enabled && c.used.length >= 1 && c.left === 10 - c.used.filter((u) => u.credit === "spent").length, JSON.stringify(c).slice(0, 200));
   const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
   check("billing", "a freelancer is offered bid packs only (no agency profile slots)", cfg.packs.map((x) => x.id).join() === "bids" && cfg.planPage === "/freelancer/billing");
+});
+
+await guard("billing", "verification and project credit open in place", async () => {
+  const p = pages.bob;
+  await p.goto("/freelancer/earnings", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
+  await p.getByRole("button", { name: /Verify your identity/ }).first().click();
+  await p.getByRole("button", { name: /1\. Identity/ }).waitFor();
+  check("billing", "Verify your identity opens a wizard dialog on Earnings without leaving the page", new URL(p.url()).pathname === "/freelancer/earnings");
+  await p.getByRole("button", { name: /1\. Identity/ }).click();
+  check("billing", "the wizard's identity step shows the full-legal-name form", await p.getByLabel("Full legal name").count() === 1);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await p.getByRole("button", { name: /Project credit/ }).first().click();
+  await p.getByText("Request project credit").waitFor();
+  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity first/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
+  await p.keyboard.press("Escape");
+  const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
+  await p.goto("/checkout?plan=pro", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
+  check("billing", "the checkout simulation control appears only when the server says simulation is allowed", (await p.getByTestId("dev-simulation").count()) === (cfg.simulated && !cfg.live ? 1 : 0), JSON.stringify({ simulated: cfg.simulated, live: cfg.live }));
 });
 
 await guard("roles", "privacy and permissions", async () => {
