@@ -55,7 +55,7 @@ export function CardCountdown({ compact, onDark }: { compact?: boolean; onDark?:
       <div className={cn("grid grid-cols-4", compact ? "gap-1.5" : "gap-2")} role="timer" aria-label={launch ? `Cards launch ${launch}` : "Cards launch countdown"}>
         {cells.map(([label, v]) => (
           <div key={label} className={cn("rounded-lg px-1.5 py-2 text-center", onDark ? "bg-white/10" : "border bg-card")}>
-            <p className={cn("font-extrabold tabular-nums", compact ? "text-lg" : "text-2xl sm:text-3xl", !onDark && "gradient-text")} aria-hidden>
+            <p className={cn("font-extrabold tabular-nums", compact ? "text-lg" : "text-2xl sm:text-3xl", !onDark && "text-primary")} aria-hidden>
               {v == null ? "--" : String(v).padStart(2, "0")}
             </p>
             <p className={cn("text-[10px] uppercase tracking-wider", onDark ? "text-white/60" : "text-muted-foreground")}>{label}</p>
@@ -65,7 +65,7 @@ export function CardCountdown({ compact, onDark }: { compact?: boolean; onDark?:
       {!compact && day != null && (
         <div className="mt-3">
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-gradient-to-r from-primary to-fuchsia-500" style={{ width: `${(day / CARD_COUNTDOWN_DAYS) * 100}%` }} />
+            <div className="h-full rounded-full bg-primary" style={{ width: `${(day / CARD_COUNTDOWN_DAYS) * 100}%` }} />
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">Day {day} of {CARD_COUNTDOWN_DAYS} · planned launch {launch}</p>
         </div>
@@ -80,7 +80,7 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
     <div role={card ? "img" : undefined} aria-label={card ? `Virtual debit card ending ${card.last4}, ${card.status}` : undefined}
       aria-hidden={card ? undefined : true}
       className={cn("relative aspect-[1.586] w-full max-w-xs overflow-hidden rounded-2xl p-4 text-white shadow-2xl ring-1 ring-white/10",
-        kind === "debit" ? "bg-gradient-to-br from-cyan-400 via-primary to-purple-600" : "bg-gradient-to-br from-zinc-900 via-purple-900 to-fuchsia-700",
+        kind === "debit" ? "bg-cyan-400" : "bg-zinc-900",
         off && "grayscale")}>
       <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
       <div className="relative flex h-full flex-col justify-between">
@@ -91,7 +91,7 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-6 w-9 rounded-md bg-gradient-to-br from-amber-200 to-amber-400 opacity-90" />
+          <div className="h-6 w-9 rounded-md bg-amber-200 opacity-90" />
           {card?.status === "frozen" && <span className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold"><Snowflake className="size-3" /> Frozen</span>}
         </div>
         <div>
@@ -213,7 +213,7 @@ function CardPanel({ data, card, refresh, base }: { data: CardOverview; card: De
             <Figure label="Spent today" value={usd(card.spentTodayCents)} hint={`of ${usd(card.dailyLimitCents)} daily limit`} />
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Daily limit used" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-gradient-to-r from-primary to-fuchsia-500" style={{ width: `${usedPct}%` }} />
+            <div className="h-full rounded-full bg-primary" style={{ width: `${usedPct}%` }} />
           </div>
           <div className="flex flex-wrap gap-2">
             {card.status === "active" ? (

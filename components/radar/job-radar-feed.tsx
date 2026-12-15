@@ -60,7 +60,7 @@ export function JobRadarHeader() {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex items-center gap-3">
-        <span className="relative flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-lg shadow-primary/30">
+        <span className="relative flex size-11 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/30">
           <Radar className="size-5" />
           <span className="absolute -right-0.5 -top-0.5 size-2.5 animate-pulse rounded-full bg-success ring-2 ring-background" />
         </span>
@@ -380,7 +380,7 @@ function QuietRadar({ onScan, loading }: { onScan: (q: string) => void; loading:
         <span className="absolute inset-0 animate-[spin_4s_linear_infinite] rounded-full"
           style={{ background: "conic-gradient(from 0deg, hsl(var(--primary) / 0.35), transparent 25%)" }} />
         <span className="absolute inset-0 flex items-center justify-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-lg shadow-primary/30">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/30">
             <Radar className="size-6" />
           </span>
         </span>

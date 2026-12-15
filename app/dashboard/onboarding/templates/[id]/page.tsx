@@ -63,7 +63,7 @@ export default function TemplateEditorPage(props: { params: Promise<{ id: string
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3"><Link href="/dashboard/onboarding/templates"><ArrowLeft className="size-4" /> Templates</Link></Button>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
+          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
           <h1 className="text-xl font-semibold tracking-tight">Edit template</h1>
         </div>
         <div className="flex gap-2">

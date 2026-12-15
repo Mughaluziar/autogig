@@ -83,7 +83,7 @@ export function JobDetail({ id }: { id: string }) {
 
       {/* Header */}
       <header className="panel relative overflow-hidden p-5 md:p-6">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-fuchsia-500 to-cyan-400" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-primary" />
         <div className="flex flex-col gap-5 md:flex-row md:items-start">
           <CompanyAvatar name={listing.company} size={60} className="rounded-2xl" />
           <div className="min-w-0 flex-1">

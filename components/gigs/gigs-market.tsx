@@ -123,8 +123,7 @@ export function GigsMarket() {
   return (
     <div className="space-y-5">
       {/* Marketplace hero */}
-      <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-br from-primary/15 via-fuchsia-500/[0.07] to-cyan-500/10 p-5 md:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-primary/15 p-5 md:p-7">
         <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">Freelance marketplace</p>

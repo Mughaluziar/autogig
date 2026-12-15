@@ -368,7 +368,9 @@ async def _insert_application(user: dict, amount: int, fields: dict, *, product:
         "title": fields["title"], "description": fields["description"], "requested_cents": amount,
         "preferred_installments": fields["installments"], "product": product,
         "status": "submitted", "open": True, "reservation": "none", "offer": None, "decision": None, "settlement": "simulated",
-        "applicant_name": user.get("name", ""), "applicant_email": user.get("email", ""), **(extra or {})})
+        "applicant_name": user.get("name", ""), "applicant_email": user.get("email", ""),
+        **({"contract_id": fields["contract_id"], "contract_title": fields.get("contract_title", "")} if fields.get("contract_id") else {}),
+        **(extra or {})})
 
 
 async def history_signals(user_id: str) -> dict:

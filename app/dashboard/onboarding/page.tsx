@@ -11,6 +11,7 @@ import { SectionNav } from "@/components/security/section-nav";
 import { ProgressRing, StepDots } from "@/components/onboarding/bits";
 import { ONBOARDING_LINKS, progressOf, stepsOf, useDepositLookup, useOnboarding, type ClientOnboarding } from "@/components/onboarding/model";
 import { cn, formatCurrency, formatRelative } from "@/lib/utils";
+import { VerifyNudge } from "@/components/dashboard/next-steps";
 
 const TABS = ["active", "completed", "archived"] as const;
 
@@ -43,6 +44,7 @@ export default function OnboardingPage() {
         actions={<Button asChild variant="gradient"><Link href="/dashboard/onboarding/new"><UserPlus className="size-4" /> Onboard a client</Link></Button>}
       />
       <SectionNav links={ONBOARDING_LINKS} />
+      <VerifyNudge text="Verify your identity before you take client deposits: it is required for payouts and project credit." />
 
       {!ready ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted/60" />)}</div>
@@ -125,7 +127,6 @@ function FirstRun({ templates }: { templates: number }) {
   return (
     <div className="space-y-6">
       <section className="panel relative overflow-hidden p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary/15 blur-3xl" />
         <h2 className="text-xl font-bold">Onboard every client the same, professional way</h2>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Pick a template, add the client, and AutoGig walks you through each step and keeps track of what&apos;s done. You send everything from your own

@@ -39,10 +39,10 @@ export default function WelcomePage() {
   const last = step === steps.length - 1;
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-gradient-to-br from-background via-background to-accent/40 hero-grid">
+    <div className="relative flex min-h-screen flex-col bg-background hero-grid">
       <header className="container flex h-16 items-center justify-between">
         <Link href="/" className="flex items-center gap-2 font-bold">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-white">
             <Bot className="size-5" />
           </span>
           AutoGig
@@ -57,7 +57,7 @@ export default function WelcomePage() {
 
       <div className="container flex flex-1 items-center justify-center py-10">
         <div className="w-full max-w-xl text-center">
-          <div className="mx-auto mb-8 flex size-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-purple-500 text-white shadow-lg">
+          <div className="mx-auto mb-8 flex size-20 items-center justify-center rounded-2xl bg-primary text-white shadow-lg">
             <s.icon className="size-9" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{s.title}</h1>

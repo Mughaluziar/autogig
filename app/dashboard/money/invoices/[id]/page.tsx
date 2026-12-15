@@ -97,7 +97,7 @@ export default function InvoiceDetailPage(props: { params: Promise<{ id: string 
 
       {/* Header */}
       <Card className="overflow-hidden">
-        <div className="h-1 bg-gradient-to-r from-primary via-fuchsia-500 to-cyan-400" />
+        <div className="h-1 bg-primary" />
         <CardContent className="p-4 sm:p-6">
           <div className="flex flex-wrap items-start gap-4">
             <ClientMark name={i.client} className="size-12 text-base" />

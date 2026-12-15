@@ -95,7 +95,7 @@ export function AgentFields({
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
             {(["all", "gig", "job"] as const).map((k) => (
               <button key={k} type="button" onClick={() => onChange({ scanKind: k })}
-                className={cn("rounded-lg py-1.5 text-xs font-medium", a.scanKind === k ? "bg-gradient-to-r from-primary to-purple-500 text-white" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("rounded-lg py-1.5 text-xs font-medium", a.scanKind === k ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground")}>
                 {k === "all" ? "Jobs and gigs" : k === "gig" ? "Freelance gigs" : "Jobs"}
               </button>
             ))}

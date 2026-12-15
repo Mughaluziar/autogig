@@ -82,7 +82,7 @@ export default function PaymentsPage() {
               <Card key={m}>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
-                    <span className={cn("flex size-10 items-center justify-center rounded-xl text-white", m === "crypto" ? "bg-gradient-to-br from-fuchsia-500 to-cyan-400" : "bg-gradient-to-br from-primary to-purple-500")}><info.icon className="size-5" /></span>
+                    <span className={cn("flex size-10 items-center justify-center rounded-xl text-white", m === "crypto" ? "bg-fuchsia-500" : "bg-primary")}><info.icon className="size-5" /></span>
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", on ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{on ? "Live" : "Not switched on"}</span>
                   </div>
                   <p className="mt-3 font-semibold">{info.title}</p>

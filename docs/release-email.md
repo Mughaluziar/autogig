@@ -2,6 +2,23 @@
 
 **Not deployed. Needs the owner's approval.** One code release, then one setting change after delivery is proven.
 
+## Also in the candidate branch `design/mission-control` (based on this release; adds the website redesign)
+* Website redesign: Mission Control dashboards (agency and freelancer), compact cards, flat buttons, one shared plan
+  comparison, redesigned Billing/Plans/Checkout, safe-area and AutoBot spacing, one simulation banner.
+* Prices: Plus $9.99, Pro $19.99 (`backend/app/seed.py`, `backend/app/routers/billing.py`; checkout sends cents rounded
+  from the price). The 10-bid pack stays $9.90. **Backend and website must go out together** so the pages and the
+  checkout agree. Fahim should review the two backend files.
+* Project credit can be requested against a contract (`contractId`): the server accepts only the caller's own active
+  contract and no more than its value; anything else is a 404/422. Older website builds simply omit it.
+* Verification and credit moved from menu pages into workflows (dashboards, contracts, earnings, onboarding, money).
+
+## Release order (after approval)
+1. Fresh verified backup. 2. Merge `design/mission-control` (it contains the email branch). 3. Render: enter
+   `RESEND_API_KEY` and `RESEND_FROM` together, keep `EMAIL_VERIFICATION_REQUIRED=false`, manual deploy of the merge
+   commit. 4. Vercel production deploy of the same commit (website). 5. Delivery test with controlled accounts.
+   6. Set `EMAIL_VERIFICATION_REQUIRED=true`, redeploy the same commit. Rollback: previous Render deploy (d2274f3) and
+   the previous Vercel deployment; set the flag back to false.
+
 ## In this release
 * Branded, responsive emails with a plain-text version: verification, signup code, welcome, password reset, password
   changed, email change and its notice. Every link uses `PUBLIC_SITE_URL` (`https://autogig.com`).

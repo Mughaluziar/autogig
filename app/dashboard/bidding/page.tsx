@@ -335,9 +335,9 @@ function LiveBidding({ platform }: { platform: keyof typeof PLATFORM_CFG }) {
           <div className="flex items-end"><Button onClick={saveBidRules} disabled={rulesSaving}>{rulesSaving ? "Saving…" : "Save limits"}</Button></div>
         </CardContent>
       </Card>}
-      <Card className="border-primary/20 bg-gradient-to-br from-primary/[0.06] to-transparent">
+      <Card className="border-primary/20 bg-primary/[0.06]">
         <CardContent className="flex flex-wrap items-center gap-3 p-4">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-purple-500 text-white"><Radar className="size-5" /></div>
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white"><Radar className="size-5" /></div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">{cfg.name} — live bidding</p>
             <p className="text-xs text-muted-foreground">

@@ -61,7 +61,6 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
       ) : (
         <div className="space-y-5">
           <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
-            <div className="absolute -right-20 -top-20 size-64 rounded-full bg-primary/20 blur-3xl" aria-hidden />
             <p className="relative text-sm text-muted-foreground">Available balance</p>
             <p className="relative mt-1 text-2xl font-semibold tabular-nums tabular-nums tracking-tight sm:text-5xl">
               {usd(data.balances.usdCents + data.balances.usdcCents)}
@@ -115,7 +114,7 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
             <div className="min-w-0 space-y-4">
               {full && (
                 <>
-                  <Link href={`${base}/cards`} className="group block overflow-hidden rounded-xl border bg-gradient-to-br from-zinc-900 via-purple-900 to-fuchsia-800 p-5 text-white">
+                  <Link href={`${base}/cards`} className="group block overflow-hidden rounded-xl border bg-zinc-900 p-5 text-white">
                     <div className="flex items-center justify-between">
                       <p className="flex items-center gap-2 font-semibold"><CreditCard className="size-4" /> AutoGig Cards</p>
                       <span className="text-xs text-white/70 group-hover:text-white">{data.card ? "Manage →" : "Get a card →"}</span>

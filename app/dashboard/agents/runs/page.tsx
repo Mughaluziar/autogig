@@ -62,7 +62,7 @@ function Runs() {
     <>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
+          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
           <h1 className="text-xl font-semibold tracking-tight">Runs</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Every run, step by step. The latest {fleet.runs.length} are kept.</p>
         </div>

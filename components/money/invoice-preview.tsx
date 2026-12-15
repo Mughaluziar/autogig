@@ -31,7 +31,7 @@ export function InvoicePreview({ data, className }: { data: PreviewData; classNa
 
   return (
     <article className={cn("overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl shadow-primary/5", className)} aria-label="Invoice preview">
-      <div className="h-1.5 bg-gradient-to-r from-primary via-fuchsia-500 to-cyan-400" />
+      <div className="h-1.5 bg-primary" />
       <div className="space-y-6 p-4">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">

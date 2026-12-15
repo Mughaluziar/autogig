@@ -28,7 +28,7 @@ export function AgentAvatar({ kind, health, size = "md" }: { kind: AgentKind; he
       className={cn(
         "relative flex shrink-0 items-center justify-center text-white",
         dims,
-        active ? "bg-gradient-to-br from-primary to-fuchsia-500 shadow-[0_0_24px_-6px_hsl(var(--primary)/0.7)]" : "bg-muted text-muted-foreground"
+        active ? "bg-primary shadow-[0_0_24px_-6px_hsl(var(--primary)/0.7)]" : "bg-muted text-muted-foreground"
       )}
     >
       <Icon className={icon} />
@@ -76,7 +76,7 @@ export function AutonomyPicker({
             className={cn(
               "rounded-lg px-2 py-1.5 text-xs font-medium transition-all",
               value === a.id
-                ? "bg-gradient-to-r from-primary to-purple-500 text-white shadow-sm"
+                ? "bg-primary text-white shadow-sm"
                 : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
             )}
           >

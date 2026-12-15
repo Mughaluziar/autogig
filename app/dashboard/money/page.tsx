@@ -13,6 +13,7 @@ import { GoalRing, IncomeAreaChart, IncomeExpenseBars } from "@/components/money
 import { ClientMark, daysUntil, fmtShortDate, money, moneyRound } from "@/components/money/format";
 import { amountDue, effectiveStatus, monthKey, monthlySeries, payableParts, todayStr } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { VerifyNudge } from "@/components/dashboard/next-steps";
 
 export default function MoneyOverviewPage() {
   const { L, openTxn, openGoal, share, linkBusy } = useMoney();
@@ -52,10 +53,9 @@ export default function MoneyOverviewPage() {
 
   return (
     <div className="space-y-6">
+      <VerifyNudge text="Verify your identity so invoices you send can be paid out and you can borrow against projects." />
       {/* ---------- Hero ---------- */}
-      <section className="relative overflow-hidden rounded-xl border bg-card p-5 shadow-[0_20px_60px_-30px_hsl(var(--primary)/0.6)] sm:p-7">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-32 left-10 size-72 rounded-full bg-primary/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-xl border bg-card p-5 sm:p-7">
         <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-end">
           <div className="min-w-0">
             <p className="text-sm font-medium text-muted-foreground">Earned this month</p>
@@ -268,7 +268,7 @@ function MiniStat({ label, value, tone }: { label: string; value: string; tone?:
 function GrowCard({ href, icon: Icon, title, body }: { href: string; icon: any; title: string; body: string }) {
   return (
     <Link href={href} className="group flex items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-primary/5">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white"><Icon className="size-5" /></span>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white"><Icon className="size-5" /></span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-sm font-semibold">{title}<ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{body}</span>

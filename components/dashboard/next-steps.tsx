@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { BadgeCheck, ChevronRight, HandCoins, LifeBuoy, type LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useJourney } from "@/lib/journey";
 import { usd } from "@/lib/capital";
 import { formatDate } from "@/lib/utils";
+import { useVerification } from "@/lib/verification";
 
 type Step = { id: string; href: string; icon: LucideIcon; title: string; sub: string };
 
@@ -17,7 +19,7 @@ type Step = { id: string; href: string; icon: LucideIcon; title: string; sub: st
  * links to, with the real limits and status, never a promise. Status only: no names, documents or numbers.
  * Starting a check or an application still happens on its own page, behind its own access rules and consent.
  */
-export function NextSteps({ base, title = "Get paid faster", only }: {
+export function NextSteps({ base, title, only }: {
   base: "/dashboard" | "/freelancer"; title?: string; only?: ("verification" | "credit" | "protection")[];
 }) {
   const { user } = useAuth();
@@ -57,7 +59,7 @@ export function NextSteps({ base, title = "Get paid faster", only }: {
   if (shown.length === 0) return null;
   return (
     <Card data-testid="next-steps">
-      <CardHeader><CardTitle className="text-sm">{title}</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-sm">{title ?? (shown.some((s) => s.id === "verification") ? "Finish setting up" : "Get paid faster")}</CardTitle></CardHeader>
       <CardContent className="space-y-1.5">
         {shown.map((s) => (
           <Link key={s.id} href={s.href} data-testid={`next-step-${s.id}`} className="flex items-center gap-2.5 rounded-lg border p-2.5 hover:border-primary/50">
@@ -68,5 +70,35 @@ export function NextSteps({ base, title = "Get paid faster", only }: {
         ))}
       </CardContent>
     </Card>
+  );
+}
+
+/** Inline on an active contract: the next funding step for this project, driven by verification state. */
+export function ContractFunding({ id, title }: { id: string; title: string }) {
+  const v = useVerification();
+  if (!API_URL || !v.loaded) return null;
+  const verified = Boolean(v.data?.identityOk);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-xs" data-testid="contract-funding">
+      {verified ? <HandCoins className="size-3.5 text-primary" /> : <BadgeCheck className="size-3.5 text-primary" />}
+      <span className="flex-1 text-muted-foreground">
+        {verified ? <>Need cash before the milestones are approved? Apply for project credit against <b className="font-medium text-foreground">{title}</b>.</>
+          : "Verify your identity to unlock project credit against this contract."}
+      </span>
+      <Link href={verified ? `/freelancer/credit?contract=${encodeURIComponent(id)}` : "/freelancer/verification"} className="font-medium text-primary hover:underline">{verified ? "Apply for credit" : "Verify identity"}</Link>
+    </div>
+  );
+}
+
+/** A one-line identity step shown inside a workflow (onboarding, money) until identity is verified. */
+export function VerifyNudge({ href = "/dashboard/verification", text }: { href?: string; text: string }) {
+  const v = useVerification();
+  if (!API_URL || !v.loaded || v.data?.identityOk) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm" data-testid="verify-nudge">
+      <BadgeCheck className="size-4 text-primary" />
+      <span className="flex-1 text-muted-foreground">{text}</span>
+      <Link href={href} className="font-medium text-primary hover:underline">Verify identity</Link>
+    </div>
   );
 }

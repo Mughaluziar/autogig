@@ -27,7 +27,7 @@ export function VerifyEmailPrompt() {
   return (
     <aside className="flex items-center gap-3 border-b bg-primary/10 px-4 py-2" data-testid="verify-email-prompt">
       <MailCheck className="size-5 shrink-0 text-primary" />
-      <p className="min-w-0 flex-1 text-sm">Verify your email to secure your account and take part in contracts.</p>
+      <p className="min-w-0 flex-1 text-sm">Verify your email to take part in contracts.</p>
       <Button size="sm" variant="gradient" asChild><Link href="/verify-email">Verify</Link></Button>
       <button type="button" aria-label="Dismiss" className="text-muted-foreground hover:text-foreground" onClick={() => setHidden(true)}><X className="size-4" /></button>
     </aside>

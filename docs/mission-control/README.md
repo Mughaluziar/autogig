@@ -61,7 +61,7 @@ pool data in `af96efc` (2026-11-14), and `8317627` (2026-11-14) replaced its pla
 ## The shared version (December 2026)
 
 Both account types now use one layout, `components/dashboard/mission-control.tsx` (`MissionControl`), from the owner's
-`design/mission-control` branch:
+`design/mission-control` branch (in `main` since the 2026-12-15 release):
 
 - a compact hero (`panel aurora`) with a greeting, a status line, hero buttons and a four-KPI **pulse** strip;
 - four **quick actions**;

@@ -11,12 +11,10 @@ import { shortHash } from "@/lib/crypto-pools";
 /** Every crypto-pool screen says plainly that nothing is real. */
 export function PoolsNote() {
   return (
-    <div role="note" className="mb-5 flex gap-2.5 rounded-xl border border-warning/30 bg-warning/[0.07] px-4 py-3 text-xs leading-relaxed sm:text-sm">
+    <div role="note" className="mb-5 flex gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
       <p>
-        <span className="font-semibold">Simulated demonstration.</span> Deposits, withdrawals and payouts are recorded in
-        AutoGig&apos;s ledger, but no USDC is held, received or sent and no blockchain is contacted; transaction hashes and
-        confirmations are simulated. Pool shares are <span className="font-semibold">not bank deposits, not FDIC insured</span> and
+        Pool entries are ledger records: no USDC is held or sent, no blockchain is contacted, and hashes are simulated. Pool shares are <span className="font-semibold">not bank deposits, not FDIC insured</span> and
         can lose value. Payouts come only from income a pool has already realised; nothing is promised or forecast.
       </p>
     </div>
@@ -30,7 +28,7 @@ export function PoolsFrame({ title, description, actions, children }: {
     <div className="min-w-0">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-sky-500 to-primary" />
+          <div className="mb-1.5 h-1 w-10 rounded-full bg-sky-500" />
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
             {title}
             <Badge variant="warning" className="text-[11px]">Simulated</Badge>

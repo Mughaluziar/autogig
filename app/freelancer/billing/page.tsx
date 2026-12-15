@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertCircle, CalendarClock, Check, Crown, ExternalLink, Gavel, Loader2, Receipt, Rocket, Undo2, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadState } from "@/components/shared/load-state";
+import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -131,7 +132,7 @@ export default function FreelancerBillingPage() {
                   <>
                     <p className="text-2xl font-semibold tabular-nums tracking-tight">{isPro ? "Unlimited" : <>{left}<span className="text-base font-medium text-muted-foreground"> left</span></>}</p>
                     <Progress value={isPro ? 100 : Math.min(100, (left / (plan === "plus" ? 50 : 10)) * 100)} className="h-2"
-                      indicatorClassName={!isPro && left <= 2 ? "bg-destructive" : isPro ? "bg-gradient-to-r from-primary to-fuchsia-500" : undefined} />
+                      indicatorClassName={!isPro && left <= 2 ? "bg-destructive" : isPro ? "bg-primary" : undefined} />
                     {!isPro && left === 0 && <p className="text-sm font-medium text-destructive">You&apos;re out of bid credits. Top up or upgrade to keep bidding.</p>}
                     {!isPro && (
                       <Button variant="outline" className="w-full" asChild>
@@ -174,30 +175,7 @@ export default function FreelancerBillingPage() {
           <section aria-labelledby="compare">
             <p id="compare" className="mb-3 text-sm font-semibold">Plans</p>
             {!config && configFailed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reloadConfig()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
-              <div className="grid gap-4 md:grid-cols-3">
-                {plans.map((p) => {
-                  const isCurrent = p.id === plan;
-                  const otherPaid = paid && !isCurrent && p.id !== "free";
-                  return (
-                    <Card key={p.id} className={cn("relative flex flex-col", p.highlight && "border-primary", isCurrent && "ring-2 ring-primary")}>
-                      <CardContent className="flex flex-1 flex-col p-5">
-                        <p className="font-semibold">{p.name}</p>
-                        <p className="text-xs text-muted-foreground">{p.audience}</p>
-                        <p className="mt-3 text-xl font-semibold tabular-nums">{p.price ? formatCurrency(p.price) : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
-                        <ul className="mt-4 flex-1 space-y-2 text-sm">
-                          {p.features.map((f) => <li key={f} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>)}
-                        </ul>
-                        <div className="mt-5">
-                          {isCurrent ? <Button variant="secondary" className="w-full" disabled>Current plan</Button>
-                            : p.id === "free" ? <Button variant="ghost" className="w-full" disabled>{paid ? "Yours again if you cancel" : ""}</Button>
-                              : otherPaid ? <Button variant="outline" className="w-full" disabled={!sub?.canManage || busy === "portal"} onClick={portal}>Switch in billing</Button>
-                                : <Button variant={p.highlight ? "gradient" : "outline"} className="w-full" asChild><Link href={`/checkout?plan=${p.id}`}>{trialAvailable ? "Start free trial" : `Choose ${p.name}`}</Link></Button>}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+              <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal"} trialAvailable={trialAvailable} onSwitch={portal} />
             )}
             {config && !config.live && (
               <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />

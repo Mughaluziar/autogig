@@ -1,7 +1,7 @@
 # Frontend coordination: Project Credit, verification, pricing and the Protection Center
 
-For Zubaid, from the backend side. Date: 2026-12-15. Branch: `feat/protection-benefits-center`, which builds on the
-owner's `design/mission-control`.
+For Zubaid, from the backend side. Date: 2026-12-15, updated 2026-12-16. Branch: `feat/protection-benefits-center`,
+which builds on `main` (the owner's `design/mission-control` is in `main` since the 2026-12-15 release).
 
 ## 1. Project Credit and verification inside the workflow
 
@@ -10,9 +10,12 @@ user journey without weakening security. Three versions of this exist now:
 
 | Where | What | State |
 |---|---|---|
-| `design/mission-control` (owner) | `components/dashboard/next-steps.tsx`, shown on both dashboards and freelancer earnings; nav entries for credit and verification removed | merged into this branch |
+| `design/mission-control` (owner) | `components/dashboard/next-steps.tsx`, shown on both dashboards and freelancer earnings; nav entries for credit and verification removed; `ContractFunding` and `VerifyNudge` (from `useVerification()`) on contracts, money and onboarding | in `main` |
 | `feat/ui-improvements-mascot` (yours, `09b6667`) | `components/shared/inline-credit-strip.tsx`, `components/shared/inline-verification.tsx` on billing, plan and onboarding | not merged |
 | this branch | `NextSteps` reads real status from the server through `useJourney()` (`lib/journey.ts`) | ready |
+
+When this branch merged `main`, `NextSteps` kept the server-driven version and took the owner's "Finish setting up"
+title for while identity is still open. `ContractFunding` and `VerifyNudge` stay as the owner wrote them.
 
 To avoid a fourth version, please use `NextSteps` or `useJourney()` and drop the two static strips. Same props as
 before (`base`), plus `only` to show one step and `title`:
@@ -60,8 +63,9 @@ The client's rule: every subscription price ends in .99 (Plus $9.99, Pro $19.99)
 What to expect when you rebase on this branch:
 
 * **Bids pack:** $9.99 on both branches now, so every price ends in .99.
-* **Yearly toggle:** removed here, because there is no yearly Stripe price, so a yearly figure couldn't be bought. If the
-  client wants yearly billing it needs a Stripe price first, and that price must end in .99 too.
+* **Yearly toggle:** removed here, because there is no yearly Stripe price, so a yearly figure couldn't be bought. `main`
+  shows it again ($7.99 and $15.99 "billed yearly", page only); this branch removes it when it merges `main`, pending the
+  owner's confirmation. If the client wants yearly billing it needs a Stripe price first, and that price must end in .99 too.
 * `PRO_PLAN` in `backend/app/routers/billing.py` is gone (the Pro price comes from the plan list).
 * Files both branches change: `app/(marketing)/pricing/page.tsx`, `app/dashboard/money/plan/page.tsx`,
   `app/freelancer/billing/page.tsx`, `components/checkout/billing.ts`, `lib/landing.ts`, `lib/mock-data.ts`,

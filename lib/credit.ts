@@ -40,7 +40,7 @@ export function fileToBase64(file: File): Promise<string> {
 
 export type AppStatus = "submitted" | "offered" | "declined" | "accepted" | "rejected" | "withdrawn" | "expired";
 export type CreditApplication = {
-  id: string; title: string; description: string; requestedCents: number; preferredInstallments: number;
+  id: string; title: string; contractId?: string; contractTitle?: string; description: string; requestedCents: number; preferredInstallments: number;
   documents: CreditDocument[]; status: AppStatus; offer: Offer | null; createdAt: string;
   decision: { note?: string; at?: string } | null; applicantId?: string; applicantEmail?: string; applicantName?: string;
   signals?: NonNullable<Offer["signals"]>;

@@ -106,7 +106,7 @@ function Option({ active, onClick, icon, tone, title, sub, price, badge }: {
         active ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-accent/50"
       )}
     >
-      {badge && <span className="absolute -top-2 right-3 rounded-full bg-gradient-to-r from-primary to-fuchsia-500 px-2 py-0.5 text-[10px] font-semibold text-white">{badge}</span>}
+      {badge && <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-white">{badge}</span>}
       <div className="flex min-w-0 items-center gap-3">
         <div className={cn("shrink-0 rounded-lg p-2", tone === "warning" ? "bg-warning/10 text-warning" : "bg-primary/10 text-primary")}>{icon}</div>
         <div className="min-w-0">

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { apiCall, apiUrl } from "@/lib/api";
+import { apiCall, apiGet, apiUrl } from "@/lib/api";
 import { newIdempotencyKey, pct, toCents, usd } from "@/lib/capital";
 import { AGREEMENT_LABELS, APP_LABELS, DOC_ACCEPT, MAX_DOCS, MAX_DOC_BYTES, documentUrl, fileToBase64, useCredit, type CreditAgreement, type CreditApplication, type CreditOverview } from "@/lib/credit";
 import { Gate, SimNotice, Stat, dateOnly } from "@/components/credit/common";
@@ -59,18 +59,32 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
   const [installments, setInstallments] = React.useState("3");
   const [files, setFiles] = React.useState<File[]>([]);
   const [busy, setBusy] = React.useState(false);
+  // Arriving from a contract ("?contract=<id>"): the server only honours it for the caller's own active contract.
+  const [contract, setContract] = React.useState<{ id: string; title: string; value: number } | null>(null);
+  React.useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("contract");
+    if (!id) return;
+    void apiGet<{ id: string; title: string; value: number; status: string }[]>("/api/pool/my-contracts").then((rows) => {
+      const found = (rows ?? []).find((r) => r.id === id && r.status === "active");
+      if (!found) return;
+      setContract({ id: found.id, title: found.title, value: found.value });
+      setTitle((t) => t || `Credit for ${found.title}`.slice(0, 120));
+    });
+  }, []);
   const cents = toCents(amount);
   const open = applications.some((a) => a.status === "submitted" || a.status === "offered") || agreements.some((a) => a.status === "active" || a.status === "late");
   const rangeOk = cents != null && cents >= limits.minRequestCents && cents <= limits.maxRequestCents;
   const fileProblem = files.find((f) => f.size > MAX_DOC_BYTES || f.size === 0 || !["application/pdf", "image/png", "image/jpeg"].includes(f.type));
   const docsOk = !fileProblem && files.length <= MAX_DOCS;
-  const valid = title.trim().length >= 3 && description.trim().length >= 20 && rangeOk && docsOk;
+  const withinContract = !contract || (cents != null && cents <= Math.round(contract.value * 100));
+  const valid = withinContract && title.trim().length >= 3 && description.trim().length >= 20 && rangeOk && docsOk;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     const res = await apiCall<Detail & { id?: string }>("/api/credit/applications", {
       title: title.trim(), description: description.trim(), requestedCents: cents, installments: Number(installments),
+      ...(contract ? { contractId: contract.id } : {}),
     });
     if (!res || res.status >= 400 || !res.data.id) { setBusy(false); return toast({ title: "Application not sent", description: message(res) }); }
     const failed: string[] = [];
@@ -107,6 +121,11 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
           <p className="text-sm text-muted-foreground">You already have an open application or an unpaid agreement. Finish it before applying again.</p>
         ) : (
           <form onSubmit={(e) => void submit(e)} className="space-y-4" aria-label="Credit application">
+            {contract && (
+              <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm" data-testid="credit-contract">
+                Against your contract <b>{contract.title}</b> · worth {usd(Math.round(contract.value * 100))}. You can request up to its value.
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="credit-title">Project title</Label>
               <Input id="credit-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} required />
