@@ -150,7 +150,7 @@ export default function ReferPage() {
             )}
             {expired && (
               <Button className="mt-5 w-full" variant="gradient" asChild>
-                <Link href="/checkout?plan=pro">Upgrade to Pro — $19/mo</Link>
+                <Link href="/checkout?plan=pro">Upgrade to Pro — $19.99/mo</Link>
               </Button>
             )}
           </CardContent>

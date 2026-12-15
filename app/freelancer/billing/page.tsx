@@ -87,11 +87,11 @@ export default function FreelancerBillingPage() {
       {mon && (
         <div className="space-y-6">
           {/* Current plan */}
-          <section className={cn("relative overflow-hidden rounded-2xl border p-5 sm:p-6", paid ? "border-primary/40 bg-gradient-to-br from-primary/20 via-card to-card" : "bg-card")} data-testid="current-plan">
+          <section className={cn("relative overflow-hidden rounded-xl border p-4", paid ? "border-primary/40 bg-card" : "bg-card")} data-testid="current-plan">
             <div className="flex flex-col gap-4 md:flex-row md:items-center">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid && "text-warning")} /> Current plan</p>
-                <p className="mt-1 text-3xl font-extrabold tracking-tight">{current?.name ?? planName(plan)}</p>
+                <p className="mt-1 text-xl font-semibold tracking-tight">{current?.name ?? planName(plan)}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4 shrink-0" />{statusLine()}</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -128,7 +128,7 @@ export default function FreelancerBillingPage() {
               <CardContent className="space-y-4">
                 {creditsOn && (
                   <>
-                    <p className="text-4xl font-extrabold tracking-tight">{isPro ? "Unlimited" : <>{left}<span className="text-base font-medium text-muted-foreground"> left</span></>}</p>
+                    <p className="text-2xl font-semibold tabular-nums tracking-tight">{isPro ? "Unlimited" : <>{left}<span className="text-base font-medium text-muted-foreground"> left</span></>}</p>
                     <Progress value={isPro ? 100 : Math.min(100, (left / (plan === "plus" ? 50 : 10)) * 100)} className="h-2"
                       indicatorClassName={!isPro && left <= 2 ? "bg-destructive" : isPro ? "bg-gradient-to-r from-primary to-fuchsia-500" : undefined} />
                     {!isPro && left === 0 && <p className="text-sm font-medium text-destructive">You&apos;re out of bid credits. Top up or upgrade to keep bidding.</p>}
@@ -182,7 +182,7 @@ export default function FreelancerBillingPage() {
                       <CardContent className="flex flex-1 flex-col p-5">
                         <p className="font-semibold">{p.name}</p>
                         <p className="text-xs text-muted-foreground">{p.audience}</p>
-                        <p className="mt-3 text-3xl font-extrabold">{p.price ? `$${p.price}` : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
+                        <p className="mt-3 text-xl font-semibold">{p.price ? `$${p.price}` : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
                         <ul className="mt-4 flex-1 space-y-2 text-sm">
                           {p.features.map((f) => <li key={f} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>)}
                         </ul>

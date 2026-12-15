@@ -127,7 +127,7 @@ function Form({
             ["revenue_share", PieChart, "Revenue sharing", `Investors receive a set % of your verified revenue for a set period, capped at ${policy.revCapBps / 10_000}× what they put in.`],
           ] as const).map(([k, Icon, label, desc]) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
-              className={cn("rounded-2xl border p-4 text-left transition-colors", kind === k ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "hover:border-primary/40")}>
+              className={cn("rounded-xl border p-4 text-left transition-colors", kind === k ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "hover:border-primary/40")}>
               <Icon className="size-5 text-primary" />
               <p className="mt-2 font-semibold">{label}</p>
               <p className="mt-1 text-xs text-muted-foreground">{desc}</p>

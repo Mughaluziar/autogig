@@ -23,7 +23,7 @@ export function BankAccountsView({ base, full }: { base: string; full: boolean }
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-3">
             {accounts.length === 0 && !adding && (
-              <div className="flex flex-col items-center rounded-2xl border border-dashed p-10 text-center">
+              <div className="flex flex-col items-center rounded-xl border border-dashed p-10 text-center">
                 <span className="mb-3 rounded-full bg-primary/10 p-3 text-primary"><Landmark className="size-6" /></span>
                 <h3 className="font-semibold">No bank linked yet</h3>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">Link an account to fund investments, repay agreements and cash out.</p>

@@ -1,14 +1,16 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Gavel, Inbox, Mail, ShieldCheck, Workflow } from "lucide-react";
+import { Briefcase, CircleDollarSign, FileText, Gavel, Mail, MessagesSquare, Plus, Radar, ScrollText, Users, Workflow, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
+import { NextSteps } from "@/components/dashboard/next-steps";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/api";
 import { usePool, type PoolContract, type PoolEarning, type PoolSpec } from "@/lib/pool";
@@ -18,24 +20,14 @@ type Lead = { id: string; title: string; status: string; budget?: string; receiv
 type AutoJob = { id: string; title: string; platform: string; status: string; updatedAt: string };
 type AuditRow = { id?: string; agent: string; action: string; status: string; time?: string; created_at?: string };
 
-function Tile({ label, value, hint, href }: { label: string; value: React.ReactNode; hint: string; href: string }) {
-  return (
-    <Link href={href} className="group block rounded-xl border bg-card p-4 transition-colors hover:border-primary/50">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1.5 text-2xl font-bold tabular-nums">{value}</p>
-      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-        {hint} <ArrowRight className="size-3 opacity-0 transition-opacity group-hover:opacity-100" />
-      </p>
-    </Link>
-  );
-}
+const Row = ({ href, title, sub, right }: { href: string; title: string; sub?: string; right?: React.ReactNode }) => (
+  <Link href={href} className="flex items-center justify-between gap-3 border-b px-3 py-2.5 text-sm last:border-0 hover:bg-accent/40">
+    <span className="min-w-0"><span className="block truncate font-medium">{title}</span>{sub && <span className="block truncate text-xs text-muted-foreground">{sub}</span>}</span>
+    {right}
+  </Link>
+);
 
-/**
- * Agency home. Every number here comes from the signed-in account's own records
- * (freelancer pool, Upwork alert emails, automation jobs, audit log). Nothing is
- * estimated: with no activity the tiles read 0, and revenue/margin/win-rate
- * figures are left out until there is a real source for them.
- */
+/** Agency Mission Control. Every number comes from this account's own records; nothing is estimated. */
 export default function CommandCenter() {
   const { user } = useAuth();
   const specs = usePool<PoolSpec[]>("/api/pool/admin/specs");
@@ -45,134 +37,69 @@ export default function CommandCenter() {
   const jobs = usePool<AutoJob[]>("/api/automation/jobs");
   const audit = usePool<AuditRow[]>("/api/audit-log");
   const sources = [specs, contracts, earnings, leads, jobs, audit];
-  const loading = sources.some((s) => s.loading);
+  const loading = sources.some((s) => s.loading) && !sources.every((s) => s.data);
   const error = sources.find((s) => s.error)?.error ?? "";
-  const reloadAll = () => sources.forEach((s) => s.reload());
 
   const firstName = (user?.name ?? "there").split(" ")[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   const openSpecs = (specs.data ?? []).filter((s) => s.status === "open");
-  const bidsToReview = openSpecs.reduce((n, s) => n + (s.bidsIn ?? 0), 0);
-  const activeContracts = (contracts.data ?? []).filter((c) => c.status === "active");
+  const bidsIn = openSpecs.reduce((n, s) => n + (s.bidsIn ?? 0), 0);
+  const active = (contracts.data ?? []).filter((c) => c.status === "active");
   const toReview = (contracts.data ?? []).flatMap((c) => c.milestones.filter((m) => m.status === "delivered").map((m) => ({ c, m })));
   const newLeads = (leads.data?.leads ?? []).filter((l) => l.status === "new");
   const waiting = (jobs.data ?? []).filter((j) => j.status === "needs_approval");
-  const recent = (audit.data ?? []).slice(0, 6);
+  const recent = (audit.data ?? []).slice(0, 8);
 
   if (!API_URL) {
-    return (
-      <>
-        <PageHeader title="Dashboard" description="Connect the app to its API to see your workspace." />
-        <EmptyState title="No server connected" description="This build has no backend, so there is no account data to show." />
-      </>
-    );
+    return (<><PageHeader title="Dashboard" description="Connect the app to its API to see your workspace." /><EmptyState title="No server connected" description="This build has no backend, so there is no account data to show." /></>);
   }
+  if (error || loading) return <LoadState loading={loading} error={error} onRetry={() => sources.forEach((s) => s.reload())} />;
+
+  const queue: QueueItem[] = [
+    ...toReview.slice(0, 4).map(({ c, m }) => ({ id: `m${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · review ${formatCurrency(m.amount)}`, href: "/dashboard/pool", cta: "Review", tone: "bg-warning/15 text-warning" })),
+    ...openSpecs.filter((s) => s.bidsIn > 0).slice(0, 3).map((s) => ({ id: `s${s.id}`, icon: Gavel, title: s.title, sub: `${s.bidsIn} bid${s.bidsIn === 1 ? "" : "s"} awaiting your decision`, href: "/dashboard/pool", cta: "Compare" })),
+    ...waiting.slice(0, 3).map((j) => ({ id: `j${j.id}`, icon: Zap, title: j.title || "Automation job", sub: `${j.platform} · needs approval`, href: "/dashboard/automation", cta: "Approve" })),
+  ];
 
   return (
-    <>
-      <PageHeader
-        title={`${greeting}, ${firstName}`}
-        description="What needs your attention across the freelancer pool, Upwork alerts and automation."
-        actions={<Button asChild variant="outline"><Link href="/dashboard/pool">Open freelancer pool</Link></Button>}
-      />
-      <LoadState loading={loading && !sources.every((s) => s.data)} error={error} onRetry={reloadAll} />
-
-      {!error && !(loading && !sources.every((s) => s.data)) && (
-        <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <Tile label="Open specs" value={openSpecs.length} hint="Broadcast to the pool" href="/dashboard/pool" />
-            <Tile label="Bids to review" value={bidsToReview} hint="Blind bids awaiting award" href="/dashboard/pool" />
-            <Tile label="Active contracts" value={activeContracts.length} hint="Awarded and in progress" href="/dashboard/pool" />
-            <Tile label="Milestones to approve" value={toReview.length} hint="Delivered by freelancers" href="/dashboard/pool" />
-            <Tile label="Owed to freelancers" value={formatCurrency(earnings.data?.owed ?? 0)} hint="Approved, not yet marked paid" href="/dashboard/pool" />
-            <Tile label="New Upwork leads" value={newLeads.length} hint="From your alert emails" href="/dashboard/gigs" />
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-base"><Gavel className="size-4 text-primary" /> Needs your decision</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {toReview.slice(0, 5).map(({ c, m }) => (
-                  <Link key={`${c.id}-${m.id}`} href="/dashboard/pool" className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm hover:border-primary/50">
-                    <span className="min-w-0"><span className="block truncate font-medium">{m.title}</span><span className="block truncate text-xs text-muted-foreground">{c.title} · {c.freelancerName}</span></span>
-                    <Badge variant="warning">Review {formatCurrency(m.amount)}</Badge>
-                  </Link>
-                ))}
-                {waiting.slice(0, 3).map((j) => (
-                  <Link key={j.id} href="/dashboard/automation" className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm hover:border-primary/50">
-                    <span className="min-w-0"><span className="block truncate font-medium">{j.title || "Automation job"}</span><span className="block truncate text-xs text-muted-foreground">{j.platform || "all platforms"}</span></span>
-                    <Badge variant="warning">Approve</Badge>
-                  </Link>
-                ))}
-                {toReview.length === 0 && waiting.length === 0 && (
-                  <p className="py-6 text-center text-sm text-muted-foreground">Nothing is waiting on you.</p>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-base"><Mail className="size-4 text-primary" /> Latest Upwork leads</CardTitle>
-                <Button asChild variant="ghost" size="sm"><Link href="/dashboard/gigs">All gigs</Link></Button>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {newLeads.slice(0, 5).map((l) => (
-                  <Link key={l.id} href="/dashboard/gigs" className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm hover:border-primary/50">
-                    <span className="min-w-0 truncate font-medium">{l.title}</span>
-                    {l.budget && <span className="shrink-0 text-xs text-muted-foreground">{l.budget}</span>}
-                  </Link>
-                ))}
-                {newLeads.length === 0 && (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    No new leads. Forward your Upwork job-alert emails to your AutoGig address, or paste one on the Gigs page. You review each lead and submit proposals yourself.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="size-4 text-primary" /> Recent activity</CardTitle></CardHeader>
-              <CardContent>
-                {recent.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">No activity recorded yet.</p>
-                ) : (
-                  <ul className="divide-y">
-                    {recent.map((r, i) => (
-                      <li key={r.id ?? i} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                        <span className="min-w-0"><span className="font-medium">{r.agent}</span> <span className="text-muted-foreground">{r.action}</span></span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          <StatusBadge status={r.status} />
-                          <span className="hidden text-xs text-muted-foreground sm:inline">{formatRelative(r.time ?? r.created_at)}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Workflow className="size-4 text-primary" /> Coming soon</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="flex items-start gap-3 rounded-lg border border-dashed p-3">
-                  <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  <div><p className="font-medium">Calendar</p><p className="text-xs text-muted-foreground">Milestone deadlines and meetings in one view. Not built yet.</p></div>
-                </div>
-                <div className="flex items-start gap-3 rounded-lg border border-dashed p-3">
-                  <Inbox className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  <div><p className="font-medium">Revenue and margin reporting</p><p className="text-xs text-muted-foreground">Shown only once there is real invoiced revenue to report on.</p></div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
-    </>
+    <MissionControl
+      greeting={`${greeting}, ${firstName}`}
+      subtitle={`${active.length} active contract${active.length === 1 ? "" : "s"} · ${queue.length} need${queue.length === 1 ? "s" : ""} attention`}
+      actions={<Button asChild size="sm" variant="gradient"><Link href="/dashboard/pool"><Plus className="size-4" /> Post a spec</Link></Button>}
+      pulse={[
+        { label: "Open specs", value: String(openSpecs.length), hint: `${bidsIn} bids in`, icon: Gavel, href: "/dashboard/pool" },
+        { label: "Active contracts", value: String(active.length), icon: Briefcase, href: "/dashboard/pool" },
+        { label: "To approve", value: String(toReview.length), hint: "delivered milestones", icon: FileText, href: "/dashboard/pool" },
+        { label: "Owed to freelancers", value: formatCurrency(earnings.data?.owed ?? 0), icon: CircleDollarSign, href: "/dashboard/pool" },
+      ]}
+      quick={[
+        { label: "Freelancer pool", sub: "Specs, bids, messages", href: "/dashboard/pool", icon: Users, tone: "bg-primary/15 text-primary" },
+        { label: "Job Radar", sub: "Find matching work", href: "/dashboard/job-radar", icon: Radar, tone: "bg-cyan-500/15 text-cyan-500" },
+        { label: "Gigs", sub: `${newLeads.length} new lead${newLeads.length === 1 ? "" : "s"}`, href: "/dashboard/gigs", icon: Mail, tone: "bg-fuchsia-500/15 text-fuchsia-500" },
+        { label: "Automation", sub: "Approval-gated jobs", href: "/dashboard/automation", icon: Workflow, tone: "bg-success/15 text-success" },
+      ]}
+      queue={queue}
+      rail={<NextSteps base="/dashboard" />}
+      tabs={[
+        { id: "work", label: "Work", icon: Briefcase, content: active.length === 0
+          ? <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">No active contracts. Post a spec, compare blind bids, then award one.</CardContent></Card>
+          : <Card><CardContent className="p-0">{active.slice(0, 6).map((c) => (
+              <div key={c.id} className="border-b px-3 py-2.5 last:border-0">
+                <div className="flex items-center justify-between gap-3"><p className="truncate text-sm font-medium">{c.title}</p><span className="text-sm font-semibold tabular-nums">{formatCurrency(c.value)}</span></div>
+                <div className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground"><span>{c.freelancerName} · {c.milestonesDone}/{c.milestonesTotal} milestones</span><StatusBadge status={c.status} /></div>
+                <Progress value={(c.milestonesDone / Math.max(c.milestonesTotal, 1)) * 100} className="mt-2 h-1" />
+              </div>))}</CardContent></Card> },
+        { id: "leads", label: "Leads", icon: MessagesSquare, badge: newLeads.length || undefined, content: <Card><CardContent className="p-0">
+          {newLeads.slice(0, 8).map((l) => <Row key={l.id} href="/dashboard/gigs" title={l.title} right={l.budget ? <span className="shrink-0 text-xs text-muted-foreground">{l.budget}</span> : undefined} />)}
+          {newLeads.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No new leads. Forward your Upwork job-alert emails to your AutoGig address, or paste one on the Gigs page. You review each lead and submit proposals yourself.</p>}
+        </CardContent></Card> },
+        { id: "activity", label: "Activity", icon: ScrollText, content: <Card><CardContent className="p-0">
+          {recent.map((r, i) => <div key={r.id ?? i} className="flex items-center justify-between gap-3 border-b px-3 py-2 text-sm last:border-0"><span className="min-w-0 truncate"><span className="font-medium">{r.agent}</span> <span className="text-muted-foreground">{r.action}</span></span><span className="flex shrink-0 items-center gap-2"><StatusBadge status={r.status} /><span className="hidden text-xs text-muted-foreground sm:inline">{formatRelative(r.time ?? r.created_at)}</span></span></div>)}
+          {recent.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No activity recorded yet.</p>}
+        </CardContent></Card> },
+      ]}
+    />
   );
 }

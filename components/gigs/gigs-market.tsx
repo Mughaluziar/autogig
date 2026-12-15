@@ -123,12 +123,12 @@ export function GigsMarket() {
   return (
     <div className="space-y-5">
       {/* Marketplace hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-fuchsia-500/[0.07] to-cyan-500/10 p-5 md:p-7">
+      <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-br from-primary/15 via-fuchsia-500/[0.07] to-cyan-500/10 p-5 md:p-7">
         <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary/20 blur-3xl" />
         <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">Freelance marketplace</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight md:text-4xl">Find your next paid gig</h1>
+            <h1 className="mt-1 text-xl font-semibold tracking-tight md:text-4xl">Find your next paid gig</h1>
             <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
               Paid projects from freelance marketplaces that allow it, matched to what you do. Bid with an AI-drafted proposal in minutes.
             </p>
@@ -215,7 +215,7 @@ export function GigsMarket() {
           </div>
 
           {visible.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center">
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center">
               <p className="font-medium">No gigs match these filters</p>
               <Button variant="outline" size="sm" onClick={reset}><RotateCcw /> Clear filters</Button>
             </div>
@@ -251,7 +251,7 @@ function EmptyMarket({ onScan }: { onScan: (q: string) => void }) {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {CATEGORIES.map((c, i) => (
         <button key={c.label} onClick={() => onScan(c.q)}
-          className="group flex items-center gap-3 rounded-2xl border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/50">
+          className="group flex items-center gap-3 rounded-xl border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/50">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-white"
             style={{ background: `linear-gradient(135deg, hsl(${(265 + i * 28) % 360} 75% 58%), hsl(${(300 + i * 28) % 360} 70% 48%))` }}>
             <Briefcase className="size-4" />
@@ -272,7 +272,7 @@ function EmptyMarket({ onScan }: { onScan: (q: string) => void }) {
 /** Selling your own gig lives on the Accounts page; keep it one tap away. */
 function SellCard() {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-dashed p-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-xl border border-dashed p-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Wand2 className="size-5" /></span>
         <div className="min-w-0">

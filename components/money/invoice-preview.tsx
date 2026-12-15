@@ -30,9 +30,9 @@ export function InvoicePreview({ data, className }: { data: PreviewData; classNa
   const schedule = (data.milestones ?? []).filter((m) => m.title.trim() || m.amount);
 
   return (
-    <article className={cn("overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-xl shadow-primary/5", className)} aria-label="Invoice preview">
+    <article className={cn("overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl shadow-primary/5", className)} aria-label="Invoice preview">
       <div className="h-1.5 bg-gradient-to-r from-primary via-fuchsia-500 to-cyan-400" />
-      <div className="space-y-6 p-5 sm:p-7">
+      <div className="space-y-6 p-4">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">Invoice</p>

@@ -28,9 +28,9 @@ export function CryptoView({ base, full }: { base: string; full: boolean }) {
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load your wallet. Refresh to try again.</p>
       ) : (
         <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-sky-500/20 via-primary/10 to-transparent p-5 sm:p-6">
+          <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
             <p className="text-sm text-muted-foreground">USDC balance</p>
-            <p className="mt-1 text-4xl font-extrabold tabular-nums tracking-tight">{usd(data.balances.usdcCents)}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tabular-nums tracking-tight">{usd(data.balances.usdcCents)}</p>
             <p className="mt-1 text-xs text-muted-foreground">{data.limits.network} · 1 USDC is shown as $1.00</p>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <Button asChild><Link href={`${base}/transfers?kind=crypto_receive`}><Download /> Receive</Link></Button>

@@ -110,7 +110,7 @@ export function CardsView({ base }: { base: string }) {
       description="A virtual debit card on your AutoGig USD balance, and a credit card with limits informed by your platform earnings.">
       <div className="space-y-5">
         <DebitCardManager base={base} />
-        <section className="panel p-5 sm:p-6">
+        <section className="panel p-4">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">Credit card waitlist</p>
@@ -414,7 +414,7 @@ function DebitWaitlist({ email: initial, name }: { email: string; name: string }
     setMsg(r.demo ? "Demo mode: nothing was sent." : r.already ? "You're already on the list." : "You're on the list. We'll email you on launch day.");
   };
   return (
-    <section className="panel flex flex-col gap-4 p-5 sm:p-6">
+    <section className="panel flex flex-col gap-4 p-4">
       <CardArt kind="debit" />
       <div>
         <h3 className="text-lg font-bold">AutoGig Debit (physical card)</h3>
@@ -481,7 +481,7 @@ function CreditCard_({ email: initial, name }: { email: string; name: string }) 
   };
 
   return (
-    <section className="panel flex flex-col gap-4 p-5 sm:p-6">
+    <section className="panel flex flex-col gap-4 p-4">
       <CardArt kind="credit" />
       <div>
         <h3 className="flex items-center gap-2 text-lg font-bold">AutoGig Credit <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">Personalized</span></h3>

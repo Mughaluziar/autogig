@@ -144,7 +144,7 @@ export function GigApply({ id }: { id: string }) {
         <ArrowLeft className="size-4 shrink-0" /> <span className="truncate">{listing.title}</span>
       </Link>
 
-      <header className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-fuchsia-500/10 p-5">
+      <header className="rounded-xl border border-primary/20 bg-card p-5">
         <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <span className={cn("size-2 rounded-full", platformDot(listing.source))} /> {listing.source}
           {sent && <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">Bid sent</span>}

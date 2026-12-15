@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
-import { Wallet, FileText, CheckCircle2, Gavel, ArrowRight } from "lucide-react";
-import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, User, TrendingUp } from "lucide-react";
+import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
+import { Progress } from "@/components/ui/progress";
+import { NextSteps } from "@/components/dashboard/next-steps";
+import { useAuth } from "@/lib/auth";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SimpleLineChart } from "@/components/charts/charts";
@@ -32,92 +34,57 @@ export default function FreelancerDashboard() {
   const monthEarnings = API_URL ? earningsPool.data?.summary.thisMonth ?? 0 : freelancerEarnings[freelancerEarnings.length - 1]?.amount ?? 0;
   const failed = specsPool.error || contractsPool.error || bidsPool.error || earningsPool.error;
   const loading = specsPool.loading || contractsPool.loading || bidsPool.loading || earningsPool.loading;
+  const { user } = useAuth();
+  const firstName = (user?.name ?? "there").split(" ")[0];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const live = freelancerMyBids.filter((b: any) => b.status === "submitted");
+  const rework = freelancerContracts.flatMap((c: any) => (c.milestones ?? []).filter((m: any) => m.status === "rejected").map((m: any) => ({ c, m })));
+  const queue: QueueItem[] = [
+    ...rework.slice(0, 3).map(({ c, m }: any) => ({ id: `r${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · sent back${m.rejectionNote ? `: ${m.rejectionNote}` : ""}`, href: "/freelancer/contracts", cta: "Open", tone: "bg-warning/15 text-warning" })),
+    ...freelancerContracts.filter((c: any) => c.milestonesDone < c.milestonesTotal).slice(0, 3).map((c: any) => ({ id: `c${c.id}`, icon: Briefcase, title: c.title, sub: `${c.milestonesDone}/${c.milestonesTotal} milestones delivered`, href: "/freelancer/contracts", cta: "Deliver" })),
+  ];
+  if (failed) return <LoadState loading={false} error={failed} onRetry={() => { specsPool.reload(); contractsPool.reload(); bidsPool.reload(); earningsPool.reload(); }} />;
   return (
-    <>
-      <PageHeader
-        title="Freelancer Dashboard"
-        description="Your earnings, active contracts, and new specs available for bidding."
-      />
-
-      <LoadState loading={false} error={failed} onRetry={() => { specsPool.reload(); contractsPool.reload(); bidsPool.reload(); earningsPool.reload(); }} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy={loading}>
-        <StatCard label="Earnings (This Month)" value={formatCurrency(monthEarnings)} icon={<Wallet className="size-5" />} href="/freelancer/earnings" />
-        <StatCard label="Active Contracts" value={String(freelancerContracts.length)} icon={<FileText className="size-5" />} href="/freelancer/contracts" />
-        <StatCard label="Open Specs" value={String(freelancerOpenSpecs.length)} icon={<Gavel className="size-5" />} href="/freelancer/specs" />
-        <StatCard label="Bids Placed" value={String(freelancerMyBids.filter((b: any) => b.status === "submitted").length)} icon={<CheckCircle2 className="size-5" />} href="/freelancer/bids" />
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Earnings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {freelancerEarnings.length === 0 ? (
-              <p className="py-16 text-center text-sm text-muted-foreground">No earnings yet — win your first spec bid to start earning.</p>
-            ) : (
-              <SimpleLineChart data={freelancerEarnings} dataKey="amount" />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>Open Specs to Bid On</CardTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/freelancer/specs">View all <ArrowRight className="size-4" /></Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {freelancerOpenSpecs.length === 0 && !loading && (
-              <p className="py-8 text-center text-sm text-muted-foreground">No open specs right now. New ones from agencies appear here.</p>
-            )}
-            {freelancerOpenSpecs.slice(0, 5).map((s: any) => (
-              <div key={s.id} className="rounded-lg border p-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium">{s.title}</p>
-                  <StatusBadge status={s.status} />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {(s.stack ?? []).map((t: any) => (
-                    <Badge key={t} variant="secondary" className="text-[11px]">{t}</Badge>
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{s.estHours} h · {s.deadline}</span>
-                  <span>{s.bidsIn} bids in</span>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="mt-6">
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>My Bids</CardTitle>
-          <Button variant="ghost" size="sm" asChild>
-            <Link href="/freelancer/bids">View all <ArrowRight className="size-4" /></Link>
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {freelancerMyBids.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">No bids yet — pick an open spec to place your first bid.</p>
-          )}
-          {freelancerMyBids.map((b: any) => (
-            <div key={b.id} className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <p className="text-sm font-medium">{b.spec}</p>
-                <p className="text-xs text-muted-foreground">{b.hours}h @ {formatCurrency(b.rate)}/h</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-semibold">{formatCurrency(b.total)}</span>
-                <StatusBadge status={b.status} />
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </>
+    <MissionControl
+      greeting={`${greeting}, ${firstName}`}
+      subtitle={`${freelancerContracts.length} active contract${freelancerContracts.length === 1 ? "" : "s"} · ${live.length} bid${live.length === 1 ? "" : "s"} waiting for a decision`}
+      actions={<Button asChild size="sm" variant="gradient"><Link href="/freelancer/specs">Browse open specs</Link></Button>}
+      pulse={[
+        { label: "Earned this month", value: formatCurrency(monthEarnings), icon: Wallet, href: "/freelancer/earnings" },
+        { label: "Active contracts", value: String(freelancerContracts.length), icon: FileText, href: "/freelancer/contracts" },
+        { label: "Open specs", value: String(freelancerOpenSpecs.length), icon: Gavel, href: "/freelancer/specs" },
+        { label: "Bids waiting", value: String(live.length), icon: CheckCircle2, href: "/freelancer/bids" },
+      ]}
+      quick={[
+        { label: "Open specs", sub: "Find work to bid on", href: "/freelancer/specs", icon: Gavel, tone: "bg-primary/15 text-primary" },
+        { label: "My bids", sub: "Track proposals", href: "/freelancer/bids", icon: TrendingUp, tone: "bg-cyan-500/15 text-cyan-500" },
+        { label: "Messages", sub: "Talk to agencies", href: "/freelancer/messages", icon: MessagesSquare, tone: "bg-fuchsia-500/15 text-fuchsia-500" },
+        { label: "My profile", sub: "Rate, skills, bio", href: "/freelancer/profile", icon: User, tone: "bg-success/15 text-success" },
+      ]}
+      queue={queue}
+      rail={<NextSteps base="/freelancer" />}
+      tabs={[
+        { id: "work", label: "Work", icon: Briefcase, content: <Card><CardContent className="p-0">
+          {freelancerContracts.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No active contracts yet. Win your first spec to start earning.</p>}
+          {freelancerContracts.slice(0, 6).map((c: any) => (
+            <Link key={c.id} href="/freelancer/contracts" className="block border-b px-3 py-2.5 last:border-0 hover:bg-accent/40">
+              <div className="flex items-center justify-between gap-3"><p className="truncate text-sm font-medium">{c.title}</p><span className="text-sm font-semibold tabular-nums">{formatCurrency(c.value)}</span></div>
+              <Progress value={(c.milestonesDone / Math.max(c.milestonesTotal, 1)) * 100} className="mt-2 h-1" />
+            </Link>))}
+        </CardContent></Card> },
+        { id: "specs", label: "Specs", icon: Gavel, badge: freelancerOpenSpecs.length || undefined, content: <Card><CardContent className="p-0">
+          {freelancerOpenSpecs.length === 0 && !loading && <p className="p-6 text-center text-sm text-muted-foreground">No open specs right now. New ones from agencies appear here.</p>}
+          {freelancerOpenSpecs.slice(0, 6).map((s: any) => (
+            <Link key={s.id} href="/freelancer/specs" className="flex items-center justify-between gap-3 border-b px-3 py-2.5 text-sm last:border-0 hover:bg-accent/40">
+              <span className="min-w-0"><span className="block truncate font-medium">{s.title}</span><span className="block truncate text-xs text-muted-foreground">{(s.stack ?? []).join(", ")} · {s.estHours} h · due {s.deadline}</span></span>
+              <Badge variant="outline">{s.bidsIn} bids</Badge>
+            </Link>))}
+        </CardContent></Card> },
+        { id: "earnings", label: "Earnings", icon: Wallet, content: <Card><CardContent className="pt-4">
+          {freelancerEarnings.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No earnings yet. Approved milestones appear here.</p> : <SimpleLineChart data={freelancerEarnings} dataKey="amount" />}
+        </CardContent></Card> },
+      ]}
+    />
   );
 }

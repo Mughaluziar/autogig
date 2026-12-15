@@ -101,7 +101,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
             <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <Sparkles className="size-3.5" /> {pack ? "One-time top-up" : trial ? `${trialDays}-day free trial` : "Monthly plan"}
             </p>
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-4xl">
               {pack ? <>Add <span className="gradient-text">{packInfo!.label.toLowerCase()}</span></> : trial ? <>Try <span className="gradient-text">{plan.name}</span> free for {trialDays} days</> : <>Upgrade to <span className="gradient-text">{plan.name}</span></>}
             </h1>
             <p className="mt-2 text-muted-foreground">

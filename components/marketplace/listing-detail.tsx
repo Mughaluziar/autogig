@@ -226,7 +226,7 @@ function Term({ label, value }: { label: string; value: string }) {
 
 export function RiskList() {
   return (
-    <section className="rounded-2xl border border-warning/30 bg-warning/[0.05] p-5">
+    <section className="rounded-xl border border-warning/30 bg-warning/[0.05] p-5">
       <h3 className="mb-2 flex items-center gap-2 font-semibold"><ShieldAlert className="size-4 text-warning" /> Risks</h3>
       <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
         {MARKET_RISKS.map((r) => <li key={r}>{r}</li>)}
@@ -242,7 +242,7 @@ function IndexDetail({ base, canRaise }: { base: string; canRaise: boolean }) {
       description="One investment, spread evenly across the highest-rated open raises.">
       {!loaded ? <Loading /> : (
         <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 via-fuchsia-500/10 to-transparent p-6">
+          <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-6">
             <Layers className="size-8 text-primary" />
             <h2 className="mt-3 text-2xl font-bold tracking-tight">Invest in the platform, not one bet</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

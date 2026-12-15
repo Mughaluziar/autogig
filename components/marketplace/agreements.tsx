@@ -20,7 +20,7 @@ export function AgreementsList({ base, canRaise }: { base: string; canRaise: boo
       {!loaded ? <Loading /> : !data ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load agreements. Refresh to try again.</p>
       ) : data.borrower.length + data.investor.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed p-10 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-dashed p-10 text-center">
           <span className="mb-3 rounded-full bg-primary/10 p-3 text-primary"><FileSignature className="size-6" /></span>
           <h3 className="font-semibold">No agreements yet</h3>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
@@ -210,7 +210,7 @@ function PayPanel({ a, base, onPaid }: { a: Agreement; base: string; onPaid: () 
     <section className="panel space-y-4 p-5">
       <div>
         <p className="text-sm font-semibold">Due now</p>
-        <p className="text-3xl font-bold tabular-nums">{usd(a.due.dueNowCents)}</p>
+        <p className="text-xl font-semibold tabular-nums">{usd(a.due.dueNowCents)}</p>
         <p className="text-xs text-muted-foreground">{usd(a.due.remainingCents)} left in total{a.due.nextDueAt ? ` · next ${shortDate(a.due.nextDueAt)}` : ""}</p>
       </div>
       <div className="space-y-1.5">

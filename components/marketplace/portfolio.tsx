@@ -27,7 +27,7 @@ function Body({ data, base, poolHref }: { data: Portfolio; base: string; poolHre
   const live = data.positions.filter((p) => !["refunded"].includes(p.investment.status));
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 via-fuchsia-500/10 to-transparent p-5 sm:p-6">
+      <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">Marketplace</p>
         <div className="mt-2 grid grid-cols-2 gap-4 md:grid-cols-4">
           <Figure label="Invested" value={usd(t.investedCents)} hint={`${t.positions} position${t.positions === 1 ? "" : "s"}`} />
@@ -44,7 +44,7 @@ function Body({ data, base, poolHref }: { data: Portfolio; base: string; poolHre
       </section>
 
       {data.positions.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed p-10 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-dashed p-10 text-center">
           <span className="mb-3 rounded-full bg-primary/10 p-3 text-primary"><Coins className="size-6" /></span>
           <h3 className="font-semibold">No investments yet</h3>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">Back a verified freelancer or agency, or spread your money across the highest-rated raises with the Platform Index.</p>

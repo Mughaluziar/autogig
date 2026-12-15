@@ -63,7 +63,7 @@ function NewAgent() {
       </Button>
       <div className="mb-5">
         <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
-        <h1 className="text-3xl font-bold tracking-tight">Deploy an agent</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Deploy an agent</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">Start from a template or a blank agent. You can change everything later.</p>
       </div>
 

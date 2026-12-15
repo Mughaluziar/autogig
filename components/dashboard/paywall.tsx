@@ -56,7 +56,7 @@ export function PaywallDialog({
           tone="warning"
           title="Pro — unlimited everything"
           sub={SUBSCRIPTIONS_LIVE ? "Unlimited bids and profiles, priority matching. Free trial on your first plan." : "Unlimited bids and profiles, priority matching."}
-          price={<>$19<span className="text-xs font-normal text-muted-foreground">/mo</span></>}
+          price={<>$19.99<span className="text-xs font-normal text-muted-foreground">/mo</span></>}
           badge="Best value"
         />
         <Option

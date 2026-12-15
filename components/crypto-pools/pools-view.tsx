@@ -20,20 +20,20 @@ export function PoolsView({ base, bankingBase, verificationHref }: { base: strin
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load the pools. Refresh to try again.</p>
       ) : (
         <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-500/15 via-primary/10 to-transparent p-5 sm:p-6">
+          <section className="relative overflow-hidden rounded-xl border border-sky-500/30 bg-card p-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <p className="text-sm text-muted-foreground">USDC available to invest</p>
-                <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">{usdc(data.balances.usdcCents)}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{usdc(data.balances.usdcCents)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{data.network} · {data.wallets.length} linked wallet{data.wallets.length === 1 ? "" : "s"}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">In crypto pools</p>
-                <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">{usdc(invested)}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{usdc(invested)}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Payouts received</p>
-                <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">{usdc(received)}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{usdc(received)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Paid out or reinvested, all pools</p>
               </div>
             </div>
