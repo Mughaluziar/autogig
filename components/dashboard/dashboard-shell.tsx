@@ -119,7 +119,7 @@ export function DashboardShell({
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2 border-b px-5">
         <Link href="/" className="flex items-center gap-2 font-bold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white">
             <Bot className="size-4" />
           </span>
           AutoGig
@@ -142,7 +142,7 @@ export function DashboardShell({
   const IconRail = (
     <div className="flex h-full flex-col items-center py-3">
       <Link href="/" title="AutoGig" className="mb-2">
-        <span className="glow-primary animate-glow-pulse flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white">
+        <span className="glow-primary animate-glow-pulse flex size-10 items-center justify-center rounded-xl bg-primary text-white">
           <Bot className="size-5" />
         </span>
       </Link>
@@ -185,7 +185,7 @@ export function DashboardShell({
   return (
     <div className="aurora flex h-screen overflow-hidden bg-background">
       {/* Desktop icon rail */}
-      <aside className="hidden w-[68px] shrink-0 border-r border-border/60 bg-gradient-to-b from-card/80 to-background/60 backdrop-blur-xl lg:block">{IconRail}</aside>
+      <aside className="hidden w-[68px] shrink-0 border-r border-border/60 bg-card/80 backdrop-blur-xl lg:block">{IconRail}</aside>
 
       {/* Mobile sidebar */}
       {open && (
@@ -346,7 +346,7 @@ export function DashboardShell({
             </div>
           )}
           {isSimulatedPath(pathname) && !comingSoon && (
-            <div role="note" data-testid="simulated-banner" className="mx-auto mb-4 flex max-w-7xl items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
+            <div role="note" data-testid="simulated-banner" className="mx-auto mb-4 flex max-w-7xl items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs sm:text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
                 <strong>Simulated demonstration.</strong> Banking, Marketplace, Capital and the pool token record entries in AutoGig&apos;s own ledger.

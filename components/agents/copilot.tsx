@@ -64,7 +64,7 @@ function Bubble({ m }: { m: ChatMessage }) {
       <div
         className={cn(
           "max-w-[92%] whitespace-pre-line rounded-2xl px-3 py-2 text-sm leading-relaxed",
-          mine ? "rounded-br-md bg-gradient-to-r from-primary to-purple-500 text-white" : "rounded-bl-md bg-muted/70"
+          mine ? "rounded-br-md bg-primary text-white" : "rounded-bl-md bg-muted/70"
         )}
       >
         {m.text}
@@ -99,7 +99,7 @@ export function CopilotPanel({ className, onClose, userName = "" }: { className?
   return (
     <section className={cn("panel flex min-h-0 flex-col", className)} aria-label="Copilot">
       <div className="flex items-start gap-3 border-b border-border/60 p-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
           <Sparkles className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
@@ -188,7 +188,7 @@ export function CopilotLauncher({ hideOnDesktop, userName }: { hideOnDesktop?: b
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105",
+          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105",
           hideOnDesktop && "lg:hidden"
         )}
         aria-label="Open Copilot"

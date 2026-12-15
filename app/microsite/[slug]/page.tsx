@@ -19,10 +19,10 @@ export default async function MicrositePage(props: { params: Promise<{ slug: str
   const relevant = portfolioItems.slice(0, 3);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/30">
+    <div className="min-h-screen bg-background">
       <header className="container flex h-16 items-center justify-between">
         <div className="flex items-center gap-2 font-bold">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-white">
             <Bot className="size-5" />
           </span>
           AutoGig × {company}
@@ -37,7 +37,7 @@ export default async function MicrositePage(props: { params: Promise<{ slug: str
           <Sparkles className="size-3.5" /> Personalized for {company}
         </Badge>
         <h1 className="mx-auto max-w-3xl text-4xl font-extrabold tracking-tight md:text-5xl">
-          {company}, here's how we'd build <span className="gradient-text">your next product</span>
+          {company}, here's how we'd build <span className="text-primary">your next product</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
           We hand-picked the work below because it semantically matches what {company} is looking for. Delivered
@@ -78,7 +78,7 @@ export default async function MicrositePage(props: { params: Promise<{ slug: str
       </section>
 
       <section className="container pb-24">
-        <Card className="border-0 bg-gradient-to-br from-primary to-purple-600 text-white">
+        <Card className="border-0 bg-primary text-white">
           <CardContent className="flex flex-col items-center gap-4 p-12 text-center">
             <h2 className="max-w-xl text-3xl font-bold">Let's build something for {company}</h2>
             <div className="flex flex-wrap justify-center gap-6 pt-2 text-sm text-white/90">

@@ -5,6 +5,7 @@ import {
   AlertCircle, ArrowRight, CalendarClock, Check, Crown, ExternalLink, Gauge, Infinity as InfinityIcon, Loader2, Megaphone,
   Receipt, Rocket, Sparkles, Users, X, Zap,
 } from "lucide-react";
+import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -94,16 +95,15 @@ export default function PlanPage() {
 
       {/* Current plan */}
       <section className={cn("relative overflow-hidden rounded-xl border p-4", paid ? "border-primary/40 bg-card" : "bg-card")}>
-        <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-fuchsia-500/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid ? "text-warning" : "")} /> Current plan</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{current?.name ?? planName(plan)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{current?.name ?? planName(plan)}</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4" />{statusLine()}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {!isPro && (
-              <Button variant="gradient" size="lg" className="px-6" asChild>
+              <Button variant="gradient" asChild>
                 <Link href="/checkout?plan=pro"><Rocket className="size-4" /> {trialAvailable && !paid ? `Try Pro free for ${trialDays} days` : "Upgrade to Pro"}</Link>
               </Button>
             )}
@@ -137,8 +137,8 @@ export default function PlanPage() {
 
       {/* What Pro unlocks */}
       {!isPro && (
-        <Card className="overflow-hidden">
-          <CardContent className="p-5 sm:p-6">
+        <Card>
+          <CardContent className="p-4">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pro · $19.99/mo</p>
@@ -146,15 +146,14 @@ export default function PlanPage() {
               </div>
               <Link href="/checkout?plan=pro" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{trialAvailable ? `Start ${trialDays}-day free trial` : "Upgrade"} <ArrowRight className="size-4" /></Link>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-3 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {UNLOCKS.map((u) => (
-                <div key={u.title} className="rounded-xl border bg-muted/20 p-3">
-                  <u.icon className="size-5 text-primary" />
-                  <p className="mt-2 text-sm font-semibold">{u.title}</p>
-                  <p className="text-xs text-muted-foreground">{u.body}</p>
-                </div>
+                <li key={u.title} className="flex items-start gap-2.5 text-sm">
+                  <u.icon className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <span><span className="block font-medium">{u.title}</span><span className="text-xs text-muted-foreground">{u.body}</span></span>
+                </li>
               ))}
-            </div>
+            </ul>
           </CardContent>
         </Card>
       )}
@@ -163,31 +162,7 @@ export default function PlanPage() {
       <section aria-labelledby="compare">
         <p id="compare" className="mb-3 text-sm font-semibold">Compare plans</p>
         {!config && failed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reload()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
-          <div className="grid gap-4 md:grid-cols-3">
-            {plans.map((p) => {
-              const isCurrent = p.id === plan;
-              const otherPaid = paid && !isCurrent && p.id !== "free";
-              return (
-                <Card key={p.id} className={cn("relative flex flex-col", p.highlight && "border-primary shadow-lg shadow-primary/10", isCurrent && "ring-2 ring-primary")}>
-                  {p.highlight && <span className="absolute -top-2.5 left-4 rounded-full bg-gradient-to-r from-primary to-fuchsia-500 px-2.5 py-0.5 text-[11px] font-semibold text-white">Most popular</span>}
-                  <CardContent className="flex flex-1 flex-col p-5">
-                    <p className="font-semibold">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">{p.audience}</p>
-                    <p className="mt-3 text-xl font-semibold">{p.price ? `$${p.price}` : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
-                    <ul className="mt-4 flex-1 space-y-2 text-sm">
-                      {p.features.map((f) => <li key={f} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>)}
-                    </ul>
-                    <div className="mt-5">
-                      {isCurrent ? <Button variant="secondary" className="w-full" disabled>Current plan</Button>
-                        : p.id === "free" ? <Button variant="ghost" className="w-full" disabled>{paid ? "Included after you cancel" : ""}</Button>
-                          : otherPaid ? <Button variant="outline" className="w-full" disabled={!sub?.canManage || busy === "portal"} onClick={portal}>Switch in billing</Button>
-                            : <Button variant={p.highlight ? "gradient" : "outline"} className="w-full" asChild><Link href={`/checkout?plan=${p.id}`}>{trialAvailable ? `Start free trial` : `Choose ${p.name}`}</Link></Button>}
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+          <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal"} trialAvailable={trialAvailable} onSwitch={portal} />
         )}
         {config && !config.live && (
           <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />
@@ -229,7 +204,7 @@ function Meter({ icon: Icon, label, left, of, unlimited, note, action }: {
           {low && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-semibold text-destructive">{left === 0 ? "Out" : "Running low"}</span>}
         </div>
         <p className="mt-2 text-xl font-semibold tracking-tight">{unlimited ? "Unlimited" : <>{left}<span className="text-base font-medium text-muted-foreground"> left</span></>}</p>
-        <Progress value={unlimited ? 100 : Math.min(100, (left / Math.max(of, 1)) * 100)} className="mt-3 h-2" indicatorClassName={low ? "bg-destructive" : unlimited ? "bg-gradient-to-r from-primary to-fuchsia-500" : undefined} />
+        <Progress value={unlimited ? 100 : Math.min(100, (left / Math.max(of, 1)) * 100)} className="mt-3 h-2" indicatorClassName={low ? "bg-destructive" : unlimited ? "bg-primary" : undefined} />
         <p className="mt-2 flex-1 text-xs text-muted-foreground">{note}</p>
         {action && <div className="mt-4">{action}</div>}
       </CardContent>

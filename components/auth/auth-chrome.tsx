@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export function AuthLogo() {
   return (
     <Link href="/" className="flex w-fit items-center gap-2.5">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 text-white shadow-sm shadow-blue-500/25">
+      <span className="flex size-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-sm shadow-blue-500/25">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6L12 3z" fill="currentColor" />
         </svg>

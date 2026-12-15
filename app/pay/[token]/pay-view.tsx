@@ -173,12 +173,12 @@ export function PayView({ token, returnStatus }: { token: string; returnStatus: 
             <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 p-4 text-center">
               <div><dt className="text-[11px] text-muted-foreground">Total</dt><dd className="mt-0.5 font-semibold">{money(page.total)}</dd></div>
               <div><dt className="text-[11px] text-muted-foreground">Paid</dt><dd className="mt-0.5 font-semibold text-success">{money(page.paid)}</dd></div>
-              <div><dt className="text-[11px] text-muted-foreground">Remaining</dt><dd className="mt-0.5 font-bold gradient-text">{money(page.remaining)}</dd></div>
+              <div><dt className="text-[11px] text-muted-foreground">Remaining</dt><dd className="mt-0.5 font-bold text-primary">{money(page.remaining)}</dd></div>
             </dl>
             {!!page.refunded && <p className="mt-2 text-center text-xs text-muted-foreground">{money(page.refunded)} was refunded to you.</p>}
             {page.paid > 0 && (
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Paid so far" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((page.paid / Math.max(page.total, 0.01)) * 100)}>
-                <div className="h-full rounded-full bg-gradient-to-r from-success to-primary" style={{ width: `${Math.min(100, (page.paid / Math.max(page.total, 0.01)) * 100)}%` }} />
+                <div className="h-full rounded-full bg-success" style={{ width: `${Math.min(100, (page.paid / Math.max(page.total, 0.01)) * 100)}%` }} />
               </div>
             )}
 
@@ -243,7 +243,7 @@ export function PayView({ token, returnStatus }: { token: string; returnStatus: 
                         onClick={() => setMethod(m)}
                         className={cn("flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                           active && page.live ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50")}>
-                        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", m === "crypto" ? "bg-gradient-to-br from-fuchsia-500 to-cyan-400 text-white" : "bg-gradient-to-br from-primary to-purple-500 text-white")}>
+                        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", m === "crypto" ? "bg-fuchsia-500 text-white" : "bg-primary text-white")}>
                           <info.icon className="size-4" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -285,7 +285,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <div className="aurora pointer-events-none absolute inset-x-0 top-0 h-72" aria-hidden />
       <header className="relative mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2 font-bold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white"><Bot className="size-4" /></span>
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white"><Bot className="size-4" /></span>
           AutoGig
         </Link>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5" /> Secure payment</span>

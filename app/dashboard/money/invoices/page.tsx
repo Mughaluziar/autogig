@@ -51,8 +51,8 @@ export default function InvoicesPage(props: { searchParams: Promise<{ status?: s
 
       {L.invoices.length === 0 ? (
         <Card className="overflow-hidden">
-          <CardContent className="flex flex-col items-center gap-3 bg-gradient-to-b from-primary/10 to-transparent py-16 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-lg shadow-primary/30"><FileText className="size-7" /></span>
+          <CardContent className="flex flex-col items-center gap-3 bg-primary/5 py-16 text-center">
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/30"><FileText className="size-7" /></span>
             <p className="text-lg font-semibold">Send your first invoice</p>
             <p className="max-w-sm text-sm text-muted-foreground">Add what you did, split it into milestones if you like, and share one link. Your client pays by debit card, credit card or crypto, and it lands here.</p>
             <Button variant="gradient" asChild><Link href="/dashboard/money/invoices/new"><Plus className="size-4" /> Create invoice</Link></Button>

@@ -16,6 +16,7 @@ import { StartConversationDialog } from "@/components/messages/inbox";
 import { freelancerContracts as demoContracts } from "@/lib/mock-data";
 import { API_URL } from "@/lib/api";
 import { poolAction, usePool, type PoolContract } from "@/lib/pool";
+import { ContractFunding } from "@/components/dashboard/next-steps";
 import { formatCurrency } from "@/lib/utils";
 
 /** The frontend-only demo has no milestones: its sample rows are shown read-only. */
@@ -73,6 +74,7 @@ export default function FreelancerContractsPage() {
                 <div className="mb-1 text-xs text-muted-foreground">{c.milestonesDone}/{c.milestonesTotal} milestones approved</div>
                 <Progress value={c.milestonesTotal ? (c.milestonesDone / c.milestonesTotal) * 100 : 0} />
               </div>
+              {c.status === "active" && <ContractFunding title={c.title} />}
               <ul className="divide-y rounded-lg border">
                 {c.milestones.map((m) => {
                   const key = `${c.id}:${m.id}`;

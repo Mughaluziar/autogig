@@ -399,7 +399,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
     <Card>
       <CardContent className="p-4 sm:p-5">
         <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <span className="flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-primary to-fuchsia-500 text-[11px] font-bold text-white">{n}</span>
+          <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white">{n}</span>
           {title}
         </p>
         {children}

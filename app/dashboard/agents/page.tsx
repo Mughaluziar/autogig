@@ -97,7 +97,7 @@ export default function AgentFleetPage() {
       {/* Header */}
       <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
+          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
           <h1 className="text-xl font-semibold tracking-tight">Agent Fleet</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Your control center for every agent: see them, steer them, stop them. Nothing reaches a client without your OK.</p>
         </div>

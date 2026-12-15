@@ -101,8 +101,8 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
             <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <Sparkles className="size-3.5" /> {pack ? "One-time top-up" : trial ? `${trialDays}-day free trial` : "Monthly plan"}
             </p>
-            <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-4xl">
-              {pack ? <>Add <span className="gradient-text">{packInfo!.label.toLowerCase()}</span></> : trial ? <>Try <span className="gradient-text">{plan.name}</span> free for {trialDays} days</> : <>Upgrade to <span className="gradient-text">{plan.name}</span></>}
+            <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-3xl">
+              {pack ? <>Add <span className="text-primary">{packInfo!.label.toLowerCase()}</span></> : trial ? <>Try <span className="text-primary">{plan.name}</span> free for {trialDays} days</> : <>Upgrade to <span className="text-primary">{plan.name}</span></>}
             </h1>
             <p className="mt-2 text-muted-foreground">
               {pack ? (pack === "bids" ? (freelancer ? "Ten more spec bids for the freelancer pool. They never expire." : "Ten more bids your agents can send on your behalf. They never expire.") : "One more marketplace profile your agents can work from.")
@@ -112,7 +112,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
 
           {!pack && (
             <Card>
-              <CardContent className="p-5">
+              <CardContent className="p-4">
                 <p className="mb-3 text-sm font-semibold">Everything in {plan.name}</p>
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {plan.features.map((f) => <li key={f} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-success" />{f}</li>)}
@@ -133,7 +133,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
 
         {/* Pay */}
         <Card className="h-fit md:sticky md:top-6">
-          <CardContent className="p-5 sm:p-6">
+          <CardContent className="p-4 sm:p-5">
             {!restored || (user && !config && !failed) ? (
               <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Getting checkout ready…</div>
             ) : done ? (
@@ -215,7 +215,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
 function Step({ when, title, body, active }: { when: string; title: string; body: string; active?: boolean }) {
   return (
     <li className="relative">
-      <span className={cn("absolute -left-[31px] top-0.5 flex size-4 items-center justify-center rounded-full ring-4 ring-background", active ? "bg-gradient-to-br from-primary to-fuchsia-500" : "bg-muted")}>
+      <span className={cn("absolute -left-[31px] top-0.5 flex size-4 items-center justify-center rounded-full ring-4 ring-background", active ? "bg-primary" : "bg-muted")}>
         {active && <Zap className="size-2.5 text-white" />}
       </span>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">{when}</p>
@@ -232,7 +232,7 @@ function MethodOption({ active, disabled, onClick, icon: Icon, title, hint, cryp
     <button type="button" role="radio" aria-checked={active} disabled={disabled} onClick={onClick}
       className={cn("flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
         active ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50")}>
-      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-white", crypto ? "bg-gradient-to-br from-fuchsia-500 to-cyan-400" : "bg-gradient-to-br from-primary to-purple-500")}>
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-white", "bg-primary")}>
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -246,15 +246,14 @@ function MethodOption({ active, disabled, onClick, icon: Icon, title, hint, cryp
 export function Shell({ children, back }: { children: React.ReactNode; back?: string }) {
   return (
     <div className="relative min-h-screen bg-background">
-      <div className="aurora pointer-events-none absolute inset-x-0 top-0 h-80" aria-hidden />
-      <header className="relative mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4">
+      <header className="relative mx-auto flex h-14 w-full min-w-0 max-w-5xl border-b border-border/60 pt-[env(safe-area-inset-top)] box-content items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2 font-bold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-purple-500 text-white"><Bot className="size-4" /></span>
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white"><Bot className="size-4" /></span>
           AutoGig
         </Link>
         <div className="flex items-center gap-3">
           {back && <Link href={back} className="hidden items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"><ArrowLeft className="size-3.5" /> Back</Link>}
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5" /> Secure checkout</span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5" /> <span className="hidden min-[400px]:inline">Secure checkout</span></span>
         </div>
       </header>
       <main className="relative mx-auto w-full max-w-5xl px-4 pb-16 pt-4">{children}</main>

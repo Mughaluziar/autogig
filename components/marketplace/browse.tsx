@@ -92,7 +92,6 @@ export function MarketplaceBrowse({ base, canRaise, verifyHref, poolHref }: {
         <div className="space-y-6">
           <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
-              <div className="absolute -right-16 -top-16 size-56 rounded-full bg-primary/20 blur-3xl" aria-hidden />
               <p className="relative text-xs font-semibold uppercase tracking-wider text-primary">Invest in the platform</p>
               <h2 className="relative mt-1 text-xl font-bold tracking-tight sm:text-2xl">Less risk, spread evenly across top-rated freelancers</h2>
               <div className="relative mt-4 grid gap-3 sm:grid-cols-2">

@@ -46,7 +46,7 @@ export function CheckoutSuccess({ plan, pack }: { plan?: string; pack?: string }
   return (
     <Shell>
       <Card className="mx-auto max-w-lg overflow-hidden">
-        <div className="h-1.5 bg-gradient-to-r from-primary via-fuchsia-500 to-cyan-400" />
+        <div className="h-1.5 bg-primary" />
         <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
           {state === "checking" ? (
             <>
@@ -56,7 +56,7 @@ export function CheckoutSuccess({ plan, pack }: { plan?: string; pack?: string }
             </>
           ) : state === "confirmed" ? (
             <>
-              <span className="flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-lg shadow-primary/40"><PartyPopper className="size-8" /></span>
+              <span className="flex size-16 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/40"><PartyPopper className="size-8" /></span>
               <h1 className="text-2xl font-extrabold tracking-tight">{packInfo ? `${packInfo.label} added` : `Welcome to ${planName(plan ?? "pro")}`}</h1>
               <p className="max-w-sm text-sm text-muted-foreground">
                 {packInfo ? (user?.role === "freelancer" ? "Your bids are ready to use on open specs." : "Your credits are ready. Your agents can use them right away.")
