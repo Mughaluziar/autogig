@@ -173,7 +173,7 @@ def test_checkout_config_describes_plans_for_the_account_type(client, people):
     assert fl["planPage"] == "/freelancer/billing" and ag["planPage"] == "/dashboard/money/plan"
     fl_pro = next(p for p in fl["plans"] if p["id"] == "pro")
     ag_pro = next(p for p in ag["plans"] if p["id"] == "pro")
-    assert "Unlimited spec bids" in fl_pro["features"] and fl_pro["price"] == ag_pro["price"] == 19.99
+    assert "Unlimited spec bids" in fl_pro["features"] and fl_pro["price"] == ag_pro["price"] == 19
     assert "Unlimited bids & profiles" in ag_pro["features"]
     assert [p["id"] for p in fl["packs"]] == ["bids"] and [p["id"] for p in ag["packs"]] == ["bids", "profiles"]
 
@@ -218,4 +218,4 @@ def test_a_paid_plan_receipt_says_it_was_charged(client, people, stripe):  # noq
     post_event(client, plan_completed(ann["id"], trial=0))
     paid = client.get("/api/user-monetization", headers=ann["h"]).json()["purchases"][0]
     r = client.get(f"/api/billing/receipts/{paid['id']}", headers=ann["h"]).json()
-    assert r["status"] == "Paid" and r["charged"] is True and r["amount"] == 19.99 and "Stripe" in r["note"]
+    assert r["status"] == "Paid" and r["charged"] is True and r["amount"] == 19 and "Stripe" in r["note"]

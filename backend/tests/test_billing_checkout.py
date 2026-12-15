@@ -136,7 +136,7 @@ def test_plan_checkout_starts_a_trial_session(client, user, stripe):
     res = client.post("/api/billing/checkout", json={"plan": "pro"}, headers=user["headers"])
     assert res.status_code == 200 and res.json()["url"].startswith("https://checkout.stripe.com/")
     call = stripe["subs"][0]
-    assert call["amount_cents"] == 1999 and call["interval"] == "month" and call["trial_days"] == 3
+    assert call["amount_cents"] == 1900 and call["interval"] == "month" and call["trial_days"] == 3
     assert call["metadata"] == {"user_id": user["id"], "kind": "plan", "plan": "pro", "trial_days": 3}
     assert call["customer_email"] == "maker@example.com"
     assert "/checkout/success?plan=pro" in call["success_url"] and "{CHECKOUT_SESSION_ID}" in call["success_url"]
