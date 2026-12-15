@@ -73,10 +73,14 @@ def test_essential_safety_tools_are_free_on_the_basic_plan(client):
     assert client.post("/api/safety-tools/check-message", headers=fl, json={"text": "Can you deliver the logo by Friday?"}).json()["risk"] == "none"
     for url, code in (("https://upw0rk.com/login", "lookalike"), ("http://192.168.1.4/pay", "ip_host"),
                       ("https://bit.ly/x", "shortener"), ("https://paypal-secure-login.com", "brand_in_host"),
-                      ("https://xn--pypal-4ve.com", "punycode")):
+                      ("https://xn--pypal-4ve.com", "punycode"), ("http://upw0rk-login.com/x", "lookalike"),
+                      ("https://paypa1-secure.net", "lookalike"), ("https://rnicrosoft-support.io", "lookalike")):
         found = {f["code"] for f in client.post("/api/safety-tools/check-link", headers=fl, json={"url": url}).json()["findings"]}
         assert code in found, (url, found)
     assert client.post("/api/safety-tools/check-link", headers=fl, json={"url": "https://www.upwork.com/jobs"}).json()["risk"] == "none"
+    for fine in ("https://my-wire-shop.com", "https://appleseed-farm.org"):     # ordinary words near a short brand name
+        found = {f["code"] for f in client.post("/api/safety-tools/check-link", headers=fl, json={"url": fine}).json()["findings"]}
+        assert "lookalike" not in found, (fine, found)
     client_check = client.post("/api/safety-tools/check-client", headers=fl, json={
         "email": "ceo@gmail.com", "company": "Acme Corp", "paysOutsidePlatform": True}).json()
     assert client_check["risk"] == "high"

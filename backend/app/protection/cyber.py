@@ -134,6 +134,19 @@ def _distance(a: str, b: str) -> int:
     return prev[-1]
 
 
+# Characters scam domains swap in for letters that look alike: upw0rk, paypa1, rnicrosoft.
+_SWAPS = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t"})
+
+
+def _mimics(word: str, brand: str) -> bool:
+    """A word that only differs from a brand by lookalike characters, or by one letter for a longer brand (short words
+    such as "wire" are left alone: one letter away from "wise" is too common to be a warning sign)."""
+    if word == brand:
+        return False
+    plain = word.translate(_SWAPS).replace("rn", "m").replace("vv", "w")
+    return plain == brand or (len(brand) >= 6 and len(word) >= 6 and _distance(plain, brand) == 1)
+
+
 def check_link(url: str) -> dict:
     raw = (url or "").strip()[:2_000]
     parts = urlsplit(raw if "://" in raw else f"http://{raw}")
@@ -165,11 +178,13 @@ def check_link(url: str) -> dict:
         add("userinfo", "high", "Contains '@', which can hide the real destination")
     if registered not in OFFICIAL:
         name = labels[-2] if len(labels) >= 2 else host
+        # Every word of the name and its subdomains, so "upw0rk-login.com" and "upw0rk.evil.net" are read as "upw0rk".
+        words = {w for w in re.split(r"[-.]", ".".join(labels[:-1])) if w}
         for brand in BRANDS:
             if brand in host and registered != f"{brand}.com":
                 add("brand_in_host", "high", f"Mentions {brand} but isn't {brand}'s own site")
                 break
-            if name != brand and len(name) >= 4 and _distance(name, brand) == 1:
+            if (name != brand and len(name) >= 4 and _distance(name, brand) == 1) or any(_mimics(w, brand) for w in words):
                 add("lookalike", "high", f"Looks like {brand}.com but isn't")
                 break
     return {"host": host, "registeredDomain": registered, "risk": _level(found), "findings": found, "notice": HEURISTIC}
