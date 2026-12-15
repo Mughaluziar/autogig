@@ -11,6 +11,7 @@ import { SectionNav } from "@/components/security/section-nav";
 import { ProgressRing, StepDots } from "@/components/onboarding/bits";
 import { ONBOARDING_LINKS, progressOf, stepsOf, useDepositLookup, useOnboarding, type ClientOnboarding } from "@/components/onboarding/model";
 import { cn, formatCurrency, formatRelative } from "@/lib/utils";
+import { VerifyNudge } from "@/components/dashboard/next-steps";
 
 const TABS = ["active", "completed", "archived"] as const;
 
@@ -43,6 +44,7 @@ export default function OnboardingPage() {
         actions={<Button asChild variant="gradient"><Link href="/dashboard/onboarding/new"><UserPlus className="size-4" /> Onboard a client</Link></Button>}
       />
       <SectionNav links={ONBOARDING_LINKS} />
+      <VerifyNudge text="Verify your identity before you take client deposits: it is required for payouts and project credit." />
 
       {!ready ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted/60" />)}</div>

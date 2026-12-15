@@ -74,7 +74,7 @@ export default function FreelancerContractsPage() {
                 <div className="mb-1 text-xs text-muted-foreground">{c.milestonesDone}/{c.milestonesTotal} milestones approved</div>
                 <Progress value={c.milestonesTotal ? (c.milestonesDone / c.milestonesTotal) * 100 : 0} />
               </div>
-              {c.status === "active" && <ContractFunding title={c.title} />}
+              {c.status === "active" && <ContractFunding id={c.id} title={c.title} />}
               <ul className="divide-y rounded-lg border">
                 {c.milestones.map((m) => {
                   const key = `${c.id}:${m.id}`;

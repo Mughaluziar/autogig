@@ -35,7 +35,7 @@ export function NextSteps({ base }: { base: "/dashboard" | "/freelancer" }) {
 }
 
 /** Inline on an active contract: the next funding step for this project, driven by verification state. */
-export function ContractFunding({ title }: { title: string }) {
+export function ContractFunding({ id, title }: { id: string; title: string }) {
   const v = useVerification();
   if (!API_URL || !v.loaded) return null;
   const verified = Boolean(v.data?.identityOk);
@@ -46,7 +46,20 @@ export function ContractFunding({ title }: { title: string }) {
         {verified ? <>Need cash before the milestones are approved? Apply for project credit against <b className="font-medium text-foreground">{title}</b>.</>
           : "Verify your identity to unlock project credit against this contract."}
       </span>
-      <Link href={verified ? "/freelancer/credit" : "/freelancer/verification"} className="font-medium text-primary hover:underline">{verified ? "Apply for credit" : "Verify identity"}</Link>
+      <Link href={verified ? `/freelancer/credit?contract=${encodeURIComponent(id)}` : "/freelancer/verification"} className="font-medium text-primary hover:underline">{verified ? "Apply for credit" : "Verify identity"}</Link>
+    </div>
+  );
+}
+
+/** A one-line identity step shown inside a workflow (onboarding, money) until identity is verified. */
+export function VerifyNudge({ href = "/dashboard/verification", text }: { href?: string; text: string }) {
+  const v = useVerification();
+  if (!API_URL || !v.loaded || v.data?.identityOk) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm" data-testid="verify-nudge">
+      <BadgeCheck className="size-4 text-primary" />
+      <span className="flex-1 text-muted-foreground">{text}</span>
+      <Link href={href} className="font-medium text-primary hover:underline">Verify identity</Link>
     </div>
   );
 }

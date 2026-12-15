@@ -30,7 +30,6 @@ export function MoneyHeader() {
     <div className="mb-6 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
           <h1 className="text-xl font-semibold tracking-tight">Money</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
             Invoice clients, get paid by card or crypto through your own pay link, and see exactly what you earn. {DEMO_MODE ? "Saved in this browser." : "Saved to your account."}

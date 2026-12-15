@@ -13,6 +13,7 @@ import { GoalRing, IncomeAreaChart, IncomeExpenseBars } from "@/components/money
 import { ClientMark, daysUntil, fmtShortDate, money, moneyRound } from "@/components/money/format";
 import { amountDue, effectiveStatus, monthKey, monthlySeries, payableParts, todayStr } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { VerifyNudge } from "@/components/dashboard/next-steps";
 
 export default function MoneyOverviewPage() {
   const { L, openTxn, openGoal, share, linkBusy } = useMoney();
@@ -52,6 +53,7 @@ export default function MoneyOverviewPage() {
 
   return (
     <div className="space-y-6">
+      <VerifyNudge text="Verify your identity so invoices you send can be paid out and you can borrow against projects." />
       {/* ---------- Hero ---------- */}
       <section className="relative overflow-hidden rounded-xl border bg-card p-5 sm:p-7">
         <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-end">

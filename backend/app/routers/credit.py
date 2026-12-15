@@ -154,12 +154,29 @@ class ApplicationBody(BaseModel):
     description: str = Field(min_length=20, max_length=3000)
     requested_cents: int = Field(alias="requestedCents", gt=0)
     installments: int = Field(ge=1, le=service.MAX_INSTALLMENTS, default=3)
+    contract_id: str | None = Field(alias="contractId", default=None, max_length=64)
+
+
+async def _own_active_contract(user: dict, contract_id: str, requested_cents: int) -> dict:
+    """The contract a credit request is made against: it must be the caller's own, still active, and the request cannot
+    exceed its value. Anything else answers 404, so contract ids that belong to other people are not confirmable."""
+    from ..pool import store as pool_store
+    contract = await pool_store.get("contracts", contract_id[:64])
+    if not contract or contract.get("freelancer_id") != user["id"] or contract.get("status") != "active":
+        raise HTTPException(404, "That contract wasn't found or is no longer active.")
+    if requested_cents > int(contract.get("total_cents") or 0):
+        raise HTTPException(422, "Request no more than the contract is worth.")
+    return contract
 
 
 @router.post("/applications")
 async def apply(body: ApplicationBody, user: dict = Depends(current_user)):
-    result = await _call(service.apply(user, {"title": body.title.strip(), "description": body.description.strip(),
-                                              "requested_cents": body.requested_cents, "installments": body.installments}))
+    fields = {"title": body.title.strip(), "description": body.description.strip(),
+              "requested_cents": body.requested_cents, "installments": body.installments}
+    if body.contract_id:
+        contract = await _own_active_contract(user, body.contract_id, body.requested_cents)
+        fields.update(contract_id=contract["id"], contract_title=str(contract.get("title", ""))[:120])
+    result = await _call(service.apply(user, fields))
     return result if isinstance(result, JSONResponse) else await _app_out(result)
 
 
