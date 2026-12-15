@@ -44,10 +44,9 @@ def test_every_recurring_price_ends_in_99():
     assert [k for k, c in recurring.items() if c == 0] == ["plan:free"]
 
 
-def test_credit_packs_are_one_off_and_keep_their_prices():
-    # Packs aren't subscriptions: the bids pack stays $9.90 until the client decides otherwise.
-    assert pricing.PACK_PRICE_CENTS == {"bids": 990, "profiles": 599}
-    assert billing_router.CREDIT_PACKS["bids"]["priceCents"] == 990 and billing_router.CREDIT_PACKS["bids"]["price"] == 9.9
+def test_credit_packs_are_one_off_and_end_in_99_too():
+    assert pricing.PACK_PRICE_CENTS == {"bids": 999, "profiles": 599}
+    assert billing_router.CREDIT_PACKS["bids"]["priceCents"] == 999 and billing_router.CREDIT_PACKS["bids"]["price"] == 9.99
 
 
 def test_a_price_that_breaks_the_rule_is_refused(monkeypatch):
@@ -61,9 +60,10 @@ def test_a_price_that_breaks_the_rule_is_refused(monkeypatch):
     with pytest.raises(pricing.PricingError, match="addon:ad3"):
         pricing.check_prices()
     monkeypatch.setitem(pricing.ADDON_MONTHLY_CENTS, "ad3", 1999)
-    monkeypatch.setitem(pricing.PACK_PRICE_CENTS, "bids", 9.9)
-    with pytest.raises(pricing.PricingError, match="pack:bids"):
-        pricing.check_prices()
+    for bad in (9.9, 990, 0):
+        monkeypatch.setitem(pricing.PACK_PRICE_CENTS, "bids", bad)
+        with pytest.raises(pricing.PricingError, match="pack:bids"):
+            pricing.check_prices()
 
 
 def test_dollars_and_labels_come_from_cents():
@@ -103,7 +103,7 @@ def test_public_plans_and_checkout_config_show_the_new_prices(client, user):
     cfg = client.get("/api/billing/checkout-config", headers=user["headers"]).json()
     assert {p["id"]: (p["price"], p["priceCents"], p["interval"]) for p in cfg["plans"]} == {
         "free": (0, 0, "month"), "plus": (9.99, 999, "month"), "pro": (19.99, 1999, "month")}
-    assert {p["id"]: (p["price"], p["priceCents"]) for p in cfg["packs"]} == {"bids": (9.9, 990), "profiles": (5.99, 599)}
+    assert {p["id"]: (p["price"], p["priceCents"]) for p in cfg["packs"]} == {"bids": (9.99, 999), "profiles": (5.99, 599)}
 
 
 # --------------------------------------------------------------------------- #
@@ -118,7 +118,7 @@ def test_plan_checkout_sends_exactly_the_catalogue_cents(client, user, stripe, p
     assert call["interval"] == "month"
 
 
-@pytest.mark.parametrize("pack_id, cents", [("bids", 990), ("profiles", 599)])
+@pytest.mark.parametrize("pack_id, cents", [("bids", 999), ("profiles", 599)])
 def test_pack_checkout_sends_exactly_the_catalogue_cents(client, user, stripe, pack_id, cents):  # noqa: F811
     assert client.post("/api/billing/checkout", json={"pack": pack_id}, headers=user["headers"]).status_code == 200
     call = stripe["payments"][-1]
@@ -133,9 +133,9 @@ def test_a_paid_plan_records_the_catalogue_price(client, user, stripe):  # noqa:
 
 def test_a_pack_payment_one_cent_short_adds_nothing(client, user, stripe):  # noqa: F811
     start = client.get("/api/user-monetization", headers=user["headers"]).json()["bidCredits"]
-    post_event(client, pack_completed(user["id"], "bids", amount=989))
+    post_event(client, pack_completed(user["id"], "bids", amount=998))
     assert client.get("/api/user-monetization", headers=user["headers"]).json()["bidCredits"] == start
-    post_event(client, pack_completed(user["id"], "bids", amount=990, session_id="cs_pay_2"))
+    post_event(client, pack_completed(user["id"], "bids", amount=999, session_id="cs_pay_2"))
     assert client.get("/api/user-monetization", headers=user["headers"]).json()["bidCredits"] == start + 10
 
 

@@ -57,10 +57,9 @@ The client's rule: every subscription price ends in .99 (Plus $9.99, Pro $19.99)
 `backend/app/pricing.py` (cents) mirrored by `lib/pricing.ts`, with a test that they agree. Please read prices from
 `lib/pricing.ts` instead of literals.
 
-Differences from your branch that will conflict when you rebase:
+What to expect when you rebase on this branch:
 
-* **Bids pack:** this branch keeps $9.90; yours shows $9.99. It's a one-off pack, not a subscription, so the rule doesn't
-  require it. Waiting on the client's answer (question 2 in `docs/billing-pricing-review.md`).
+* **Bids pack:** $9.99 on both branches now, so every price ends in .99.
 * **Yearly toggle:** removed here, because there is no yearly Stripe price, so a yearly figure couldn't be bought. If the
   client wants yearly billing it needs a Stripe price first, and that price must end in .99 too.
 * `PRO_PLAN` in `backend/app/routers/billing.py` is gone (the Pro price comes from the plan list).

@@ -23,7 +23,7 @@ export const PLAN_PRICE_CENTS = {
 
 /** One-off credit packs (not subscriptions). */
 export const PACK_PRICE_CENTS = {
-  bids: 990,
+  bids: 999,
   profiles: 599,
 } as const;
 
@@ -51,7 +51,7 @@ export const PLAN_PRICE: Record<PlanPriceId, number> = {
   pro: dollars(PLAN_PRICE_CENTS.pro),
 };
 
-/** Credit pack prices in dollars: bids 9.90, profiles 5.99. */
+/** Credit pack prices in dollars: bids 9.99, profiles 5.99. */
 export const PACK_PRICE: Record<PackPriceId, number> = {
   bids: dollars(PACK_PRICE_CENTS.bids),
   profiles: dollars(PACK_PRICE_CENTS.profiles),

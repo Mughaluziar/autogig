@@ -74,7 +74,7 @@ def plan_completed(user_id, plan="pro", *, trial=3, session_id="cs_sub_1", sub_i
     }}}).encode()
 
 
-def pack_completed(user_id, pack="bids", amount=990, *, status="paid", session_id="cs_pay_1",
+def pack_completed(user_id, pack="bids", amount=999, *, status="paid", session_id="cs_pay_1",
                    etype="checkout.session.completed") -> bytes:
     return json.dumps({"id": f"evt_{session_id}_{etype}", "type": etype, "data": {"object": {
         "id": session_id, "object": "checkout.session", "mode": "payment", "payment_status": status,
@@ -220,7 +220,7 @@ def test_pack_checkout_and_webhook_add_credits_once(client, user, stripe):
     res = client.post("/api/billing/checkout", json={"pack": "bids"}, headers=user["headers"])
     assert res.status_code == 200
     call = stripe["payments"][0]
-    assert call["amount_cents"] == 990 and call["method"] == "card"
+    assert call["amount_cents"] == 999 and call["method"] == "card"
     assert call["metadata"] == {"user_id": user["id"], "kind": "pack", "pack": "bids"}
     start = billing(client, user)["bidCredits"]
     body = pack_completed(user["id"])

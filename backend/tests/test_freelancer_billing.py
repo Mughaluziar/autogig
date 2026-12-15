@@ -206,7 +206,7 @@ def test_receipts_come_from_the_servers_record_and_only_your_own(client, people)
     res = client.get(f"/api/billing/receipts/{purchase['id']}", headers=ann["h"])
     assert res.status_code == 200
     r = res.json()
-    assert r["item"] == "10 Job Bids" and r["amount"] == 9.9 and r["status"] == "Simulated" and r["charged"] is False
+    assert r["item"] == "10 Job Bids" and r["amount"] == 9.99 and r["status"] == "Simulated" and r["charged"] is False
     assert "no money moved" in r["note"] and r["billedTo"] == {"name": "Ann", "email": "ann@example.com", "company": ""}
     assert r["number"].startswith("AP-") and r["currency"] == "USD"
     assert client.get(f"/api/billing/receipts/{purchase['id']}", headers=bob["h"]).status_code == 404

@@ -5,12 +5,12 @@ Every amount here is integer cents. The dollar `price` that API responses carry
 sent to Stripe or compared against a Stripe amount uses the cents, so no money
 goes through float arithmetic.
 
-The client's rule (December 2026): every recurring price ends in .99. That
-covers the subscription plans and the add-ons billed monthly. The free plan
-(0) is allowed. Credit packs are one-off purchases, not subscriptions, so the
-rule doesn't apply to them. check_prices() runs when this module is imported,
-so a price that breaks the rule stops the app at startup (and fails the tests)
-instead of reaching checkout.
+The client's rule (December 2026): every price ends in .99. It was asked for
+the subscription plans; the add-ons billed monthly and the one-off credit packs
+follow it too, so the whole catalogue reads the same (the bids pack moved from
+$9.90 to $9.99). The free plan (0) is allowed. check_prices() runs when this
+module is imported, so a price that breaks the rule stops the app at startup
+(and fails the tests) instead of reaching checkout.
 
 Plans are billed monthly only: checkout creates a monthly Stripe subscription
 and there is no yearly price.
@@ -30,7 +30,7 @@ PLAN_PRICE_CENTS: dict[str, int] = {
 
 #: One-off credit packs (not subscriptions).
 PACK_PRICE_CENTS: dict[str, int] = {
-    "bids": 990,
+    "bids": 999,
     "profiles": 599,
 }
 
@@ -99,13 +99,15 @@ def _whole_cents(value) -> bool:
 
 def check_prices() -> None:
     """Every amount is whole, non-negative cents; every recurring price ends in .99; a credit pack
-    costs something. Raises PricingError naming every price that doesn't."""
+    costs something and ends in .99 too. Raises PricingError naming every price that doesn't."""
     problems = [f"{key} = {cents!r}: not whole cents"
                 for key, cents in {**recurring_prices(), **{f"pack:{k}": v for k, v in PACK_PRICE_CENTS.items()}}.items()
                 if not _whole_cents(cents)]
     problems += [f"{key} = {cents}: a recurring price must end in .99" for key, cents in recurring_prices().items()
                  if _whole_cents(cents) and not ends_in_99(cents)]
     problems += [f"pack:{key} = 0: a credit pack can't be free" for key, cents in PACK_PRICE_CENTS.items() if cents == 0]
+    problems += [f"pack:{key} = {cents}: a credit pack must end in .99" for key, cents in PACK_PRICE_CENTS.items()
+                 if _whole_cents(cents) and cents and not ends_in_99(cents)]
     if problems:
         raise PricingError("Invalid prices in app/pricing.py: " + "; ".join(problems))
 

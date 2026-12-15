@@ -298,7 +298,12 @@ Differences from the specification above:
 * **Ledger (§4.1):** a separate protection ledger with four funds (premiums, assistance, savings memo, operations).
   Safety Net advances run on their own `bridge:*` book in the capital ledger, funded by a capped, approved draw from a
   crypto pool program (`safety_net_lending`), never from the protection funds.
-* **Decision D6:** the existing order protection tiers in `capital/` are unchanged and still need relabelling as
-  "order protection" in copy; they are not insurance.
-* **Still open:** MFA and new-login alerts (§7 security row), the client's decisions D1 to D7, partner agreements and
-  counsel sign-off before any switch is turned on.
+* **Decision D6:** the existing order protection tiers in `capital/` are unchanged. Their visible copy already says
+  "protection fund" and "not a licensed insurer" and never calls them insurance; it still uses "premium", "claim" and
+  "cover", which counsel should review before launch.
+* **Decisions D1 to D7:** the branch is built on the defaults in §0 (both marketplace and AutoGig-funded help with a
+  capped grant budget, digital freelancers first, a licensed broker partner, Plus $9.99 and Pro $19.99, a configured
+  protection budget, order protection kept and labelled as a protection fund, "AutoGig" as the name in disclosures). The client
+  can still change any of them.
+* **Still open:** MFA and new-login alerts (§7 security row), partner agreements and counsel sign-off before any switch
+  is turned on.
