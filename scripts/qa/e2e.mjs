@@ -649,13 +649,19 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   check("demo", "topbar page search opens a permitted navigation destination", new URL(ag.url()).pathname === "/dashboard/job-radar");
   await ag.goto("/dashboard/command", { waitUntil: "networkidle" });
   const cc = await text(ag);
-  check("demo", "Command Center has no win-rate, margin or percentage-trend statistics", !/win rate|live margin|\+\d+(\.\d)?%/i.test(cc), cc.slice(0, 200));
+  // Real revenue, margin and trends are allowed; invented statistics (win rate, agent counts, "Run cycle") are not.
+  check("demo", "Command Center shows no fabricated statistics (win rate, active agents, agent runs)", !/win rate|active agents|agents running|run (acquisition )?cycle/i.test(cc), cc.slice(0, 200));
+  const earn = await ag.evaluate(async () => (await fetch("/api/pool/earnings", { credentials: "include" })).json().catch(() => null));
+  const owedShown = (cc.match(/\$([\d,]+(?:\.\d+)?) owed to freelancers/) || [])[1];
+  const owedApi = earn && typeof earn.owed === "number" ? earn.owed : 0;
+  check("demo", "Command Center owed-to-freelancers figure equals the server's earnings summary", owedShown !== undefined && Number(owedShown.replace(/,/g, "")) === owedApi, `${owedShown} vs ${owedApi}`);
+  check("demo", "a new account's Revenue (MTD) is $0 with no trend badge and the chart shows its empty state", /Revenue \(MTD\)\s*\$0(?!\.?\d)/i.test(cc) && !/\+\d+%/.test(cc) && /No income recorded yet/i.test(cc), cc.slice(0, 200));
   const specsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/specs")).body;
   const contractsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/contracts")).body;
   const tile = async (label) => (await ag.locator("dl > *", { hasText: new RegExp(`^\\s*${label}`, "i") }).first().innerText()).replace(/\s+/g, " ");
   const openN = specsApi.filter((x) => x.status === "open").length;
   const activeN = contractsApi.filter((x) => x.status === "active").length;
-  check("demo", "Command Center 'Open specs' equals the API", new RegExp(`Open specs ${openN}\\b`, "i").test(await tile("Open specs")), await tile("Open specs"));
+  check("demo", "Command Center shows the API's open-spec count under Active contracts", new RegExp(`${openN} open specs? `, "i").test(await tile("Active contracts")), await tile("Active contracts"));
   check("demo", "Command Center 'Active contracts' equals the API", new RegExp(`Active contracts ${activeN}\\b`, "i").test(await tile("Active contracts")), await tile("Active contracts"));
   await ag.getByRole("tab", { name: /Activity/ }).click(); await ag.waitForTimeout(400);
   const activity = await text(ag);
