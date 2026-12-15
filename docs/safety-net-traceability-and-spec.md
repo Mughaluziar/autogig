@@ -281,3 +281,24 @@ Free: safety score with a 3-step "improve it" checklist, tax set-aside calculato
   it may answer Safety Net questions, the disclosures in R10.12 and counsel review must cover it.
 * None of the Safety Net is implemented or deployed by this release; advances, protection tiers and disputes remain
   simulated features of the existing platform.
+
+## 11. Implementation update (2026-12-15)
+
+Built on branch `feat/protection-benefits-center`, simulated end to end and off in production. What was built, how the
+money is kept apart and which test covers each acceptance test (AT-1 to AT-16): [`protection-benefits-center.md`](protection-benefits-center.md).
+
+Differences from the specification above:
+
+* **Switch name:** `PROTECTION_CENTER` (off | invited | all; blank follows `SIMULATED_MODULES`), not `PROTECTION_ENABLED`.
+  Off answers 404 on every `/api/protection/*` route and hides the nav entry. `PROTECTION_LIVE_APPROVED` and
+  `LIQUIDITY_LIVE_TRANSFERS` are refused by production config in this release (AT-15).
+* **Pages (§4.4):** one member page per role (`/freelancer/protection`, `/dashboard/protection`) with the nine sections as
+  anchored panels, plus `/dashboard/protection/admin` for staff (`protection.view`, new `benefits_admin` role), instead of
+  one route per section. Money decisions use the existing compliance approvals queue.
+* **Ledger (§4.1):** a separate protection ledger with four funds (premiums, assistance, savings memo, operations).
+  Safety Net advances run on their own `bridge:*` book in the capital ledger, funded by a capped, approved draw from a
+  crypto pool program (`safety_net_lending`), never from the protection funds.
+* **Decision D6:** the existing order protection tiers in `capital/` are unchanged and still need relabelling as
+  "order protection" in copy; they are not insurance.
+* **Still open:** MFA and new-login alerts (§7 security row), the client's decisions D1 to D7, partner agreements and
+  counsel sign-off before any switch is turned on.
