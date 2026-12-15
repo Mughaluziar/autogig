@@ -52,6 +52,10 @@ services:
         value: all
       - key: ALLOW_PUBLIC_SIMULATED_MODULES
         value: "true"
+      # The Protection & Benefits Center stays off (every /api/protection route answers 404 and the nav entry is hidden)
+      # until the client and counsel approve it. Blank would follow SIMULATED_MODULES above and open it to everyone.
+      - key: PROTECTION_CENTER
+        value: "off"
       # "false" lets people register without an email sender; such accounts stay unverified and can't use money features.
       # Temporary, until an email sender is configured: then set "true" first, and only after that add the sender.
       - key: EMAIL_VERIFICATION_REQUIRED

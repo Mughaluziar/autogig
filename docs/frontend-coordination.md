@@ -26,9 +26,9 @@ Why the static strips can't ship as they are:
 
 * **"Up to $10,000"** is wrong: Project Credit and Safety Net advances go up to **$5,000**, and only for accounts that pass
   the checks. The journey endpoint returns the real minimum, maximum and the member's reasons.
-* **Credit and verification are invite-only in production** (`SIMULATED_MODULES`). A static link sends most members to a
-  page that answers "not open to your account". `NextSteps` shows a step only when the server says this account can
-  open it, and renders nothing otherwise.
+* **A static link can lead to a refusal page.** Credit and verification follow `SIMULATED_MODULES` (open to everyone in
+  production today, invite-only or off on other deployments), and platform owners can't take credit at all.
+  `NextSteps` shows a step only when the server says this account can open it, and renders nothing otherwise.
 * **"Account & payout verification active" / "Manage 2FA"**: email confirmation is not payout or identity verification,
   and there is no two-factor authentication in the app yet. Email prompts are handled by the owner's
   `VerifyEmailPrompt` in the account gate.

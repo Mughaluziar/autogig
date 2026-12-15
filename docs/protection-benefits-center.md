@@ -115,7 +115,7 @@ with it.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `PROTECTION_CENTER` | blank (follows `SIMULATED_MODULES`) | `off`: every `/api/protection/*` route answers 404 and the nav entry is hidden (the session's `modules.protection` is false). `invited`: owners and accounts with `simulated_access` or `protection_access`. `all`: everyone (production also needs `ALLOW_PUBLIC_SIMULATED_MODULES`) |
+| `PROTECTION_CENTER` | blank (follows `SIMULATED_MODULES`); `render.yaml` pins it to `off` | `off`: every `/api/protection/*` route answers 404 and the nav entry is hidden (the session's `modules.protection` is false). `invited`: owners and accounts with `simulated_access` or `protection_access`. `all`: everyone (production also needs `ALLOW_PUBLIC_SIMULATED_MODULES`) |
 | `PROTECTION_LIVE_APPROVED` | false | Production refuses `true` in this release |
 | `LIQUIDITY_LIVE_TRANSFERS` | false | Production refuses `true` in this release |
 
