@@ -206,7 +206,7 @@ export const subscriptionPlans = [
   {
     id: "plus",
     name: "Plus",
-    price: 9,
+    price: 9.99,
     audience: "Freelancers getting started",
     features: ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"],
     highlight: false,
@@ -214,7 +214,7 @@ export const subscriptionPlans = [
   {
     id: "pro",
     name: "Pro",
-    price: 19,
+    price: 19.99,
     audience: "Serious freelancers & agencies",
     features: ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"],
     highlight: true,

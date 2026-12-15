@@ -14,7 +14,9 @@ import { DEMO_MODE } from "@/lib/auth";
 import { useEntity } from "@/lib/use-entity";
 import { fmtDate, money } from "@/components/money/format";
 import { openBillingPortal, PENDING_PLAN_KEY, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
-import { cn } from "@/lib/utils";
+import { InlineCreditStrip } from "@/components/shared/inline-credit-strip";
+import { InlineVerificationBanner } from "@/components/shared/inline-verification";
+import { cn, formatCurrency } from "@/lib/utils";
 
 type Monetization = { plan: string; bidCredits: number; profileCredits: number; purchases?: any[] };
 
@@ -92,12 +94,11 @@ export default function PlanPage() {
       )}
 
       {/* Current plan */}
-      <section className={cn("relative overflow-hidden rounded-3xl border p-5 sm:p-7", paid ? "border-primary/40 bg-gradient-to-br from-primary/25 via-card to-card" : "bg-card")}>
-        <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-fuchsia-500/15 blur-3xl" />
-        <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
+      <section className={cn("relative overflow-hidden rounded-2xl border p-5 sm:p-6", paid ? "border-primary/35 bg-card" : "bg-card")}>
+        <div className="flex flex-col gap-5 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid ? "text-warning" : "")} /> Current plan</p>
-            <p className="mt-1 text-4xl font-extrabold tracking-tight">{current?.name ?? planName(plan)}</p>
+            <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground"><Crown className={cn("size-3.5", paid ? "text-warning" : "")} /> Current plan</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{current?.name ?? planName(plan)}</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4" />{statusLine()}</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -128,34 +129,38 @@ export default function PlanPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Meter icon={Zap} label="Bid credits" left={bids} of={plan === "plus" ? 50 : 10} unlimited={isPro}
           note={isPro ? "Every agent bid is included." : plan === "plus" ? "50 more each billing month." : "Used when an agent sends a bid for you."}
-          action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=bids"><Zap className="size-4" /> Buy 10 bids · $9.90</Link></Button> : null} />
+          action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=bids"><Zap className="size-4" /> Buy 10 bids · $9.99</Link></Button> : null} />
         <Meter icon={Users} label="Profile slots" left={profiles} of={plan === "plus" ? 5 : 2} unlimited={isPro}
           note={isPro ? "Connect as many marketplaces as you like." : "One slot per connected marketplace profile."}
           action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=profiles"><Users className="size-4" /> Add a slot · $5.99</Link></Button> : null} />
       </div>
 
+      {/* Inline Project Credit & Account Verification */}
+      <div className="space-y-3">
+        <InlineCreditStrip role="admin" />
+        <InlineVerificationBanner />
+      </div>
+
       {/* What Pro unlocks */}
       {!isPro && (
-        <Card className="overflow-hidden">
-          <CardContent className="p-5 sm:p-6">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pro · $19/mo</p>
-                <p className="text-lg font-bold">What Pro unlocks</p>
+        <section className="rounded-2xl border border-border/75 bg-card/70 p-5 sm:p-6 dark:border-white/[0.08]">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pro · $19.99/mo</p>
+              <p className="text-lg font-bold">What Pro unlocks</p>
+            </div>
+            <Link href="/checkout?plan=pro" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{trialAvailable ? `Start ${trialDays}-day free trial` : "Upgrade"} <ArrowRight className="size-4" /></Link>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {UNLOCKS.map((u) => (
+              <div key={u.title} className="rounded-xl border border-border/60 bg-background/60 p-3.5">
+                <u.icon className="size-4 text-primary" />
+                <p className="mt-2 text-sm font-semibold">{u.title}</p>
+                <p className="text-xs text-muted-foreground">{u.body}</p>
               </div>
-              <Link href="/checkout?plan=pro" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{trialAvailable ? `Start ${trialDays}-day free trial` : "Upgrade"} <ArrowRight className="size-4" /></Link>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {UNLOCKS.map((u) => (
-                <div key={u.title} className="rounded-xl border bg-muted/20 p-3">
-                  <u.icon className="size-5 text-primary" />
-                  <p className="mt-2 text-sm font-semibold">{u.title}</p>
-                  <p className="text-xs text-muted-foreground">{u.body}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Compare */}
@@ -172,7 +177,7 @@ export default function PlanPage() {
                   <CardContent className="flex flex-1 flex-col p-5">
                     <p className="font-semibold">{p.name}</p>
                     <p className="text-xs text-muted-foreground">{p.audience}</p>
-                    <p className="mt-3 text-3xl font-extrabold">{p.price ? `$${p.price}` : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
+                    <p className="mt-3 text-3xl font-extrabold tabular-nums">{p.price ? formatCurrency(p.price) : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
                     <ul className="mt-4 flex-1 space-y-2 text-sm">
                       {p.features.map((f) => <li key={f} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>)}
                     </ul>

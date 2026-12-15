@@ -1,13 +1,10 @@
 "use client";
-import { Banknote, TrendingUp, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
-import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SimpleLineChart } from "@/components/charts/charts";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { API_URL } from "@/lib/api";
 import { usePool, type PoolEarning } from "@/lib/pool";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -34,26 +31,51 @@ export default function FreelancerEarningsPage() {
   return (
     <>
       <PageHeader title="Earnings" description="Money you've earned from approved milestones, and what your agency has recorded as paid." />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Total Earned" value={money(data?.summary.totalEarned)} icon={<Wallet className="size-5" />} href="/freelancer/contracts" />
-        <StatCard label="Awaiting Payout" value={money(data?.summary.pendingPayout)} icon={<Banknote className="size-5" />} href="/freelancer/earnings" />
-        <StatCard label="This Month" value={money(data?.summary.thisMonth)} icon={<TrendingUp className="size-5" />} href="/freelancer/earnings" />
+
+      {/* Editorial financial summary strip */}
+      <div className="grid grid-cols-1 divide-y rounded-2xl border border-border/75 bg-card/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:border-white/[0.08]">
+        <div className="flex items-center justify-between px-5 py-4 sm:block">
+          <p className="text-xs font-medium text-muted-foreground">Total Earned</p>
+          <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">{money(data?.summary.totalEarned)}</p>
+        </div>
+        <div className="flex items-center justify-between px-5 py-4 sm:block">
+          <p className="text-xs font-medium text-muted-foreground">Awaiting Payout</p>
+          <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">{money(data?.summary.pendingPayout)}</p>
+        </div>
+        <div className="flex items-center justify-between px-5 py-4 sm:block">
+          <p className="text-xs font-medium text-muted-foreground">This Month</p>
+          <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">{money(data?.summary.thisMonth)}</p>
+        </div>
       </div>
+
       <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
       {data && (
-        <>
-          <p className="mt-4 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">{data.payoutsNote}</p>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle>Earnings Over Time</CardTitle></CardHeader>
-              <CardContent>{byMonth.length ? <SimpleLineChart data={byMonth} dataKey="amount" /> : <EmptyState title="No earnings yet" description="Approved milestones show up here." />}</CardContent>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle>Payout History</CardTitle></CardHeader>
-              <CardContent>{entries.length ? <DataTable columns={cols} data={entries} /> : <EmptyState title="Nothing to pay out yet" description="An earning is created when your agency approves a delivered milestone." />}</CardContent>
-            </Card>
-          </div>
-        </>
+        <div className="mt-6 space-y-6">
+          <p className="rounded-xl border border-border/60 bg-muted/35 px-4 py-2.5 text-xs text-muted-foreground">{data.payoutsNote}</p>
+
+          {/* Chart section */}
+          <section className="rounded-2xl border border-border/75 bg-card/60 p-5 dark:border-white/[0.08]">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Earnings Trend</h2>
+              <span className="text-xs text-muted-foreground">Monthly approved milestones</span>
+            </div>
+            {byMonth.length ? (
+              <SimpleLineChart data={byMonth} dataKey="amount" />
+            ) : (
+              <EmptyState title="No earnings yet" description="Approved milestones show up here." />
+            )}
+          </section>
+
+          {/* Full-width payout ledger */}
+          <section>
+            <h2 className="mb-3 text-sm font-semibold">Payout Ledger</h2>
+            {entries.length ? (
+              <DataTable columns={cols} data={entries} />
+            ) : (
+              <EmptyState title="Nothing to pay out yet" description="An earning is created when your agency approves a delivered milestone." />
+            )}
+          </section>
+        </div>
       )}
       {!API_URL && <EmptyState title="Earnings need the backend" description="This demo build has no account data." />}
     </>

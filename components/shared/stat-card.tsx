@@ -25,25 +25,21 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        "card-hover glow-card relative overflow-hidden rounded-xl border bg-card px-4 py-3.5",
-        href && "group cursor-pointer hover:border-primary/50 hover:bg-accent/40"
+        "relative overflow-hidden rounded-xl border border-border/70 bg-card/85 px-4 py-3.5 transition-colors dark:border-white/[0.08] dark:bg-card/55",
+        href && "group cursor-pointer hover:border-border hover:bg-accent/35 dark:hover:border-white/15"
       )}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary to-emerald-500"
-      />
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {icon && (
-            <span className="inline-flex shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1.5 text-primary">
+            <span className="inline-flex shrink-0 items-center justify-center rounded-lg bg-muted p-1.5 text-muted-foreground transition-colors group-hover:text-foreground">
               {icon}
             </span>
           )}
           <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
         </div>
         {href && (
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
         )}
       </div>
       <div className="mt-1.5 flex items-baseline gap-2">

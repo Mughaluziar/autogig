@@ -61,10 +61,10 @@ log = logging.getLogger("autopilot.billing")
 router = APIRouter(tags=["billing"])
 
 CREDIT_PACKS = {
-    "bids": {"label": "10 Job Bids", "field": "bidCredits", "credits": 10, "price": 9.9},
+    "bids": {"label": "10 Job Bids", "field": "bidCredits", "credits": 10, "price": 9.99},
     "profiles": {"label": "1 Platform Profile", "field": "profileCredits", "credits": 1, "price": 5.99},
 }
-PRO_PLAN = {"label": "Pro plan — unlimited bids & profiles", "price": 19}
+PRO_PLAN = {"label": "Pro plan — unlimited bids & profiles", "price": 19.99}
 TRIAL_DAYS = 3
 # What a paid plan adds on top of the free plan. Pro is unlimited (spend_credit
 # skips it); Plus tops up bids every billing period.

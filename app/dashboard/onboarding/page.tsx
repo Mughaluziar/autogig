@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SectionNav } from "@/components/security/section-nav";
 import { ProgressRing, StepDots } from "@/components/onboarding/bits";
+import { InlineVerificationBanner } from "@/components/shared/inline-verification";
 import { ONBOARDING_LINKS, progressOf, stepsOf, useDepositLookup, useOnboarding, type ClientOnboarding } from "@/components/onboarding/model";
 import { cn, formatCurrency, formatRelative } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ export default function OnboardingPage() {
         actions={<Button asChild variant="gradient"><Link href="/dashboard/onboarding/new"><UserPlus className="size-4" /> Onboard a client</Link></Button>}
       />
       <SectionNav links={ONBOARDING_LINKS} />
+      <InlineVerificationBanner className="mb-4" />
 
       {!ready ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted/60" />)}</div>

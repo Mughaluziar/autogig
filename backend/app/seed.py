@@ -275,8 +275,8 @@ AFFILIATE_EVENTS = [
 
 SUBSCRIPTION_PLANS = [
     {"id": "free", "name": "Basic", "price": 0, "audience": "Try the platform", "features": ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"], "highlight": False},
-    {"id": "plus", "name": "Plus", "price": 9, "audience": "Freelancers getting started", "features": ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"], "highlight": False},
-    {"id": "pro", "name": "Pro", "price": 19, "audience": "Serious freelancers & agencies", "features": ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"], "highlight": True},
+    {"id": "plus", "name": "Plus", "price": 9.99, "audience": "Freelancers getting started", "features": ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"], "highlight": False},
+    {"id": "pro", "name": "Pro", "price": 19.99, "audience": "Serious freelancers & agencies", "features": ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"], "highlight": True},
 ]
 
 REVENUE_STREAMS = [

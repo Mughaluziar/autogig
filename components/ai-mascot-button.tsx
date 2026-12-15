@@ -412,7 +412,7 @@ export function AiMascotButton() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-40 select-none sm:bottom-5 sm:right-5"
+      className="fixed bottom-3 right-3 z-40 select-none sm:bottom-5 sm:right-5"
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
     >
       {/* Interactive AI Chat + Onboarding Panel */}
@@ -421,7 +421,7 @@ export function AiMascotButton() {
           role="dialog"
           aria-label="AutoBot AI Assistant"
           className={cn(
-            "absolute bottom-[88px] flex max-h-[min(78dvh,560px)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
+            "absolute bottom-[72px] flex max-h-[min(76dvh,540px)] w-[min(calc(100vw-1.5rem),24rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
             alignLeft ? "left-0" : "right-0",
             animationsOn && "animate-scale-in"
           )}
@@ -701,7 +701,7 @@ export function AiMascotButton() {
           aria-label="Open AutoBot AI Assistant"
           aria-expanded={panelOpen}
           className={cn(
-            "group relative flex size-16 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 sm:size-[72px]",
+            "group relative flex size-12 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 sm:size-14",
             dragging ? "cursor-grabbing scale-105" : "cursor-grab",
             animationsOn && !dragging && !isJumping && "animate-mascot-float",
             animationsOn && isJumping && "animate-mascot-jump"

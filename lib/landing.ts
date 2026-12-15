@@ -127,9 +127,9 @@ export type LandingPlan = { id: string; name: string; price: number; who: string
 export const LANDING_PLANS: LandingPlan[] = [
   { id: "free", name: "Basic", price: 0, who: "Try the platform", href: "/signup", cta: "Start free",
     features: ["10 job bids included", "2 platform profile slots", "Job Radar and Gigs scans", "Invoices with card and crypto pay links"] },
-  { id: "plus", name: "Plus", price: 9, who: "Freelancers getting started", href: "/checkout?plan=plus", cta: "Start free trial",
+  { id: "plus", name: "Plus", price: 9.99, who: "Freelancers getting started", href: "/checkout?plan=plus", cta: "Start free trial",
     features: ["50 job bids a month", "5 platform profiles", "AI Gig Builder and proposals", "Outreach tools"] },
-  { id: "pro", name: "Pro", price: 19, who: "Serious freelancers and agencies", href: "/checkout?plan=pro", cta: "Start free trial", hot: true,
+  { id: "pro", name: "Pro", price: 19.99, who: "Serious freelancers and agencies", href: "/checkout?plan=pro", cta: "Start free trial", hot: true,
     features: ["Unlimited bids and profiles", "Full agent fleet and priority matching", "Campaign suite and invoice chasing", "Priority support"] },
 ];
 

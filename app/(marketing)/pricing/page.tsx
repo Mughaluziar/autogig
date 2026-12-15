@@ -13,7 +13,7 @@ import { useEntity } from "@/lib/use-entity";
 export default function PricingPage() {
   const subscriptionPlans = useEntity("plans", subscriptionPlansSeed);
   const [yearly, setYearly] = React.useState(false);
-  const price = (p: number) => (yearly ? Math.round(p * 0.8) : p);
+  const price = (p: number) => (yearly && p > 0 ? Math.floor(p * 0.8) + 0.99 : p);
 
   return (
     <div>
