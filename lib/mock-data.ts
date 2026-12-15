@@ -1,5 +1,6 @@
 // Central mock/static data layer. Everything the frontend renders comes from here.
 // A single boundary so swapping to real FastAPI endpoints later is trivial.
+import { ADDON_MONTHLY_CENTS, PLAN_PRICE, monthlyLabel } from "@/lib/pricing";
 
 export type Status = string;
 
@@ -194,11 +195,12 @@ export const dashboardUsers: any[] = [];
 export const affiliateEvents: any[] = [];
 
 // ---- Monetization / subscriptions ----
+// Prices come from lib/pricing.ts (mirrors backend/app/pricing.py).
 export const subscriptionPlans = [
   {
     id: "free",
     name: "Basic",
-    price: 0,
+    price: PLAN_PRICE.free,
     audience: "Try the platform",
     features: ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"],
     highlight: false,
@@ -206,7 +208,7 @@ export const subscriptionPlans = [
   {
     id: "plus",
     name: "Plus",
-    price: 9,
+    price: PLAN_PRICE.plus,
     audience: "Freelancers getting started",
     features: ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"],
     highlight: false,
@@ -214,7 +216,7 @@ export const subscriptionPlans = [
   {
     id: "pro",
     name: "Pro",
-    price: 19,
+    price: PLAN_PRICE.pro,
     audience: "Serious freelancers & agencies",
     features: ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"],
     highlight: true,
@@ -224,15 +226,15 @@ export const subscriptionPlans = [
 export const revenueStreams: any[] = [];
 
 export const addonMarketplace = [
-  { id: "ad1", name: "Featured Listing", price: "$29/mo", for: "Freelancers", desc: "Appear first in the blind-auction pool" },
-  { id: "ad2", name: "Priority Dispatch", price: "$49/mo", for: "Freelancers", desc: "Get specs 1 hour before the general pool" },
-  { id: "ad3", name: "Verified Badge", price: "$19/mo", for: "Freelancers", desc: "Blue checkmark + trust boost on bids" },
+  { id: "ad1", name: "Featured Listing", price: monthlyLabel(ADDON_MONTHLY_CENTS.ad1), for: "Freelancers", desc: "Appear first in the blind-auction pool" },
+  { id: "ad2", name: "Priority Dispatch", price: monthlyLabel(ADDON_MONTHLY_CENTS.ad2), for: "Freelancers", desc: "Get specs 1 hour before the general pool" },
+  { id: "ad3", name: "Verified Badge", price: monthlyLabel(ADDON_MONTHLY_CENTS.ad3), for: "Freelancers", desc: "Blue checkmark + trust boost on bids" },
   { id: "ad4", name: "Expedited Delivery", price: "$199/project", for: "Clients", desc: "Fast-track your project to top-rated freelancers" },
   { id: "ad5", name: "Dedicated PM Hours", price: "$150/10h", for: "Clients", desc: "Extra human project-manager attention" },
   { id: "ad6", name: "Voice AI Minutes", price: "$0.40/min", for: "Agencies", desc: "AI discovery calls billed per minute" },
-  { id: "ad7", name: "Custom Micro-site Domain", price: "$15/mo", for: "Agencies", desc: "clientname.youragency.com branding" },
-  { id: "ad8", name: "Market Rate Reports", price: "$99/mo", for: "Agencies", desc: "Weekly arbitrage & pricing intelligence" },
-  { id: "ad9", name: "White-Label Pack", price: "$199/mo", for: "Agencies", desc: "Remove all AutoGig branding" },
+  { id: "ad7", name: "Custom Micro-site Domain", price: monthlyLabel(ADDON_MONTHLY_CENTS.ad7), for: "Agencies", desc: "clientname.youragency.com branding" },
+  { id: "ad8", name: "Market Rate Reports", price: monthlyLabel(ADDON_MONTHLY_CENTS.ad8), for: "Agencies", desc: "Weekly arbitrage & pricing intelligence" },
+  { id: "ad9", name: "White-Label Pack", price: monthlyLabel(ADDON_MONTHLY_CENTS.ad9), for: "Agencies", desc: "Remove all AutoGig branding" },
 ];
 
 export const billingHistory: any[] = [];

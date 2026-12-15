@@ -14,8 +14,9 @@ import { DEMO_MODE } from "@/lib/auth";
 import { useEntity } from "@/lib/use-entity";
 import { fmtDate, money } from "@/components/money/format";
 import { openBillingPortal, PENDING_PLAN_KEY, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { PACK_PRICE, PLAN_PRICE } from "@/lib/pricing";
 
 type Monetization = { plan: string; bidCredits: number; profileCredits: number; purchases?: any[] };
 
@@ -129,10 +130,10 @@ export default function PlanPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Meter icon={Zap} label="Bid credits" left={bids} of={plan === "plus" ? 50 : 10} unlimited={isPro}
           note={isPro ? "Every agent bid is included." : plan === "plus" ? "50 more each billing month." : "Used when an agent sends a bid for you."}
-          action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=bids"><Zap className="size-4" /> Buy 10 bids · $9.90</Link></Button> : null} />
+          action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=bids"><Zap className="size-4" /> Buy 10 bids · {formatCurrency(PACK_PRICE.bids)}</Link></Button> : null} />
         <Meter icon={Users} label="Profile slots" left={profiles} of={plan === "plus" ? 5 : 2} unlimited={isPro}
           note={isPro ? "Connect as many marketplaces as you like." : "One slot per connected marketplace profile."}
-          action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=profiles"><Users className="size-4" /> Add a slot · $5.99</Link></Button> : null} />
+          action={!isPro ? <Button variant="outline" className="w-full" asChild><Link href="/checkout?pack=profiles"><Users className="size-4" /> Add a slot · {formatCurrency(PACK_PRICE.profiles)}</Link></Button> : null} />
       </div>
 
       {/* What Pro unlocks */}
@@ -141,7 +142,7 @@ export default function PlanPage() {
           <CardContent className="p-5 sm:p-6">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pro · $19/mo</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pro · {formatCurrency(PLAN_PRICE.pro)}/mo</p>
                 <p className="text-lg font-bold">What Pro unlocks</p>
               </div>
               <Link href="/checkout?plan=pro" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{trialAvailable ? `Start ${trialDays}-day free trial` : "Upgrade"} <ArrowRight className="size-4" /></Link>
@@ -173,7 +174,7 @@ export default function PlanPage() {
                   <CardContent className="flex flex-1 flex-col p-5">
                     <p className="font-semibold">{p.name}</p>
                     <p className="text-xs text-muted-foreground">{p.audience}</p>
-                    <p className="mt-3 text-3xl font-extrabold">{p.price ? `$${p.price}` : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
+                    <p className="mt-3 text-3xl font-extrabold tabular-nums">{p.price ? formatCurrency(p.price) : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
                     <ul className="mt-4 flex-1 space-y-2 text-sm">
                       {p.features.map((f) => <li key={f} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>)}
                     </ul>

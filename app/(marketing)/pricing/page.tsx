@@ -1,20 +1,18 @@
 "use client";
-import * as React from "react";
 import Link from "next/link";
 import { Check, Sparkles, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { cn, formatCurrency } from "@/lib/utils";
 import { subscriptionPlans as subscriptionPlansSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
+// Plans are sold monthly only (backend/app/pricing.py PLAN_INTERVAL), so this page shows monthly prices and
+// no yearly option: it never shows a price checkout can't charge. A yearly price would also have to end in .99.
 export default function PricingPage() {
   const subscriptionPlans = useEntity("plans", subscriptionPlansSeed);
-  const [yearly, setYearly] = React.useState(false);
-  const price = (p: number) => (yearly ? Math.round(p * 0.8) : p);
 
   return (
     <div>
@@ -31,13 +29,6 @@ export default function PricingPage() {
               ? "Start free, upgrade when your pipeline fills up. Share or refer a friend and your trial extends from 3 days to a full week."
               : "Start free. Paid plan prices are shown for information: subscription payments are not switched on during the beta."}
           </p>
-          <div className="mt-8 flex items-center justify-center gap-3">
-            <span className={cn("text-sm", !yearly && "font-semibold")}>Monthly</span>
-            <Switch checked={yearly} onCheckedChange={setYearly} aria-label="Show yearly prices" />
-            <span className={cn("text-sm", yearly && "font-semibold")}>
-              Yearly <Badge variant="success" className="ml-1">Save 20%</Badge>
-            </span>
-          </div>
         </div>
       </section>
 
@@ -62,9 +53,9 @@ export default function PricingPage() {
                 </CardTitle>
                 <div className="mt-2 flex items-end gap-1">
                   <span className="text-4xl font-bold">
-                    {formatCurrency(price(t.price))}
+                    {formatCurrency(t.price)}
                   </span>
-                  <span className="mb-1 text-sm text-muted-foreground">/mo{yearly && t.price > 0 ? " billed yearly" : ""}</span>
+                  <span className="mb-1 text-sm text-muted-foreground">/mo</span>
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">{t.audience}</p>
               </CardHeader>

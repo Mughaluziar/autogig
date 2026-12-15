@@ -2,11 +2,13 @@
 import * as React from "react";
 import { API_URL, apiCall, apiGet } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/auth";
+import { PACK_PRICE, PACK_PRICE_CENTS, PLAN_PRICE, PLAN_PRICE_CENTS } from "@/lib/pricing";
 
 export type PlanId = "free" | "plus" | "pro";
 export type PackId = "bids" | "profiles";
-export type Plan = { id: PlanId; name: string; price: number; audience: string; features: string[]; highlight?: boolean; interval?: string };
-export type Pack = { id: PackId; label: string; price: number; credits: number };
+/** `price` is dollars (what the server has always sent); `priceCents` is the same amount in cents. */
+export type Plan = { id: PlanId; name: string; price: number; priceCents?: number; audience: string; features: string[]; highlight?: boolean; interval?: string };
+export type Pack = { id: PackId; label: string; price: number; priceCents?: number; credits: number };
 export type Subscription = {
   plan: PlanId | null; status: string | null; trialEnd: string | null; currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean; canManage: boolean;
@@ -18,16 +20,16 @@ export type BillingConfig = {
   planPage?: string;
 };
 
-/** Same catalog the server serves (backend/app/seed.py SUBSCRIPTION_PLANS);
- *  used by the frontend-only demo and while the server answers. */
+/** Same catalog the server serves (backend/app/seed.py SUBSCRIPTION_PLANS, priced in backend/app/pricing.py);
+ *  used by the frontend-only demo and while the server answers. Prices come from lib/pricing.ts. */
 export const PLANS: Plan[] = [
-  { id: "free", name: "Basic", price: 0, audience: "Try the platform", features: ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"] },
-  { id: "plus", name: "Plus", price: 9, audience: "Freelancers getting started", features: ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"] },
-  { id: "pro", name: "Pro", price: 19, audience: "Serious freelancers & agencies", features: ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"], highlight: true },
+  { id: "free", name: "Basic", price: PLAN_PRICE.free, priceCents: PLAN_PRICE_CENTS.free, audience: "Try the platform", features: ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"] },
+  { id: "plus", name: "Plus", price: PLAN_PRICE.plus, priceCents: PLAN_PRICE_CENTS.plus, audience: "Freelancers getting started", features: ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"] },
+  { id: "pro", name: "Pro", price: PLAN_PRICE.pro, priceCents: PLAN_PRICE_CENTS.pro, audience: "Serious freelancers & agencies", features: ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"], highlight: true },
 ];
 export const PACKS: Pack[] = [
-  { id: "bids", label: "10 Job Bids", price: 9.9, credits: 10 },
-  { id: "profiles", label: "1 Platform Profile", price: 5.99, credits: 1 },
+  { id: "bids", label: "10 Job Bids", price: PACK_PRICE.bids, priceCents: PACK_PRICE_CENTS.bids, credits: 10 },
+  { id: "profiles", label: "1 Platform Profile", price: PACK_PRICE.profiles, priceCents: PACK_PRICE_CENTS.profiles, credits: 1 },
 ];
 export const TRIAL_DAYS = 3;
 

@@ -15,9 +15,10 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { useDemoStore } from "@/lib/demo-store";
-import { formatRelative } from "@/lib/utils";
+import { formatCurrency, formatRelative } from "@/lib/utils";
 import { trialDaysLeft, trialExtended, TRIAL_BASE_DAYS, TRIAL_EXTENDED_DAYS } from "@/lib/demo-engine";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { PLAN_PRICE } from "@/lib/pricing";
 
 export default function ReferPage() {
   const { toast } = useToast();
@@ -150,7 +151,7 @@ export default function ReferPage() {
             )}
             {expired && (
               <Button className="mt-5 w-full" variant="gradient" asChild>
-                <Link href="/checkout?plan=pro">Upgrade to Pro — $19/mo</Link>
+                <Link href="/checkout?plan=pro">Upgrade to Pro — {formatCurrency(PLAN_PRICE.pro)}/mo</Link>
               </Button>
             )}
           </CardContent>

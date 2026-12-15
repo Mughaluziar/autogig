@@ -4,6 +4,7 @@
  * the personalized credit-card offer. Keep everything here truthful —
  * whatever this file says, the team has to honour at launch.
  */
+import { PLAN_PRICE } from "@/lib/pricing";
 
 /**
  * Subscription payments are not operational, so no trial or free-subscription
@@ -123,17 +124,18 @@ export const PERSONA_COPY: Record<Persona, PersonaCopy> = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Pricing — paid plans start a free trial at checkout.                 */
+/* Pricing — paid plans start a free trial at checkout. Prices come     */
+/* from lib/pricing.ts (mirrors backend/app/pricing.py).                */
 /* ------------------------------------------------------------------ */
 
 export type LandingPlan = { id: string; name: string; price: number; who: string; href: string; cta: string; features: string[]; hot?: boolean };
 
 export const LANDING_PLANS: LandingPlan[] = [
-  { id: "free", name: "Basic", price: 0, who: "Try the platform", href: "/signup", cta: "Start free",
+  { id: "free", name: "Basic", price: PLAN_PRICE.free, who: "Try the platform", href: "/signup", cta: "Start free",
     features: ["10 job bids included", "2 platform profile slots", "Job Radar and Gigs scans", "Invoices with shareable pay links"] },
-  { id: "plus", name: "Plus", price: 9, who: "Freelancers getting started", href: "/checkout?plan=plus", cta: SUBSCRIPTIONS_LIVE ? "Start free trial" : "View Plus",
+  { id: "plus", name: "Plus", price: PLAN_PRICE.plus, who: "Freelancers getting started", href: "/checkout?plan=plus", cta: SUBSCRIPTIONS_LIVE ? "Start free trial" : "View Plus",
     features: ["50 job bids a month", "5 platform profiles", "AI Gig Builder and proposals", "Outreach tools"] },
-  { id: "pro", name: "Pro", price: 19, who: "Serious freelancers and agencies", href: "/checkout?plan=pro", cta: SUBSCRIPTIONS_LIVE ? "Start free trial" : "View Pro", hot: true,
+  { id: "pro", name: "Pro", price: PLAN_PRICE.pro, who: "Serious freelancers and agencies", href: "/checkout?plan=pro", cta: SUBSCRIPTIONS_LIVE ? "Start free trial" : "View Pro", hot: true,
     features: ["Unlimited bids and profiles", "Full agent fleet and priority matching", "Campaign suite and invoice chasing", "Priority support"] },
 ];
 

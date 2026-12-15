@@ -6,8 +6,9 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/componen
 import { Button } from "@/components/ui/button";
 import { useDemoStore } from "@/lib/demo-store";
 import { CREDIT_PACKS } from "@/lib/demo-engine";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { PLAN_PRICE } from "@/lib/pricing";
 
 /**
  * Upgrade / top-up dialog shown when free credits run out. It only lets the
@@ -56,7 +57,7 @@ export function PaywallDialog({
           tone="warning"
           title="Pro — unlimited everything"
           sub={SUBSCRIPTIONS_LIVE ? "Unlimited bids and profiles, priority matching. Free trial on your first plan." : "Unlimited bids and profiles, priority matching."}
-          price={<>$19<span className="text-xs font-normal text-muted-foreground">/mo</span></>}
+          price={<>{formatCurrency(PLAN_PRICE.pro)}<span className="text-xs font-normal text-muted-foreground">/mo</span></>}
           badge="Best value"
         />
         <Option
@@ -66,7 +67,7 @@ export function PaywallDialog({
           tone="primary"
           title={pack.label}
           sub="One-time top-up · never expires"
-          price={<>${pack.price}</>}
+          price={formatCurrency(pack.price)}
         />
       </div>
       {choice === "pro" && (
