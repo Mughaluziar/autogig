@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
+import { MissionControl, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
 import { NextSteps } from "@/components/dashboard/next-steps";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/api";
@@ -65,9 +65,10 @@ export default function CommandCenter() {
 
   return (
     <MissionControl
-      greeting={`${greeting}, ${firstName}`}
+      greeting={greeting}
+      name={firstName}
       subtitle={`${active.length} active contract${active.length === 1 ? "" : "s"} · ${queue.length} need${queue.length === 1 ? "s" : ""} attention`}
-      actions={<Button asChild size="sm" variant="gradient"><Link href="/dashboard/pool"><Plus className="size-4" /> Post a spec</Link></Button>}
+      actions={<><Button asChild className="bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-md hover:from-indigo-500 hover:to-indigo-500"><Link href="/dashboard/pool"><Plus className="size-4" /> Post a spec</Link></Button><Button asChild variant="outline"><Link href="/dashboard/automation"><Workflow className="size-4" /> Automation</Link></Button></>}
       pulse={[
         { label: "Open specs", value: String(openSpecs.length), hint: `${bidsIn} bids in`, icon: Gavel, href: "/dashboard/pool" },
         { label: "Active contracts", value: String(active.length), icon: Briefcase, href: "/dashboard/pool" },
@@ -83,14 +84,9 @@ export default function CommandCenter() {
       queue={queue}
       rail={<NextSteps base="/dashboard" />}
       tabs={[
-        { id: "work", label: "Work", icon: Briefcase, content: active.length === 0
-          ? <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">No active contracts. Post a spec, compare blind bids, then award one.</CardContent></Card>
-          : <Card><CardContent className="p-0">{active.slice(0, 6).map((c) => (
-              <div key={c.id} className="border-b px-3 py-2.5 last:border-0">
-                <div className="flex items-center justify-between gap-3"><p className="truncate text-sm font-medium">{c.title}</p><span className="text-sm font-semibold tabular-nums">{formatCurrency(c.value)}</span></div>
-                <div className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground"><span>{c.freelancerName} · {c.milestonesDone}/{c.milestonesTotal} milestones</span><StatusBadge status={c.status} /></div>
-                <Progress value={(c.milestonesDone / Math.max(c.milestonesTotal, 1)) * 100} className="mt-2 h-1" />
-              </div>))}</CardContent></Card> },
+        { id: "work", label: "Work", icon: Briefcase, content: <WorkPanel empty="No active contracts. Post a spec, compare blind bids, then award one."
+          contracts={active.map((c) => ({ id: c.id, title: c.title, value: c.value, status: c.status, milestonesDone: c.milestonesDone, milestonesTotal: c.milestonesTotal, sub: c.freelancerName }))}
+          milestones={active.flatMap((c) => c.milestones.map((m) => ({ id: `${c.id}${m.id}`, title: m.title, contract: c.title, amount: m.amount, status: m.status })))} /> },
         { id: "leads", label: "Leads", icon: MessagesSquare, badge: newLeads.length || undefined, content: <Card><CardContent className="p-0">
           {newLeads.slice(0, 8).map((l) => <Row key={l.id} href="/dashboard/gigs" title={l.title} right={l.budget ? <span className="shrink-0 text-xs text-muted-foreground">{l.budget}</span> : undefined} />)}
           {newLeads.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No new leads. Forward your Upwork job-alert emails to your AutoGig address, or paste one on the Gigs page. You review each lead and submit proposals yourself.</p>}

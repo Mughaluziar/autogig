@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, User, TrendingUp } from "lucide-react";
-import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
+import { MissionControl, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
 import { Progress } from "@/components/ui/progress";
 import { NextSteps } from "@/components/dashboard/next-steps";
 import { useAuth } from "@/lib/auth";
@@ -47,9 +47,10 @@ export default function FreelancerDashboard() {
   if (failed) return <LoadState loading={false} error={failed} onRetry={() => { specsPool.reload(); contractsPool.reload(); bidsPool.reload(); earningsPool.reload(); }} />;
   return (
     <MissionControl
-      greeting={`${greeting}, ${firstName}`}
+      greeting={greeting}
+      name={firstName}
       subtitle={`${freelancerContracts.length} active contract${freelancerContracts.length === 1 ? "" : "s"} · ${live.length} bid${live.length === 1 ? "" : "s"} waiting for a decision`}
-      actions={<Button asChild size="sm" variant="gradient"><Link href="/freelancer/specs">Browse open specs</Link></Button>}
+      actions={<><Button asChild className="bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-md hover:from-indigo-500 hover:to-indigo-500"><Link href="/freelancer/specs"><Gavel className="size-4" /> Browse open specs</Link></Button><Button asChild variant="outline"><Link href="/freelancer/contracts"><Briefcase className="size-4" /> My contracts</Link></Button></>}
       pulse={[
         { label: "Earned this month", value: formatCurrency(monthEarnings), icon: Wallet, href: "/freelancer/earnings" },
         { label: "Active contracts", value: String(freelancerContracts.length), icon: FileText, href: "/freelancer/contracts" },
@@ -65,14 +66,9 @@ export default function FreelancerDashboard() {
       queue={queue}
       rail={<NextSteps base="/freelancer" />}
       tabs={[
-        { id: "work", label: "Work", icon: Briefcase, content: <Card><CardContent className="p-0">
-          {freelancerContracts.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No active contracts yet. Win your first spec to start earning.</p>}
-          {freelancerContracts.slice(0, 6).map((c: any) => (
-            <Link key={c.id} href="/freelancer/contracts" className="block border-b px-3 py-2.5 last:border-0 hover:bg-accent/40">
-              <div className="flex items-center justify-between gap-3"><p className="truncate text-sm font-medium">{c.title}</p><span className="text-sm font-semibold tabular-nums">{formatCurrency(c.value)}</span></div>
-              <Progress value={(c.milestonesDone / Math.max(c.milestonesTotal, 1)) * 100} className="mt-2 h-1" />
-            </Link>))}
-        </CardContent></Card> },
+        { id: "work", label: "Work", icon: Briefcase, content: <WorkPanel empty="No active contracts yet. Win your first spec to start earning."
+          contracts={freelancerContracts.map((c: any) => ({ id: c.id, title: c.title, value: c.value, status: c.status ?? "active", milestonesDone: c.milestonesDone, milestonesTotal: c.milestonesTotal, sub: "Your contract" }))}
+          milestones={freelancerContracts.flatMap((c: any) => (c.milestones ?? []).map((m: any) => ({ id: `${c.id}${m.id}`, title: m.title, contract: c.title, amount: m.amount, status: m.status })))} /> },
         { id: "specs", label: "Specs", icon: Gavel, badge: freelancerOpenSpecs.length || undefined, content: <Card><CardContent className="p-0">
           {freelancerOpenSpecs.length === 0 && !loading && <p className="p-6 text-center text-sm text-muted-foreground">No open specs right now. New ones from agencies appear here.</p>}
           {freelancerOpenSpecs.slice(0, 6).map((s: any) => (
