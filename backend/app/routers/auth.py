@@ -430,7 +430,9 @@ async def resend_verification(session: dict = Depends(current_user)):
     if db.is_email_verified(doc):
         return {"ok": True, "alreadyVerified": True}
     # While verification is optional, anyone can still prove their address, as long as a code can be sent.
-    if not verification_enforced() and not mail.enabled() and get_settings().environment == "production":
+    settings = get_settings()
+    if not settings.email_verification or (
+            not verification_enforced() and not mail.enabled() and settings.environment == "production"):
         return {"ok": True, "required": False}
     if get_settings().environment == "production" and not mail.enabled():
         raise HTTPException(503, "Email verification is temporarily unavailable. Please try again.")
@@ -600,7 +602,9 @@ async def reset_password(body: ResetBody):
 async def providers():
     s = get_settings()
     # What the server can send, whether or not verification is required ("off": optional, and it can't).
-    if mail.enabled():
+    if not s.email_verification:
+        delivery = "off"
+    elif mail.enabled():
         delivery = "email"
     elif s.environment != "production":
         delivery = "dev"

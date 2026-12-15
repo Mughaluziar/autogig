@@ -99,8 +99,8 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
   }
   return (
     <>
-      {children}
       <VerifyEmailPrompt />
+      {children}
     </>
   );
 }
