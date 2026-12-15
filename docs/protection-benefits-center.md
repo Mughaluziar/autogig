@@ -177,7 +177,25 @@ default, no stacking, fraud signals, ranking). Liquidity: `test_protection_liqui
 * **Verification** (`verification/service.py`) levels gate advances (level 2) and assistance (level 1). The center only reads
   levels; starting a check stays in the verification module.
 
-## 11. Before anything goes live
+## 11. Why members stay
+
+The client's aim is to win and keep free and paying members with automation that is genuinely useful, an advantage money
+can't copy. What the center adds to that, all of it automatic once a member opts in:
+
+* **Underwriting from work AutoGig already sees.** Advance limits come from verified earnings (marketplace orders, card
+  payments, pool milestones paid by established agencies), not a credit bureau. A competitor can fund advances; it can't
+  see this record. Income from new or related accounts is excluded, so the record can't be manufactured.
+* **It notices a slow month before the member asks.** An income-gap alert links the career plan (refresh the profile,
+  bid on open specs, pool work), the savings pocket and, if eligible, an advance, in that order.
+* **Savings without effort.** A percentage of each new verified payment is swept to the bank partner's pockets, including
+  a tax set-aside.
+* **Free protection that works on day one.** Scam message, link and client checks and incident recovery are free on every
+  plan, which keeps Basic members safe and gives them a reason to come back.
+* **Paid plans add services, not access to safety.** Legal consultations, identity monitoring and score history are the
+  Plus and Pro extras; nothing essential is paywalled.
+* **One explainable Safety Score** with a next step per component, shown to the member only.
+
+## 12. Before anything goes live
 
 Partner agreements per section, counsel sign-off on every disclosure and on the lending and grant programs (licensing by
 state and country), the client's answers to the open decisions in the traceability doc (D1 to D7), and a security review of

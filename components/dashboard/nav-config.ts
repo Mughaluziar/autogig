@@ -53,6 +53,8 @@ export type NavItem = {
   permission?: string;
   /** Show a live count as the badge: "messages" = unread freelancer/agency messages (lib/messages.ts). */
   live?: "messages";
+  /** Listed only when the session's `modules[module]` is true (the server's switch for that area). */
+  module?: "protection";
 };
 export type NavSection = {
   title: string;

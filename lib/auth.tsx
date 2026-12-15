@@ -26,8 +26,9 @@ export type SessionUser = {
   profile?: Record<string, unknown>;
   /** The Terms or Privacy Policy changed (or were never accepted): the account must accept them to continue. */
   needsTermsAcceptance?: boolean;
-  /** Which restricted areas the server lets this account open. `simulated`: Banking, Marketplace, Capital, Token. */
-  modules?: { simulated?: boolean };
+  /** Which restricted areas the server lets this account open. `simulated`: Banking, Marketplace, Capital, Token.
+   *  `protection`: the Protection & Benefits Center (false while PROTECTION_CENTER is off, owners included). */
+  modules?: { simulated?: boolean; protection?: boolean };
   /** ISO time the account will be deleted, when the owner asked for deletion (it can still be cancelled). */
   deletionScheduledFor?: string | null;
   /** Compliance staff permissions (backend compliance/permissions.py); owners hold all of them. */
