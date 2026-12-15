@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Briefcase, CircleDollarSign, FileText, Gavel, Mail, MessagesSquare, Plus, Radar, ScrollText, Users, Workflow, Zap } from "lucide-react";
+import { Briefcase, CircleDollarSign, FileText, Gauge, Gavel, Mail, MessagesSquare, Radar, Rocket, ScrollText, Users, Workflow, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
@@ -9,9 +9,10 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { MissionControl, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
+import { HERO_PRIMARY, HERO_SECONDARY, MissionControl, RevenueCard, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
 import { NextSteps } from "@/components/dashboard/next-steps";
 import { useAuth } from "@/lib/auth";
+import { monthKey, monthlySeries, useLedger } from "@/lib/ledger";
 import { API_URL } from "@/lib/api";
 import { usePool, type PoolContract, type PoolEarning, type PoolSpec } from "@/lib/pool";
 import { formatCurrency, formatRelative } from "@/lib/utils";
@@ -36,6 +37,7 @@ export default function CommandCenter() {
   const leads = usePool<{ leads: Lead[] }>("/api/upwork/leads");
   const jobs = usePool<AutoJob[]>("/api/automation/jobs");
   const audit = usePool<AuditRow[]>("/api/audit-log");
+  const ledger = useLedger();
   const sources = [specs, contracts, earnings, leads, jobs, audit];
   const loading = sources.some((s) => s.loading) && !sources.every((s) => s.data);
   const error = sources.find((s) => s.error)?.error ?? "";
@@ -57,6 +59,12 @@ export default function CommandCenter() {
   }
   if (error || loading) return <LoadState loading={loading} error={error} onRetry={() => sources.forEach((s) => s.reload())} />;
 
+  const now = new Date(); const thisKey = monthKey(now.toISOString().slice(0, 10));
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1); const prevKey = monthKey(prev.toISOString().slice(0, 10));
+  const sumTx = (type: "income" | "expense", key: string) => ledger.txns.filter((t) => t.type === type && monthKey(t.date) === key).reduce((n, t) => n + t.amount, 0);
+  const income = sumTx("income", thisKey), expenses = sumTx("expense", thisKey), prevIncome = sumTx("income", prevKey);
+  const delta = prevIncome > 0 ? Math.round(((income - prevIncome) / prevIncome) * 100) : null;
+  const series = monthlySeries(ledger.txns, 6).map((r) => ({ month: r.label, revenue: r.income, margin: r.income - r.expense }));
   const queue: QueueItem[] = [
     ...toReview.slice(0, 4).map(({ c, m }) => ({ id: `m${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · review ${formatCurrency(m.amount)}`, href: "/dashboard/pool", cta: "Review", tone: "bg-warning/15 text-warning" })),
     ...openSpecs.filter((s) => s.bidsIn > 0).slice(0, 3).map((s) => ({ id: `s${s.id}`, icon: Gavel, title: s.title, sub: `${s.bidsIn} bid${s.bidsIn === 1 ? "" : "s"} awaiting your decision`, href: "/dashboard/pool", cta: "Compare" })),
@@ -68,19 +76,21 @@ export default function CommandCenter() {
       greeting={greeting}
       name={firstName}
       subtitle={`${active.length} active contract${active.length === 1 ? "" : "s"} · ${queue.length} need${queue.length === 1 ? "s" : ""} attention`}
-      actions={<><Button asChild className="bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-md hover:from-indigo-500 hover:to-indigo-500"><Link href="/dashboard/pool"><Plus className="size-4" /> Post a spec</Link></Button><Button asChild variant="outline"><Link href="/dashboard/automation"><Workflow className="size-4" /> Automation</Link></Button></>}
+      actions={<><Button asChild className={HERO_PRIMARY}><Link href="/dashboard/pool"><Zap className="size-5" /> Post a spec</Link></Button><Button asChild variant="outline" className={HERO_SECONDARY}><Link href="/dashboard/gigs"><Rocket className="size-5" /> Get first clients</Link></Button></>}
       pulse={[
-        { label: "Open specs", value: String(openSpecs.length), hint: `${bidsIn} bids in`, icon: Gavel, href: "/dashboard/pool" },
-        { label: "Active contracts", value: String(active.length), icon: Briefcase, href: "/dashboard/pool" },
-        { label: "To approve", value: String(toReview.length), hint: "delivered milestones", icon: FileText, href: "/dashboard/pool" },
-        { label: "Owed to freelancers", value: formatCurrency(earnings.data?.owed ?? 0), icon: CircleDollarSign, href: "/dashboard/pool" },
+        { label: "Revenue (MTD)", value: formatCurrency(income), trend: delta, icon: CircleDollarSign, href: "/dashboard/money" },
+        { label: "Live margin", value: formatCurrency(income - expenses), icon: Gauge, href: "/dashboard/money" },
+        { label: "Active contracts", value: String(active.length), hint: `${openSpecs.length} open spec${openSpecs.length === 1 ? "" : "s"} · ${bidsIn} bids in`, icon: Briefcase, href: "/dashboard/pool" },
+        { label: "To approve", value: String(toReview.length), hint: `${formatCurrency(earnings.data?.owed ?? 0)} owed to freelancers`, icon: FileText, href: "/dashboard/pool" },
       ]}
       quick={[
-        { label: "Freelancer pool", sub: "Specs, bids, messages", href: "/dashboard/pool", icon: Users, tone: "bg-primary/15 text-primary" },
-        { label: "Job Radar", sub: "Find matching work", href: "/dashboard/job-radar", icon: Radar, tone: "bg-cyan-500/15 text-cyan-500" },
-        { label: "Gigs", sub: `${newLeads.length} new lead${newLeads.length === 1 ? "" : "s"}`, href: "/dashboard/gigs", icon: Mail, tone: "bg-fuchsia-500/15 text-fuchsia-500" },
-        { label: "Automation", sub: "Approval-gated jobs", href: "/dashboard/automation", icon: Workflow, tone: "bg-success/15 text-success" },
+        { label: "Find Jobs", sub: "", href: "/dashboard/job-radar", icon: Radar, tone: "" },
+        { label: "Accounts & Gigs", sub: "", href: "/dashboard/gigs", icon: Mail, tone: "" },
+        { label: "Onboard Client", sub: "", href: "/dashboard/onboarding", icon: Users, tone: "" },
+        { label: "Freelancer pool", sub: "", href: "/dashboard/pool", icon: Gavel, tone: "" },
+        { label: "Automation", sub: "", href: "/dashboard/automation", icon: Workflow, tone: "" },
       ]}
+      chart={<RevenueCard data={series} empty="No income recorded yet. Record a payment or send an invoice and your revenue and margin appear here." href="/dashboard/money" cta="Open Money" />}
       queue={queue}
       rail={<NextSteps base="/dashboard" />}
       tabs={[

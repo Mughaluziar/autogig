@@ -5,11 +5,12 @@ import { CheckCircle2, ChevronRight, Circle, Clock, Sparkles, type LucideIcon } 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
 import { formatCurrency } from "@/lib/utils";
+import { RevenueMarginChart } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export type Pulse = { label: string; value: string; hint?: string; icon: LucideIcon; href?: string };
+export type Pulse = { label: string; value: string; hint?: string; trend?: number | null; icon: LucideIcon; href?: string };
 export type QuickAction = { label: string; sub: string; href: string; icon: LucideIcon; tone: string };
 export type QueueItem = { id: string; icon: LucideIcon; title: string; sub: string; href: string; cta: string; tone?: string };
 export type MissionTab = { id: string; label: string; icon: LucideIcon; badge?: number; content: React.ReactNode };
@@ -18,19 +19,19 @@ export type MissionTab = { id: string; label: string; icon: LucideIcon; badge?: 
  * The Mission Control layout shared by agencies and freelancers, restored from the original dashboard (hero with the
  * gradient heading and KPI strip, quick-create strip, workspace tabs, Action Queue rail). Each role supplies its own real data and links; nothing here is invented.
  */
-export function MissionControl({ greeting, name, subtitle, actions, pulse, quick, tabs, queue, rail }: {
+export function MissionControl({ greeting, name, subtitle, actions, pulse, quick, tabs, queue, rail, chart }: {
   greeting: string; name: string; subtitle: string; actions?: React.ReactNode; pulse: Pulse[]; quick: QuickAction[];
-  tabs: MissionTab[]; queue: QueueItem[]; rail?: React.ReactNode;
+  tabs: MissionTab[]; queue: QueueItem[]; rail?: React.ReactNode; chart?: React.ReactNode;
 }) {
   return (
     <div className="space-y-6" data-testid="mission-control">
       {/* Hero */}
-      <div className="panel aurora relative overflow-hidden">
+      <div className="panel aurora relative overflow-hidden rounded-3xl">
         <div className="relative z-10 flex flex-col gap-5 p-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm text-muted-foreground">{greeting}, {name}</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight">Dash<span className="gradient-text">board</span></h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+            <p className="text-base text-muted-foreground">{greeting}, {name}</p>
+            <h1 className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">Mission <span className="gradient-text-mc">Control</span></h1>
+            <p className="mt-2 text-base text-muted-foreground">{subtitle}</p>
           </div>
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
@@ -41,7 +42,7 @@ export function MissionControl({ greeting, name, subtitle, actions, pulse, quick
                 <dt className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   <p.icon className="size-3.5 text-primary" /> {p.label}
                 </dt>
-                <dd className="mt-1 text-xl font-bold tracking-tight tabular-nums">{p.value}</dd>
+                <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{p.value}{!!p.trend && <span className={`ml-2 text-sm font-semibold ${p.trend > 0 ? "text-success" : "text-destructive"}`}>{p.trend > 0 ? "+" : ""}{p.trend}%</span>}</dd>
                 {p.hint && <p className="text-[11px] text-muted-foreground">{p.hint}</p>}
               </>
             );
@@ -52,23 +53,20 @@ export function MissionControl({ greeting, name, subtitle, actions, pulse, quick
         </dl>
       </div>
 
-      {/* Quick create strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {quick.map((a) => (
+      {/* Quick navigation chips */}
+      <nav aria-label="Quick actions" className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {quick.map((a, i) => (
           <Link key={a.label} href={a.href}
-            className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-card/60 p-3.5 transition-all hover:border-primary/50 hover:bg-primary/[0.06]">
-            <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${a.tone}`}><a.icon className="size-[18px]" /></span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold leading-tight">{a.label}</span>
-              <span className="block truncate text-[11px] text-muted-foreground">{a.sub}</span>
-            </span>
+            className={`flex shrink-0 items-center gap-2.5 rounded-full border px-5 py-3 text-base font-medium transition-colors ${i === 0 ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-card/70 hover:border-primary/50 hover:bg-primary/[0.06]"}`}>
+            <a.icon className="size-5" />{a.label}
           </Link>
         ))}
-      </div>
+      </nav>
 
       {/* Main: workspace tabs + right Action Queue rail */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+          {chart}
           <Tabs defaultValue={tabs[0]?.id}>
             <TabsList>
               {tabs.map((t) => (
@@ -167,5 +165,30 @@ export function WorkPanel({ contracts, milestones, empty }: { contracts: WorkCon
         })}
       </div>
     </>
+  );
+}
+
+export const HERO_PRIMARY = "h-12 rounded-full bg-gradient-to-r from-violet-600 to-violet-500 px-6 text-base text-white shadow-lg shadow-violet-500/25 hover:from-violet-600 hover:to-violet-600";
+export const HERO_SECONDARY = "h-12 rounded-full px-6 text-base bg-background/60";
+
+/** Revenue & Margin card: the real series, or an empty state for an account with no history yet. */
+export function RevenueCard({ title = "Revenue & Margin", data, showMargin = true, empty, href, cta }: {
+  title?: string; data: { month: string; revenue: number; margin?: number }[]; showMargin?: boolean; empty: string; href: string; cta: string;
+}) {
+  const has = data.some((d) => d.revenue !== 0 || (d.margin ?? 0) !== 0);
+  return (
+    <Card data-testid="revenue-card">
+      <CardHeader className="flex-row items-center justify-between px-6 pb-3 pt-6">
+        <CardTitle className="text-lg">{title}</CardTitle>
+        <Link href={href} className="text-xs font-medium text-primary hover:underline">{cta}</Link>
+      </CardHeader>
+      <CardContent className="px-6 pb-6">
+        {has ? <RevenueMarginChart data={data} showMargin={showMargin} /> : (
+          <div className="flex h-[220px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-center text-sm text-muted-foreground">
+            <p className="max-w-sm px-4">{empty}</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
