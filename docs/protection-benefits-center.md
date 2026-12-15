@@ -9,7 +9,8 @@ This document describes what was built, how the money is kept apart, and what st
 
 ## 1. What a member gets
 
-One page for freelancers (`/freelancer/protection`) and agencies (`/dashboard/protection`), nine sections:
+One page for freelancers (`/freelancer/protection`) and agencies (`/dashboard/protection`), with nine sections as tabs
+(`#insurance`, `#advances` and so on), plus an overview and a privacy and consents tab:
 
 | Section | What it does | Partner type it would need |
 |---|---|---|

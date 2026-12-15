@@ -34,7 +34,7 @@ import { useUnreadMessages } from "@/lib/messages";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CoverOfferPrompt } from "@/components/capital/cover-offer-prompt";
 import { PageTransition } from "@/components/page-transition";
-import { isDemoOnlyRoute, type NavItem, type NavSection } from "./nav-config";
+import { adminNav, freelancerNav, investorNav, isDemoOnlyRoute, type NavItem, type NavSection } from "./nav-config";
 import { isSimulatedPath } from "@/lib/access";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
@@ -383,10 +383,15 @@ export function DashboardShell({
   );
 }
 
-/** A nav item stays highlighted on its sub-pages (a job's detail page, etc.).
- *  Portal roots like /freelancer only match exactly. */
+const NAV_HREFS = [...adminNav, ...freelancerNav, ...investorNav].flatMap((section) => section.items.map((item) => item.href));
+
+const matches = (pathname: string, href: string) =>
+  pathname === href || (href.split("/").length > 2 && pathname.startsWith(`${href}/`));
+
+/** A nav item stays highlighted on its sub-pages (a job's detail page, etc.), unless a deeper nav entry
+ *  owns the page (/dashboard/protection/admin highlights only itself). Portal roots like /freelancer only match exactly. */
 function isActive(pathname: string, href: string) {
-  return pathname === href || (href.split("/").length > 2 && pathname.startsWith(`${href}/`));
+  return matches(pathname, href) && !NAV_HREFS.some((h) => h.startsWith(`${href}/`) && matches(pathname, h));
 }
 
 function basePath(pathname: string) {

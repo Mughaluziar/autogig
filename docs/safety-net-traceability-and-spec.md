@@ -293,7 +293,7 @@ Differences from the specification above:
   Off answers 404 on every `/api/protection/*` route and hides the nav entry. `PROTECTION_LIVE_APPROVED` and
   `LIQUIDITY_LIVE_TRANSFERS` are refused by production config in this release (AT-15).
 * **Pages (§4.4):** one member page per role (`/freelancer/protection`, `/dashboard/protection`) with the nine sections as
-  anchored panels, plus `/dashboard/protection/admin` for staff (`protection.view`, new `benefits_admin` role), instead of
+  tabs addressed by `#insurance`, `#advances` and so on, plus `/dashboard/protection/admin` for staff (`protection.view`, new `benefits_admin` role), instead of
   one route per section. Money decisions use the existing compliance approvals queue.
 * **Ledger (§4.1):** a separate protection ledger with four funds (premiums, assistance, savings memo, operations).
   Safety Net advances run on their own `bridge:*` book in the capital ledger, funded by a capped, approved draw from a
