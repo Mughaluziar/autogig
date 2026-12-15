@@ -53,7 +53,7 @@ export default function MoneyOverviewPage() {
   return (
     <div className="space-y-6">
       {/* ---------- Hero ---------- */}
-      <section className="relative overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/20 via-card to-card p-5 shadow-[0_20px_60px_-30px_hsl(var(--primary)/0.6)] sm:p-7">
+      <section className="relative overflow-hidden rounded-xl border bg-card p-5 shadow-[0_20px_60px_-30px_hsl(var(--primary)/0.6)] sm:p-7">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 left-10 size-72 rounded-full bg-primary/20 blur-3xl" />
         <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-end">
@@ -83,7 +83,7 @@ export default function MoneyOverviewPage() {
             {hasHistory ? (
               <IncomeAreaChart data={series12} />
             ) : (
-              <div className="flex h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/30 bg-background/30 px-6 text-center">
+              <div className="flex h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/30 bg-background/30 px-6 text-center">
                 <Wallet className="size-8 text-primary/60" />
                 <p className="text-sm font-medium">Your first payment draws this chart</p>
                 <p className="max-w-xs text-xs text-muted-foreground">Send an invoice with a pay link. When your client pays by card or crypto, it shows up here on its own.</p>
@@ -95,7 +95,7 @@ export default function MoneyOverviewPage() {
 
       {/* ---------- Overdue nudge ---------- */}
       {overdue.length > 0 && (
-        <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center">
+        <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center">
           <AlertTriangle className="size-5 shrink-0 text-destructive" />
           <p className="flex-1 text-sm"><span className="font-semibold">{overdue.length} invoice{overdue.length > 1 ? "s are" : " is"} overdue</span> ({money(overdueAmt)}). A friendly reminder with the pay link usually does it.</p>
           <Button size="sm" variant="outline" asChild><Link href="/dashboard/money/invoices?status=Overdue">Review overdue</Link></Button>
@@ -267,7 +267,7 @@ function MiniStat({ label, value, tone }: { label: string; value: string; tone?:
 
 function GrowCard({ href, icon: Icon, title, body }: { href: string; icon: any; title: string; body: string }) {
   return (
-    <Link href={href} className="group flex items-start gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-primary/5">
+    <Link href={href} className="group flex items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-primary/5">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white"><Icon className="size-5" /></span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-sm font-semibold">{title}<ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></span>

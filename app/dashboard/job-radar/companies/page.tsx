@@ -11,7 +11,7 @@ export default function JobCompaniesPage() {
       {API_URL ? (
         <CompanyBoards />
       ) : (
-        <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           Watching company career boards needs the backend; this demo has no server connected.
         </p>
       )}

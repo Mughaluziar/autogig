@@ -33,7 +33,7 @@ export function SavedView({ kind }: { kind: Kind }) {
         {!saved.loaded ? (
           <ListSkeleton rows={3} />
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             Nothing saved yet. Tap the bookmark on any {kind === "gig" ? "gig" : "role"} to keep it here — saved items stay even after they drop out of your scans.
           </div>
         ) : kind === "gig" ? (
@@ -66,7 +66,7 @@ export function SavedView({ kind }: { kind: Kind }) {
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-base font-semibold"><Search className="size-4 text-primary" /> Saved searches</h2>
         {saved.searches.length === 0 ? (
-          <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             No saved searches. Use the star next to the search box to save one — {API_URL ? "you'll get strong new matches in your scheduled alerts, and " : ""}you can re-run it in one tap.
           </div>
         ) : (

@@ -180,7 +180,7 @@ function ScoreRing({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-bold">{score}</span>
+        <span className="text-xl font-semibold">{score}</span>
         <Badge variant="secondary" className="mt-0.5 h-5 px-1.5 text-[10px]">score</Badge>
       </div>
     </div>

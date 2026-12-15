@@ -33,7 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import db, ratelimit, repo
-from ..auth import current_user
+from ..auth import current_user, is_unproven
 from ..config import get_settings
 from ..pool import store
 
@@ -237,6 +237,9 @@ async def thread_options(me: dict = Depends(participant)):
     return sorted(found.values(), key=lambda o: (rank[o["context"]], o["title"].lower()))
 
 
+UNPROVEN_MESSAGES_PER_MINUTE = 10
+
+
 class OpenBody(BaseModel):
     specId: str = Field(min_length=1, max_length=64)
     freelancerId: str | None = Field(default=None, max_length=64)
@@ -324,7 +327,10 @@ async def _send(thread: dict, me: dict, text: str, client_id: str | None) -> dic
         dup = next(iter(await store.find("messages", {"thread_id": thread["id"], "client_id": client_id})), None)
         if dup:
             return message_out(dup, thread, me)
-    ok, wait = await ratelimit.allow("general", f"pool-messages:{me['id']}", get_settings().pool_message_rate_per_minute)
+    limit = get_settings().pool_message_rate_per_minute
+    if is_unproven(await db.find_user_by_id(me["id"])):
+        limit = min(limit, UNPROVEN_MESSAGES_PER_MINUTE)
+    ok, wait = await ratelimit.allow("general", f"pool-messages:{me['id']}", limit)
     if not ok:
         raise HTTPException(429, "You're sending messages too quickly. Wait a moment and try again.",
                             headers={"Retry-After": str(wait)})

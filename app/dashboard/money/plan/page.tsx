@@ -83,7 +83,7 @@ export default function PlanPage() {
   return (
     <div className="space-y-6">
       {pending && !paid && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/10 p-4 sm:flex-row sm:items-center">
           <Sparkles className="size-5 shrink-0 text-primary" />
           <p className="flex-1 text-sm">You picked <span className="font-semibold">{planName(pending)}</span> before signing up. Start your {trialDays}-day free trial now?</p>
           <div className="flex gap-2">
@@ -94,12 +94,12 @@ export default function PlanPage() {
       )}
 
       {/* Current plan */}
-      <section className={cn("relative overflow-hidden rounded-3xl border p-5 sm:p-7", paid ? "border-primary/40 bg-gradient-to-br from-primary/25 via-card to-card" : "bg-card")}>
+      <section className={cn("relative overflow-hidden rounded-xl border p-4", paid ? "border-primary/40 bg-card" : "bg-card")}>
         <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-fuchsia-500/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid ? "text-warning" : "")} /> Current plan</p>
-            <p className="mt-1 text-4xl font-extrabold tracking-tight">{current?.name ?? planName(plan)}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{current?.name ?? planName(plan)}</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4" />{statusLine()}</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -174,7 +174,7 @@ export default function PlanPage() {
                   <CardContent className="flex flex-1 flex-col p-5">
                     <p className="font-semibold">{p.name}</p>
                     <p className="text-xs text-muted-foreground">{p.audience}</p>
-                    <p className="mt-3 text-3xl font-extrabold tabular-nums">{p.price ? formatCurrency(p.price) : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
+                    <p className="mt-3 text-xl font-semibold tabular-nums">{p.price ? formatCurrency(p.price) : "$0"}<span className="text-sm font-normal text-muted-foreground">{p.price ? "/mo" : ""}</span></p>
                     <ul className="mt-4 flex-1 space-y-2 text-sm">
                       {p.features.map((f) => <li key={f} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>)}
                     </ul>
@@ -229,7 +229,7 @@ function Meter({ icon: Icon, label, left, of, unlimited, note, action }: {
           <p className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="size-4 text-primary" />{label}</p>
           {low && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-semibold text-destructive">{left === 0 ? "Out" : "Running low"}</span>}
         </div>
-        <p className="mt-2 text-3xl font-extrabold tracking-tight">{unlimited ? "Unlimited" : <>{left}<span className="text-base font-medium text-muted-foreground"> left</span></>}</p>
+        <p className="mt-2 text-xl font-semibold tracking-tight">{unlimited ? "Unlimited" : <>{left}<span className="text-base font-medium text-muted-foreground"> left</span></>}</p>
         <Progress value={unlimited ? 100 : Math.min(100, (left / Math.max(of, 1)) * 100)} className="mt-3 h-2" indicatorClassName={low ? "bg-destructive" : unlimited ? "bg-gradient-to-r from-primary to-fuchsia-500" : undefined} />
         <p className="mt-2 flex-1 text-xs text-muted-foreground">{note}</p>
         {action && <div className="mt-4">{action}</div>}

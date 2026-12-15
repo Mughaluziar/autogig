@@ -98,7 +98,7 @@ export default function AgentFleetPage() {
       <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
-          <h1 className="text-3xl font-bold tracking-tight">Agent Fleet</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Agent Fleet</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Your control center for every agent: see them, steer them, stop them. Nothing reaches a client without your OK.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -299,7 +299,7 @@ function Digest({ fleet, prevVisitAt, name }: { fleet: FleetState; prevVisitAt: 
   if (!runs.length && !pending && !sent && fleet.streak.count < 2) return null;
   const first = name.split(" ")[0];
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/15 via-fuchsia-500/10 to-transparent p-4 sm:p-5">
+    <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">Your daily digest</p>
@@ -388,7 +388,7 @@ function AgentPanel({
   const lastRun = fleet.runs.find((r) => r.agentId === agent.id && r.status !== "running");
   const stats = [...todayStats(agent, today), { label: "Runs today", value: String(today.length) }, { label: "Success", value: rate == null ? "—" : `${rate}%` }];
   return (
-    <div className="mt-4 rounded-2xl border border-border/60 bg-background/40 p-4">
+    <div className="mt-4 rounded-xl border border-border/60 bg-background/40 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <AgentAvatar kind={agent.kind} health={health} size="lg" />
         <div className="min-w-0 flex-1">

@@ -418,7 +418,7 @@ export function AiMascotButton() {
   if (minimized) {
     return (
       <div
-        className="fixed bottom-4 right-4 z-40 sm:bottom-5 sm:right-5"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
         style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
       >
         <button
@@ -451,7 +451,7 @@ export function AiMascotButton() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-40 select-none sm:bottom-5 sm:right-5"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 select-none sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
     >
       {/* Interactive AI Chat + Onboarding Panel */}

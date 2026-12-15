@@ -109,7 +109,7 @@ export default function InvoiceDetailPage(props: { params: Promise<{ id: string 
               <p className="text-sm text-muted-foreground">{i.number} · issued {fmtDate(i.issued)}{i.email ? ` · ${i.email}` : ""}</p>
             </div>
             <div className="text-right">
-              <p className="text-3xl font-extrabold tracking-tight">{money(st === "Paid" ? i.amount : left)}</p>
+              <p className="text-xl font-semibold tracking-tight">{money(st === "Paid" ? i.amount : left)}</p>
               <p className="text-xs text-muted-foreground">{st === "Paid" ? `paid in full ${fmtDate(i.paidOn)}` : anyPaid ? `left of ${money(i.amount)}` : i.status === "Draft" ? "draft" : `due ${fmtDate(parts.find((m) => m.status === "Due")?.due || i.due)}`}</p>
             </div>
           </div>

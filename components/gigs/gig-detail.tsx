@@ -40,12 +40,12 @@ export function GigDetail({ id }: { id: string }) {
   const bidLabel = app && !["Saved", "Drafted"].includes(app.stage) ? "View your bid" : app?.stage === "Drafted" ? "Finish your bid" : "Place a bid";
 
   const BudgetCard = (
-    <section className="overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/15 via-card to-fuchsia-500/10 p-5">
+    <section className="overflow-hidden rounded-xl border bg-card p-5">
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">
         {listing.rateType === "hourly" ? "Hourly rate" : listing.rateType === "fixed" ? "Fixed budget" : "Budget"}
       </p>
       {amount ? (
-        <p className="mt-1 text-4xl font-extrabold tracking-tight">{amount}<span className="ml-1 text-base font-medium text-muted-foreground">{unit}</span></p>
+        <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{amount}<span className="ml-1 text-base font-medium text-muted-foreground">{unit}</span></p>
       ) : (
         <p className="mt-1 text-lg font-semibold text-muted-foreground">Not listed — the client asks for quotes</p>
       )}
@@ -132,7 +132,7 @@ export function GigDetail({ id }: { id: string }) {
             </section>
           )}
 
-          <section className="rounded-2xl border p-4">
+          <section className="rounded-xl border p-4">
             <p className="text-sm font-semibold">About the client</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {listing.company}{listing.clientVerified ? " — payment method verified." : "."} Reviews, hire rate and total spend aren&apos;t shared with
@@ -183,7 +183,7 @@ export function GigDetail({ id }: { id: string }) {
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-2xl border bg-card p-3.5">
+    <div className="min-w-0 rounded-xl border bg-card p-3.5">
       <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <div className="mt-1 text-sm font-semibold">{value}</div>
     </div>

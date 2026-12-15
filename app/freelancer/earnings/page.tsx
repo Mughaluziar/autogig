@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { SimpleLineChart } from "@/components/charts/charts";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NextSteps } from "@/components/dashboard/next-steps";
 import { API_URL } from "@/lib/api";
 import { usePool, type PoolEarning } from "@/lib/pool";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -43,7 +44,8 @@ export default function FreelancerEarningsPage() {
       {data && (
         <>
           <p className="mt-4 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">{data.payoutsNote}</p>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-4"><NextSteps base="/freelancer" /></div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>Earnings Over Time</CardTitle></CardHeader>
               <CardContent>{byMonth.length ? <SimpleLineChart data={byMonth} dataKey="amount" /> : <EmptyState title="No earnings yet" description="Approved milestones show up here." />}</CardContent>

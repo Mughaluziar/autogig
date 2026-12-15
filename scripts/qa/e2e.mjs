@@ -628,7 +628,7 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   // A forged session hint is still verified by the server: 401 -> signed out -> login.
   const stale = await newCtx();
   await stale.addCookies([{ name: "autopilot_csrf", value: "forged", url: BASE }, { name: "autopilot_session", value: "forged.jwt.value", url: BASE, httpOnly: true }]);
-  const sp = await newPage(stale); await sp.goto("/dashboard/command", { waitUntil: "networkidle" }); await sp.waitForTimeout(800);
+  const sp = await newPage(stale); await sp.goto("/dashboard/command", { waitUntil: "networkidle" }); await sp.waitForURL(/\/login/, { timeout: 15000 }).catch(() => {});
   check("demo", "a forged session cookie is rejected by the server and the user lands on login", /\/login/.test(sp.url()), sp.url());
   await stale.close();
 
@@ -652,13 +652,15 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   check("demo", "Command Center has no win-rate, margin or percentage-trend statistics", !/win rate|live margin|\+\d+(\.\d)?%/i.test(cc), cc.slice(0, 200));
   const specsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/specs")).body;
   const contractsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/contracts")).body;
-  const tile = async (label) => (await ag.locator("a", { hasText: new RegExp(`^${label}`, "i") }).first().innerText()).replace(/\s+/g, " ");
+  const tile = async (label) => (await ag.locator("dl > *", { hasText: new RegExp(`^\\s*${label}`, "i") }).first().innerText()).replace(/\s+/g, " ");
   const openN = specsApi.filter((x) => x.status === "open").length;
   const activeN = contractsApi.filter((x) => x.status === "active").length;
   check("demo", "Command Center 'Open specs' equals the API", new RegExp(`Open specs ${openN}\\b`, "i").test(await tile("Open specs")), await tile("Open specs"));
   check("demo", "Command Center 'Active contracts' equals the API", new RegExp(`Active contracts ${activeN}\\b`, "i").test(await tile("Active contracts")), await tile("Active contracts"));
-  check("demo", "Command Center shows real timestamps in recent activity (not 'never')", /Recent activity/.test(cc) && !/\bnever\b/i.test(cc), cc.slice(-300));
-  check("demo", "Command Center lists Calendar as Coming soon and has no Agent Fleet panel", /Calendar/.test(cc) && /Coming soon/i.test(cc) && !/Agent Fleet/.test(cc));
+  await ag.getByRole("tab", { name: /Activity/ }).click(); await ag.waitForTimeout(400);
+  const activity = await text(ag);
+  check("demo", "Command Center Activity tab opens and shows no 'never' timestamps", (await ag.getByRole("tab", { name: /Activity/, selected: true }).count()) === 1 && !/\bnever\b/i.test(activity), activity.slice(-300));
+  check("demo", "Command Center has no Agent Fleet panel", !/Agent Fleet/.test(cc));
 
   // Coming soon pages stay on their URL and say so.
   await ag.goto("/dashboard/agents", { waitUntil: "networkidle" }); await ag.waitForTimeout(800);

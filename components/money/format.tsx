@@ -69,7 +69,7 @@ export function MethodChips({ methods, className }: { methods: PayMethod[]; clas
 /** Client initials in a soft purple tile. */
 export function ClientMark({ name, className }: { name: string; className?: string }) {
   return (
-    <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/25 to-fuchsia-500/20 text-sm font-semibold text-primary", className)}>
+    <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-sm font-semibold text-primary", className)}>
       {initials(name)}
     </span>
   );

@@ -140,7 +140,7 @@ export default function InvoicesPage(props: { searchParams: Promise<{ status?: s
 
 function Summary({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="min-w-0 rounded-2xl border bg-card p-3 sm:p-4">
+    <div className="min-w-0 rounded-xl border bg-card p-3 sm:p-4">
       <p className="truncate text-[11px] text-muted-foreground sm:text-xs">{label}</p>
       <p className={cn("mt-0.5 truncate text-lg font-bold tracking-tight sm:text-2xl", tone)}>{value}</p>
     </div>

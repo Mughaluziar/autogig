@@ -25,14 +25,10 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        "card-hover glow-card relative overflow-hidden rounded-xl border bg-card px-4 py-3.5",
+        "relative overflow-hidden rounded-xl border bg-card px-3.5 py-3",
         href && "group cursor-pointer hover:border-primary/50 hover:bg-accent/40"
       )}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary to-emerald-500"
-      />
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {icon && (
@@ -47,7 +43,7 @@ export function StatCard({
         )}
       </div>
       <div className="mt-1.5 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tracking-tight">{value}</span>
+        <span className="text-xl font-semibold tabular-nums tracking-tight">{value}</span>
         {typeof trend === "number" && trend !== 0 && (
           <span className={cn("inline-flex items-center gap-0.5 text-xs font-semibold", up ? "text-success" : "text-destructive")}>
             {up ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}

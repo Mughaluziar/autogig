@@ -26,7 +26,7 @@ export default function GuardrailsPage() {
     <>
       <div className="mb-5">
         <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
-        <h1 className="text-3xl font-bold tracking-tight">Guardrails</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Guardrails</h1>
         <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Limits every agent follows, whatever its own settings say. Changes apply immediately.</p>
       </div>
 

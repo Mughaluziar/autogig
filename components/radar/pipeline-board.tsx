@@ -66,7 +66,7 @@ export function PipelineBoard({ kind }: { kind: Kind }) {
       </div>
 
       {apps.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center">
           <p className="font-medium">Nothing tracked yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
             Save a {kind === "gig" ? "gig" : "role"} or start {kind === "gig" ? "a bid" : "an application"} and it appears here, so you always know what to follow up on.
@@ -112,7 +112,7 @@ export function PipelineBoard({ kind }: { kind: Kind }) {
                       setDragging(null);
                       setOver(null);
                     }}
-                    className={cn("flex min-h-64 flex-col rounded-2xl border border-border/60 bg-muted/30 p-2 transition-colors",
+                    className={cn("flex min-h-64 flex-col rounded-xl border border-border/60 bg-muted/30 p-2 transition-colors",
                       over === c.key && "border-primary bg-primary/5")}>
                     <header className="flex items-center gap-1.5 px-1.5 pb-2 pt-1 text-xs font-semibold">
                       <c.icon className={cn("size-3.5", c.key === "Won" ? "text-success" : c.key === "Closed" ? "text-muted-foreground" : "text-primary")} />

@@ -45,7 +45,8 @@ export default function VerifyEmailPage() {
   const lastTried = React.useRef("");
   const requested = React.useRef(false);
 
-  const needsCode = !!user?.verificationRequired && !demoMode;
+  // Required verification, or an account choosing to verify while it is optional.
+  const needsCode = !demoMode && !!(user?.verificationRequired || user?.emailVerified === false);
   // ?next= (or the one remembered at signup/sign-in): where to go once confirmed.
   const [done, setDone] = React.useState(false);
   const nextRef = React.useRef("");
@@ -70,7 +71,7 @@ export default function VerifyEmailPage() {
     setSending(true);
     setError("");
     try {
-      const res = await apiCall<VerificationInfo & { detail?: string; alreadyVerified?: boolean }>("/api/auth/resend-verification", {});
+      const res = await apiCall<VerificationInfo & { detail?: string; alreadyVerified?: boolean; required?: boolean }>("/api/auth/resend-verification", {});
       if (!res) {
         setError("Can't reach the server. Check your connection and try again.");
         return;
@@ -83,6 +84,11 @@ export default function VerifyEmailPage() {
       }
       if (res.status >= 400) {
         setError(res.data.detail ?? "Couldn't send a code. Try again.");
+        return;
+      }
+      if (res.data.required === false) {
+        // Verification is optional and this server can't send email: nothing to do here.
+        window.location.replace("/");
         return;
       }
       if (res.data.alreadyVerified) {

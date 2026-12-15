@@ -91,7 +91,7 @@ export function MarketplaceBrowse({ base, canRaise, verifyHref, poolHref }: {
       ) : (
         <div className="space-y-6">
           <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 via-fuchsia-500/10 to-transparent p-5 sm:p-6">
+            <div className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
               <div className="absolute -right-16 -top-16 size-56 rounded-full bg-primary/20 blur-3xl" aria-hidden />
               <p className="relative text-xs font-semibold uppercase tracking-wider text-primary">Invest in the platform</p>
               <h2 className="relative mt-1 text-xl font-bold tracking-tight sm:text-2xl">Less risk, spread evenly across top-rated freelancers</h2>
@@ -166,7 +166,7 @@ export function MarketplaceBrowse({ base, canRaise, verifyHref, poolHref }: {
               </div>
             </div>
             {!listings.loaded ? <Loading label="Loading raises…" /> : (listings.data ?? []).length === 0 ? (
-              <div className="flex flex-col items-center rounded-2xl border border-dashed p-10 text-center">
+              <div className="flex flex-col items-center rounded-xl border border-dashed p-10 text-center">
                 <span className="mb-3 rounded-full bg-primary/10 p-3 text-primary"><Rocket className="size-6" /></span>
                 <h3 className="font-semibold">{qs ? "No raises match those filters" : "No raises are open yet"}</h3>
                 <p className="mt-1 max-w-md text-sm text-muted-foreground">

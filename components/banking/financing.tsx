@@ -32,10 +32,10 @@ export function FinancingView({ base, accountsHref }: { base: string; accountsHr
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load your estimate. Refresh to try again.</p>
       ) : (
         <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 via-fuchsia-500/10 to-transparent p-5 sm:p-6">
+          <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">Your indicative range</p>
             {estimate.data.estimate ? (
-              <p className="mt-2 text-3xl font-extrabold tabular-nums tracking-tight sm:text-4xl">
+              <p className="mt-2 text-xl font-semibold tabular-nums tracking-tight sm:text-4xl">
                 {usd(estimate.data.estimate.lowCents)} – {usd(estimate.data.estimate.highCents)}
               </p>
             ) : (

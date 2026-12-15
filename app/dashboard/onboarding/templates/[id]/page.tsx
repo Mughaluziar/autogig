@@ -64,7 +64,7 @@ export default function TemplateEditorPage(props: { params: Promise<{ id: string
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-1.5 h-1 w-10 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
-          <h1 className="text-3xl font-bold tracking-tight">Edit template</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Edit template</h1>
         </div>
         <div className="flex gap-2">
           {dirty && <Button variant="ghost" onClick={() => setT(stored ?? t)}>Discard changes</Button>}

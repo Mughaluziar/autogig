@@ -30,7 +30,7 @@ export function GigCard({ gig, saved, onSave, isNew, stage }: {
 }) {
   const { amount, unit } = gigBudget(gig);
   return (
-    <article className="group relative flex flex-col rounded-2xl border border-border/70 bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+    <article className="group relative flex flex-col rounded-xl border border-border/70 bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         <span className={cn("size-2 rounded-full", platformDot(gig.source))} />
         <span className="truncate font-medium text-foreground/80">{gig.source}</span>
@@ -90,7 +90,7 @@ export function GigGridSkeleton({ n = 6 }: { n?: number }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading">
       {Array.from({ length: n }).map((_, i) => (
-        <div key={i} className="space-y-3 rounded-2xl border p-4">
+        <div key={i} className="space-y-3 rounded-xl border p-4">
           <div className="h-3 w-24 animate-pulse rounded bg-muted" />
           <div className="h-7 w-28 animate-pulse rounded bg-muted" />
           <div className="h-4 w-full animate-pulse rounded bg-muted" />
