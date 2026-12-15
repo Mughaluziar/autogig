@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
 import { NextSteps } from "@/components/dashboard/next-steps";
+import { useJourneyQueue } from "@/components/dashboard/journey-queue";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/api";
 import { usePool, type PoolContract, type PoolEarning, type PoolSpec } from "@/lib/pool";
@@ -36,6 +37,7 @@ export default function CommandCenter() {
   const leads = usePool<{ leads: Lead[] }>("/api/upwork/leads");
   const jobs = usePool<AutoJob[]>("/api/automation/jobs");
   const audit = usePool<AuditRow[]>("/api/audit-log");
+  const journeyQueue = useJourneyQueue("/dashboard");
   const sources = [specs, contracts, earnings, leads, jobs, audit];
   const loading = sources.some((s) => s.loading) && !sources.every((s) => s.data);
   const error = sources.find((s) => s.error)?.error ?? "";
@@ -61,6 +63,8 @@ export default function CommandCenter() {
     ...toReview.slice(0, 4).map(({ c, m }) => ({ id: `m${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · review ${formatCurrency(m.amount)}`, href: "/dashboard/pool", cta: "Review", tone: "bg-warning/15 text-warning" })),
     ...openSpecs.filter((s) => s.bidsIn > 0).slice(0, 3).map((s) => ({ id: `s${s.id}`, icon: Gavel, title: s.title, sub: `${s.bidsIn} bid${s.bidsIn === 1 ? "" : "s"} awaiting your decision`, href: "/dashboard/pool", cta: "Compare" })),
     ...waiting.slice(0, 3).map((j) => ({ id: `j${j.id}`, icon: Zap, title: j.title || "Automation job", sub: `${j.platform} · needs approval`, href: "/dashboard/automation", cta: "Approve" })),
+
+    ...journeyQueue,
   ];
 
   return (

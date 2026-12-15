@@ -4,6 +4,7 @@ import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, User,
 import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
 import { Progress } from "@/components/ui/progress";
 import { NextSteps } from "@/components/dashboard/next-steps";
+import { useJourneyQueue } from "@/components/dashboard/journey-queue";
 import { useAuth } from "@/lib/auth";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,6 +36,7 @@ export default function FreelancerDashboard() {
   const failed = specsPool.error || contractsPool.error || bidsPool.error || earningsPool.error;
   const loading = specsPool.loading || contractsPool.loading || bidsPool.loading || earningsPool.loading;
   const { user } = useAuth();
+  const journeyQueue = useJourneyQueue("/freelancer");
   const firstName = (user?.name ?? "there").split(" ")[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -43,6 +45,8 @@ export default function FreelancerDashboard() {
   const queue: QueueItem[] = [
     ...rework.slice(0, 3).map(({ c, m }: any) => ({ id: `r${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · sent back${m.rejectionNote ? `: ${m.rejectionNote}` : ""}`, href: "/freelancer/contracts", cta: "Open", tone: "bg-warning/15 text-warning" })),
     ...freelancerContracts.filter((c: any) => c.milestonesDone < c.milestonesTotal).slice(0, 3).map((c: any) => ({ id: `c${c.id}`, icon: Briefcase, title: c.title, sub: `${c.milestonesDone}/${c.milestonesTotal} milestones delivered`, href: "/freelancer/contracts", cta: "Deliver" })),
+
+    ...journeyQueue,
   ];
   if (failed) return <LoadState loading={false} error={failed} onRetry={() => { specsPool.reload(); contractsPool.reload(); bidsPool.reload(); earningsPool.reload(); }} />;
   return (
