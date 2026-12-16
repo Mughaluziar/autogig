@@ -24,6 +24,8 @@ export function MessagesPopup({ role }: { role: string }) {
   const [active, setActive] = React.useState<string | null>(null);
   const [data, setData] = React.useState<Summary | null>(null);
   const inboxHref = role === "freelancer" ? "/freelancer/messages" : "/dashboard/conversations";
+  // An agency's threads with freelancers live in Freelancer Pool; the Unified Inbox only holds marketplace messages.
+  const allHref = role === "freelancer" ? inboxHref : "/dashboard/pool?tab=messages";
   // Not on the Messages pages themselves (same thing twice) or Agent Fleet (its Copilot sits in that corner).
   const on = Boolean(API_URL) && (role === "freelancer" || role === "admin") && !pathname.startsWith(inboxHref)
     && !pathname.startsWith("/dashboard/agents");
@@ -56,7 +58,7 @@ export function MessagesPopup({ role }: { role: string }) {
           <header className="flex items-center gap-2 border-b px-3 py-2.5">
             {active && <button type="button" onClick={() => setActive(null)} aria-label="Back to conversations"><ArrowLeft className="size-4" /></button>}
             <p className="flex-1 text-sm font-semibold">Messages</p>
-            <Link href={inboxHref} className="text-xs font-medium text-primary hover:underline">Open all</Link>
+            <Link href={allHref} className="text-xs font-medium text-primary hover:underline">Open all</Link>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close messages"><X className="size-4" /></button>
           </header>
           {active ? <Chat threadId={active} /> : (

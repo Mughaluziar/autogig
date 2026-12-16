@@ -556,6 +556,9 @@ await guard("demo", "messages popup, sign-in buttons and saving before a reload"
   await owner.getByRole("button", { name: "Save", exact: true }).click();
   await owner.reload({ waitUntil: "networkidle" }); await owner.waitForTimeout(1500);
   check("demo", "a change saved just before a reload is still there", /Reload Check/.test(await text(owner)));
+  await owner.getByTestId("messages-popup-button").click();
+  const all = await owner.getByTestId("messages-popup").getByRole("link", { name: "Open all" }).getAttribute("href");
+  check("demo", "the agency popup opens its freelancer messages", all === "/dashboard/pool?tab=messages", all);
   const p = pages.bob;
   await p.goto("/freelancer", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
   const fab = p.getByTestId("messages-popup-button");
