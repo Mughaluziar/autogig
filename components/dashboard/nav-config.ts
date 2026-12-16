@@ -45,6 +45,8 @@ import {
   BadgeCheck,
   Scale,
   CircleDollarSign,
+  LifeBuoy,
+  ShieldPlus,
 } from "lucide-react";
 
 export type NavItem = {
@@ -53,6 +55,8 @@ export type NavItem = {
   permission?: string;
   /** Show a live count as the badge: "messages" = unread freelancer/agency messages (lib/messages.ts). */
   live?: "messages";
+  /** Listed only when the session's `modules[module]` is true (the server's switch for that area). */
+  module?: "protection";
 };
 export type NavSection = {
   title: string;
@@ -100,6 +104,8 @@ export const adminNav: NavSection[] = [
       { href: "/dashboard/banking", label: "Banking", icon: Wallet, simulated: true },
       { href: "/dashboard/marketplace", label: "Marketplace", icon: Coins, simulated: true },
       { href: "/dashboard/capital", label: "Capital", icon: Landmark, simulated: true },
+      { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
+      { href: "/dashboard/protection/admin", label: "Benefits admin", icon: ShieldPlus, module: "protection", permission: "protection.view" },
       { href: "/dashboard/compliance", label: "Compliance", icon: Scale, permission: "compliance.view" },
       { href: "/dashboard/crypto-pools", label: "Crypto pools", icon: CircleDollarSign, permission: "compliance.view" },
     ],
@@ -152,6 +158,7 @@ export const freelancerNav: NavSection[] = [
     items: [
       { href: "/freelancer/earnings", label: "Earnings", icon: Wallet },
       { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
+      { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/freelancer/profile", label: "My Profile", icon: User },
       { href: "/freelancer/your-data", label: "Account & data", icon: ShieldCheck },
     ],

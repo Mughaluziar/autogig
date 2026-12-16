@@ -17,8 +17,9 @@ import { API_URL, apiCall } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/auth";
 import { usePool, type BidCredits } from "@/lib/pool";
 import { useEntity } from "@/lib/use-entity";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { PACK_PRICE } from "@/lib/pricing";
 
 type Purchase = { id: string; item?: string; description?: string; amount: number; status: string; date?: string; recurring?: boolean };
 type Monetization = { plan: string; bidCredits: number; profileCredits: number; purchases?: Purchase[] };
@@ -143,7 +144,7 @@ export default function FreelancerBillingPage() {
                     {!isPro && left === 0 && <p className="text-sm font-medium text-destructive">You&apos;re out of bid credits. Top up or upgrade to keep bidding.</p>}
                     {!isPro && (
                       <Button variant="outline" className="w-full" asChild>
-                        <Link href="/checkout?pack=bids"><Gavel className="size-4" /> Buy {bidPack?.credits ?? 10} bids · {money(bidPack?.price ?? 9.9)}</Link>
+                        <Link href="/checkout?pack=bids"><Gavel className="size-4" /> Buy {bidPack?.credits ?? 10} bids · {money(bidPack?.price ?? PACK_PRICE.bids)}</Link>
                       </Button>
                     )}
                     {plan === "plus" && <p className="text-xs text-muted-foreground">Plus adds 50 bids every billing month. Unused bids carry over.</p>}

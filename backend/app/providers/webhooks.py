@@ -87,6 +87,10 @@ async def _route(provider: str, event_type: str, data: dict) -> dict:
         return {"matched": check is not None, "status": (check or {}).get("status")}
     if event_type == "card.authorization.request":
         return await _authorize_card(data)
+    from ..protection import events as protection_events
+    if event_type.startswith(protection_events.PREFIXES):
+        # Protection & Benefits Center partners (insurance, legal, identity, payouts). Scoped to this provider's records.
+        return await protection_events.apply(provider, event_type, data)
     return {"ignored": True}
 
 

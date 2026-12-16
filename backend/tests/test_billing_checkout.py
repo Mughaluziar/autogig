@@ -74,7 +74,7 @@ def plan_completed(user_id, plan="pro", *, trial=3, session_id="cs_sub_1", sub_i
     }}}).encode()
 
 
-def pack_completed(user_id, pack="bids", amount=990, *, status="paid", session_id="cs_pay_1",
+def pack_completed(user_id, pack="bids", amount=999, *, status="paid", session_id="cs_pay_1",
                    etype="checkout.session.completed") -> bytes:
     return json.dumps({"id": f"evt_{session_id}_{etype}", "type": etype, "data": {"object": {
         "id": session_id, "object": "checkout.session", "mode": "payment", "payment_status": status,

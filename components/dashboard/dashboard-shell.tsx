@@ -34,7 +34,7 @@ import { useUnreadMessages } from "@/lib/messages";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CoverOfferPrompt } from "@/components/capital/cover-offer-prompt";
 import { PageTransition } from "@/components/page-transition";
-import { isDemoOnlyRoute, type NavSection } from "./nav-config";
+import { adminNav, freelancerNav, investorNav, isDemoOnlyRoute, type NavItem, type NavSection } from "./nav-config";
 import { isSimulatedPath } from "@/lib/access";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
@@ -58,16 +58,21 @@ export function DashboardShell({
   // Compliance areas are listed only for staff holding the permission (the server enforces it on every route).
   const permissions = user?.owner ? null : new Set(user?.permissions ?? []);
   const permissionKey = user?.owner ? "owner" : (user?.permissions ?? []).join(",");
+  // A module page (the Protection & Benefits Center) is listed only when the server says this account may open it:
+  // with the module off the server answers 404, so there is nothing to link to (also in the frontend-only demo).
+  const modules = user?.modules;
+  const moduleOpen = (item: NavItem) => !item.module || (!demoMode && modules?.[item.module] === true);
   const nav = React.useMemo(
-    () => (demoMode ? navItems : navItems.map((section) => ({
+    () => (demoMode ? navItems.map((section) => ({ ...section, items: section.items.filter(moduleOpen) })) : navItems.map((section) => ({
       ...section,
       items: section.items
+        .filter(moduleOpen)
         .filter((item) => !(hideSimulated && item.simulated))
         .filter((item) => !item.permission || permissions === null || permissions.has(item.permission))
         .map((item) => (isDemoOnlyRoute(item.href) ? { ...item, soon: true } : item)),
     }))).filter((section) => section.items.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [navItems, demoMode, hideSimulated, permissionKey]
+    [navItems, demoMode, hideSimulated, permissionKey, modules?.protection]
   );
   const comingSoon = !demoMode && isDemoOnlyRoute(pathname);
   // Live badges (unread messages) on the items that ask for one.
@@ -378,10 +383,15 @@ export function DashboardShell({
   );
 }
 
-/** A nav item stays highlighted on its sub-pages (a job's detail page, etc.).
- *  Portal roots like /freelancer only match exactly. */
+const NAV_HREFS = [...adminNav, ...freelancerNav, ...investorNav].flatMap((section) => section.items.map((item) => item.href));
+
+const matches = (pathname: string, href: string) =>
+  pathname === href || (href.split("/").length > 2 && pathname.startsWith(`${href}/`));
+
+/** A nav item stays highlighted on its sub-pages (a job's detail page, etc.), unless a deeper nav entry
+ *  owns the page (/dashboard/protection/admin highlights only itself). Portal roots like /freelancer only match exactly. */
 function isActive(pathname: string, href: string) {
-  return pathname === href || (href.split("/").length > 2 && pathname.startsWith(`${href}/`));
+  return matches(pathname, href) && !NAV_HREFS.some((h) => h.startsWith(`${href}/`) && matches(pathname, h));
 }
 
 function basePath(pathname: string) {

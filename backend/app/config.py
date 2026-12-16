@@ -269,6 +269,16 @@ class Settings(BaseSettings):
     pool_message_rate_per_minute: int = 30
     activepieces_webhook_url: str | None = None
     activepieces_webhook_secret: str | None = None
+    # Protection & Benefits Center (docs/protection-benefits-center.md): insurance marketplace, Safety Net advances,
+    # emergency assistance, savings, legal, cyber, retirement, family and career support. SIMULATED partners only.
+    # "off" = 404 for everyone but owners, "invited" = owners and accounts granted simulated-module access, "all" = every
+    # signed-in user. Blank follows SIMULATED_MODULES. Production refuses "all" unless ALLOW_PUBLIC_SIMULATED_MODULES=true.
+    protection_center: str = ""
+    # Real money and real policies stay off until licensed partners are contracted and counsel signs off. Production refuses
+    # true for this release, and no live partner adapter exists, so the switch cannot turn anything real on by itself.
+    protection_live_approved: bool = False
+    # Liquidity facility (crypto pools -> Safety Net lending capital): every allocation is simulated. Production refuses true.
+    liquidity_live_transfers: bool = False
 
     @field_validator("*", mode="before")
     @classmethod
@@ -303,6 +313,14 @@ class Settings(BaseSettings):
     def simulated_modules_mode(self) -> str:
         value = self.simulated_modules.strip().lower()
         return value or ("invited" if self.environment == "production" else "all")
+
+    @property
+    def protection_center_mode(self) -> str:
+        value = self.protection_center.strip().lower()
+        if value:
+            return value
+        # Blank follows SIMULATED_MODULES for local work; production needs it switched on by name.
+        return "off" if self.environment == "production" else self.simulated_modules_mode
 
     @property
     def owner_email_set(self) -> set[str]:
@@ -375,6 +393,17 @@ class Settings(BaseSettings):
         if self.finance_providers_approved:
             problems.append("FINANCE_PROVIDERS_APPROVED must remain false for this release: no partner adapter is "
                             "integrated yet.")
+        if self.protection_center_mode not in ("off", "invited", "all"):
+            problems.append("PROTECTION_CENTER must be off, invited or all.")
+        elif self.protection_center_mode == "all" and not self.allow_public_simulated_modules:
+            problems.append("PROTECTION_CENTER=all would show simulated insurance, advances and grants to every user; use "
+                            "'invited', or set ALLOW_PUBLIC_SIMULATED_MODULES=true after the owner has decided.")
+        if self.protection_live_approved:
+            problems.append("PROTECTION_LIVE_APPROVED must remain false for this release: no licensed insurance, banking, "
+                            "lending or payout partner is integrated, and counsel has not approved live activity.")
+        if self.liquidity_live_transfers:
+            problems.append("LIQUIDITY_LIVE_TRANSFERS must remain false: crypto liquidity allocations are simulated until "
+                            "provider agreements and regulatory approvals are final.")
         if self.rate_limit_backend.strip().lower() not in ("auto", "mongo", "memory", ""):
             problems.append("RATE_LIMIT_BACKEND must be auto, mongo or memory.")
         elif self.rate_limit_backend.strip().lower() == "memory" and not self.single_instance:

@@ -14,9 +14,17 @@ Workflow
                 allows (credit:cash -> credit:capital), net of the contributor's pro-rata share of losses
 Applicants and borrowers are notified at every step that concerns them (offer, decision, disbursement, repayment, due
 soon, late, default); operators are notified of new applications and withdrawal requests.
+Products. One machine serves two products, each with its own book of `credit:`-style accounts so their money never mixes:
+  project         Project Credit: funding before a project, decided by a platform owner (accounts credit:*)
+  income_bridge   Safety Net advance: repayable funding through a gap in sales, assessed from verified earnings history
+                  and decided through the compliance approval queue (accounts bridge:*, funded by the liquidity facility;
+                  see app/protection/funding.py and app/protection/liquidity.py). Optional first-payment deferral and one
+                  extension. It is never insurance and is never paid from insurance premiums or assistance funds.
+A member has at most one open application or unpaid agreement across both products: funding is never stacked.
 Every amount is an integer number of cents and every rate is in basis points: no floating point touches money.
 Every state change is a compare-and-set on `version`; money steps are intent -> idempotent ledger post -> mark done, so a
 crash between steps is repaired by the scheduled maintenance pass."""
+from dataclasses import dataclass
 from datetime import timedelta
 
 from .. import repo
@@ -42,6 +50,45 @@ CASH, CAPITAL, RECEIVABLE, INCOME, LOSSES = "credit:cash", "credit:capital", "cr
 RESERVED = "credit:reserved"        # funds set aside for an open offer: moved out of cash atomically, so offers can never over-commit
 OPEN_APPLICATION = ("submitted", "offered")
 OPEN_AGREEMENT = ("active", "late")
+EXTENSION_DAYS = 30
+
+
+@dataclass(frozen=True)
+class Book:
+    """The ledger accounts and rules of one product. `reserve_bps`: free cash that must remain after an offer is reserved,
+    as a share of the money already out (receivable + reserved), so a run of defaults can't leave the book empty."""
+    product: str
+    label: str
+    kind: str                       # prefix of ledger entry kinds and idempotency keys
+    cash: str
+    reserved: str
+    receivable: str
+    income: str
+    losses: str
+    reserve_bps: int = 0
+    extensions: int = 0             # how many one-time extensions a borrower may take
+    noun: str = "credit"            # how notifications name it ("You have a credit offer")
+
+    @property
+    def title(self) -> str:
+        return self.noun[:1].upper() + self.noun[1:]
+
+
+BOOKS = {
+    "project": Book("project", "Project credit", "credit", CASH, RESERVED, RECEIVABLE, INCOME, LOSSES),
+    "income_bridge": Book("income_bridge", "Safety Net advance", "bridge", "bridge:cash", "bridge:reserved",
+                          "bridge:receivable", "bridge:income", "bridge:losses", reserve_bps=1_000, extensions=1,
+                          noun="Safety Net advance"),
+}
+
+
+def book(record: dict | None) -> Book:
+    """Records written before products existed are Project Credit."""
+    return BOOKS[(record or {}).get("product") or "project"]
+
+
+def product_of(record: dict | None) -> str:
+    return book(record).product
 
 
 class CreditError(Exception):
@@ -91,9 +138,10 @@ def split_evenly(total: int, parts: int) -> list[int]:
     return [base + (1 if i < extra else 0) for i in range(parts)]
 
 
-def build_schedule(principal: int, fee_bps: int, installments: int, start) -> list[dict]:
+def build_schedule(principal: int, fee_bps: int, installments: int, start, first_due_days: int = INSTALLMENT_DAYS) -> list[dict]:
+    """Equal installments INSTALLMENT_DAYS apart, the first `first_due_days` after `start` (a deferral moves it later)."""
     fee_total = principal * fee_bps // BPS
-    return [{"n": i + 1, "due_at": start + timedelta(days=INSTALLMENT_DAYS * (i + 1)),
+    return [{"n": i + 1, "due_at": start + timedelta(days=first_due_days + INSTALLMENT_DAYS * i),
              "principal_cents": p, "fee_cents": f, "principal_paid_cents": 0, "fee_paid_cents": 0}
             for i, (p, f) in enumerate(zip(split_evenly(principal, installments), split_evenly(fee_total, installments)))]
 
@@ -144,6 +192,21 @@ async def balances() -> dict:
     return await ledger.balances()
 
 
+def book_totals(bal: dict, b: "Book", agreements: list[dict], held_apps: list[dict]) -> dict:
+    """Ledger totals of one product and whether its records agree with them."""
+    disbursed = sum(a["principal_cents"] for a in agreements if a.get("disbursed"))
+    repaid = sum(r["amount_cents"] for a in agreements for r in a.get("repayments", []) if r.get("posted"))
+    principal_repaid = sum(r["principal_cents"] for a in agreements for r in a.get("repayments", []) if r.get("posted"))
+    written_off = sum(a.get("written_off_cents", 0) for a in agreements if a.get("ledger_reconciled") or a["status"] == "defaulted")
+    held = sum(a["offer"]["principal_cents"] for a in held_apps if a.get("offer") and a.get("reservation") == "held")
+    out = {"cashCents": ledger.usd(bal, b.cash), "reservedCents": ledger.usd(bal, b.reserved),
+           "outstandingCents": ledger.usd(bal, b.receivable), "feesCents": -ledger.usd(bal, b.income),
+           "lossesCents": ledger.usd(bal, b.losses), "disbursedCents": disbursed, "repaymentsCents": repaid,
+           "agreements": {s: sum(1 for a in agreements if a["status"] == s) for s in ("active", "late", "repaid", "defaulted")}}
+    out["ledgerCheck"] = (out["outstandingCents"] == disbursed - principal_repaid - written_off and out["reservedCents"] == held)
+    return out
+
+
 def treasury_from(bal: dict) -> dict:
     free, reserved = ledger.usd(bal, CASH), ledger.usd(bal, RESERVED)
     return {
@@ -159,10 +222,12 @@ def treasury_from(bal: dict) -> dict:
 
 
 async def treasury() -> dict:
+    """Project Credit's book. The Safety Net advance book has its own check (app/protection/liquidity.py)."""
     bal = await balances()
     out = treasury_from(bal)
-    agreements = await store.find("credit_agreements", {}, limit=5000)
-    offered = await store.find("credit_applications", {"status": {"$in": ["offered", "accepted"]}, "reservation": "held"}, limit=5000)
+    agreements = [a for a in await store.find("credit_agreements", {}, limit=5000) if product_of(a) == "project"]
+    offered = [a for a in await store.find("credit_applications", {"status": {"$in": ["offered", "accepted"]}, "reservation": "held"},
+                                           limit=5000) if product_of(a) == "project"]
     out["repaymentsCents"] = sum(r["amount_cents"] for a in agreements for r in a.get("repayments", []))
     out["agreements"] = {s: sum(1 for a in agreements if a["status"] == s) for s in ("active", "late", "repaid", "defaulted")}
     out["disbursedCents"] = sum(a["principal_cents"] for a in agreements if a.get("disbursed"))
@@ -266,31 +331,46 @@ async def apply(user: dict, fields: dict) -> dict:
     amount = fields["requested_cents"]
     if not (MIN_REQUEST <= amount <= MAX_REQUEST):
         raise CreditError(f"Request between ${MIN_REQUEST // 100} and ${MAX_REQUEST // 100:,}.", 422)
-    scope = {"user_id": user["id"]}
-    open_apps = await store.find("credit_applications", {**scope, "open": True}, limit=1)
-    unfinished = await store.find("credit_applications", {
-        **scope, "status": "accepted", "reservation": {"$in": [None, "held", "pending"]},
-    }, limit=1)
-    open_agr = await store.find("credit_agreements", {**scope, "status": {"$in": list(OPEN_AGREEMENT)}}, limit=1)
-    if open_apps or unfinished or open_agr:
-        raise CreditError("You already have an open application or an unpaid credit agreement.", 409)
+    await ensure_nothing_open(user["id"])
     try:
         rec = await _insert_application(user, amount, fields)
     except store.Conflict:
-        raise CreditError("You already have an open application or an unpaid credit agreement.", 409)
+        raise CreditError(STACKING, 409)
     await audit(user, "application_submitted", "credit_application", rec["id"], {"requested_cents": amount})
     await _tell_operators("Project credit application", f"{_usd(amount)} requested for \"{rec['title'][:60]}\". Review it in "
                           "Project credit, then Review.")
     return rec
 
 
-async def _insert_application(user: dict, amount: int, fields: dict) -> dict:
+STACKING = ("You already have an open application or unpaid repayable funding (Project Credit or a Safety Net advance). "
+            "Finish it first: funding is never stacked.")
+
+
+async def open_funding(user_id: str) -> dict:
+    """The member's open application, unfinished acceptance and unpaid agreement, across every product."""
+    scope = {"user_id": user_id}
+    open_apps = await store.find("credit_applications", {**scope, "open": True}, limit=1)
+    unfinished = await store.find("credit_applications", {
+        **scope, "status": "accepted", "reservation": {"$in": [None, "held", "pending"]},
+    }, limit=1)
+    open_agr = await store.find("credit_agreements", {**scope, "status": {"$in": list(OPEN_AGREEMENT)}}, limit=1)
+    return {"application": (open_apps or unfinished or [None])[0], "agreement": (open_agr or [None])[0]}
+
+
+async def ensure_nothing_open(user_id: str) -> None:
+    found = await open_funding(user_id)
+    if found["application"] or found["agreement"]:
+        raise CreditError(STACKING, 409)
+
+
+async def _insert_application(user: dict, amount: int, fields: dict, *, product: str = "project", extra: dict | None = None) -> dict:
     return await store.insert("credit_applications", user["id"], {
         "title": fields["title"], "description": fields["description"], "requested_cents": amount,
-        "preferred_installments": fields["installments"],
+        "preferred_installments": fields["installments"], "product": product,
         "status": "submitted", "open": True, "reservation": "none", "offer": None, "decision": None, "settlement": "simulated",
         "applicant_name": user.get("name", ""), "applicant_email": user.get("email", ""),
-        **({"contract_id": fields["contract_id"], "contract_title": fields.get("contract_title", "")} if fields.get("contract_id") else {})})
+        **({"contract_id": fields["contract_id"], "contract_title": fields.get("contract_title", "")} if fields.get("contract_id") else {}),
+        **(extra or {})})
 
 
 async def history_signals(user_id: str) -> dict:
@@ -316,6 +396,8 @@ async def decide(owner: dict, app_id: str, *, approve: bool, grade: str = "", fe
         raise CreditError("Application not found.", 404)
     if app["user_id"] == owner["id"]:
         raise CreditError("You cannot review your own application.", 403)
+    if product_of(app) != "project":
+        raise CreditError("Safety Net advances are decided in the compliance approval queue.", 409)
     if app["status"] != "submitted":
         raise CreditError(f"This application is already {app['status']}.", 409)
     if not approve:
@@ -331,21 +413,31 @@ async def decide(owner: dict, app_id: str, *, approve: bool, grade: str = "", fe
         raise CreditError("The offered amount must be between the minimum and what was requested.", 422)
     if (await store.profile(app["user_id"]) or {}).get("kyc", {}).get("status") != "verified":
         raise CreditError("The applicant is no longer identity-verified.", 409)
+    return await make_offer(owner, app, grade=grade, fee_bps=fee_bps, installments=installments,
+                            principal_cents=principal_cents, note=note)
+
+
+async def make_offer(actor: dict, app: dict, *, grade: str, fee_bps: int, installments: int, principal_cents: int,
+                     note: str = "", first_due_days: int = INSTALLMENT_DAYS, extra: dict | None = None) -> dict:
+    """Turn a submitted application into an offer and reserve its money. The caller has validated the terms."""
+    b = book(app)
     expires = now() + timedelta(days=OFFER_VALID_DAYS)
     fee_total = principal_cents * fee_bps // BPS
     offer = {"principal_cents": principal_cents, "fee_bps": fee_bps, "fee_total_cents": fee_total, "installments": installments,
-             "total_repayable_cents": principal_cents + fee_total, "installment_days": INSTALLMENT_DAYS, "expires_at": expires, "grade": grade,
-             "signals": await history_signals(app["user_id"])}
+             "total_repayable_cents": principal_cents + fee_total, "installment_days": INSTALLMENT_DAYS,
+             "first_due_days": first_due_days, "expires_at": expires, "grade": grade,
+             "signals": await history_signals(app["user_id"]), **(extra or {})}
     # 1) claim the application (only one decision on it can win), 2) reserve the money in the ledger. The ledger serialises
     # its writers and checks the balance inside that section, so two offers can never reserve the same cash.
     claimed = await _cas("credit_applications", app, {"status": "offered", "offer": offer, "reservation": "pending",
-                                                      "decision": {"by": owner["id"], "note": note[:500], "at": now()}})
+                                                      "decision": {"by": actor["id"], "note": note[:500], "at": now()}})
     out = await _reserve_or_revert(claimed)
-    await audit(owner, "offer_made", "credit_application", app_id, {"principal_cents": principal_cents, "fee_bps": fee_bps, "grade": grade})
-    await _tell(app["user_id"], "You have a credit offer",
+    await audit(actor, "offer_made", "credit_application", app["id"], {"principal_cents": principal_cents, "fee_bps": fee_bps,
+                                                                       "grade": grade, "product": b.product})
+    await _tell(app["user_id"], f"You have a {b.noun} offer",
                 f"{_usd(principal_cents)} for \"{app['title'][:60]}\", repaid as {_usd(principal_cents + fee_total)} in "
-                f"{installments} installment{'s' if installments != 1 else ''}. Accept or decline it by "
-                f"{expires:%b %d, %Y}.", "success")
+                f"{installments} installment{'s' if installments != 1 else ''}, the first due {first_due_days} days after you "
+                f"accept. Accept or decline it by {expires:%b %d, %Y}.", "success")
     return out
 
 
@@ -359,15 +451,34 @@ async def _mark(coll: str, record_id: str, fields: dict) -> dict:
     raise CreditError("This record is busy. Try again.", 409)
 
 
+def _reserve_check(b: Book):
+    """Free cash never goes negative and, for a book with a reserve, stays at least reserve_bps of the money out."""
+    base = ledger.require_non_negative(b.cash)
+    if not b.reserve_bps:
+        return base
+
+    def check(after: dict) -> None:
+        base(after)
+        out = ledger.usd(after, b.receivable) + ledger.usd(after, b.reserved)
+        if ledger.usd(after, b.cash) * BPS < out * b.reserve_bps:
+            raise LedgerRejected(f"{b.label}: this offer would take free cash below the {b.reserve_bps / 100:g}% loss reserve.")
+    return check
+
+
+async def _reserve_entry(app: dict) -> dict:
+    b, p = book(app), app["offer"]["principal_cents"]
+    return await ledger.post(f"{b.kind}_reserve", [line(b.cash, -p), line(b.reserved, p)],
+                             memo=f"Simulated funds set aside for a {b.label.lower()} offer",
+                             refs={"user_id": app["user_id"], "application_id": app["id"]}, idem=f"{b.kind}-reserve:{app['id']}",
+                             check=_reserve_check(b))
+
+
 async def _reserve_or_revert(app: dict) -> dict:
-    p = app["offer"]["principal_cents"]
     try:
-        await ledger.post("credit_reserve", [line(CASH, -p), line(RESERVED, p)], memo="Simulated funds set aside for an offer",
-                          refs={"user_id": app["user_id"], "application_id": app["id"]}, idem=f"credit-reserve:{app['id']}",
-                          check=ledger.require_non_negative(CASH))
+        await _reserve_entry(app)
     except LedgerRejected:
         await _mark("credit_applications", app["id"], {"status": "submitted", "open": True, "offer": None, "reservation": "none"})
-        raise CreditError("The simulated pool does not have enough uncommitted funds for this offer.", 409)
+        raise CreditError(f"The simulated {book(app).label.lower()} capital does not have enough uncommitted funds for this offer.", 409)
     return await _mark("credit_applications", app["id"], {"reservation": "held"})
 
 
@@ -376,18 +487,16 @@ async def _release(app: dict) -> None:
     current = await store.get("credit_applications", app["id"])
     if not current or current.get("reservation") in ("none", "released", "used") or not current.get("offer"):
         return
-    p = current["offer"]["principal_cents"]
+    b, p = book(current), current["offer"]["principal_cents"]
     if current.get("reservation") == "pending":
         try:                                    # make sure the reserve entry exists before reversing it (crash repair)
-            await ledger.post("credit_reserve", [line(CASH, -p), line(RESERVED, p)], memo="Simulated funds set aside for an offer",
-                              refs={"user_id": current["user_id"], "application_id": current["id"]}, idem=f"credit-reserve:{current['id']}",
-                              check=ledger.require_non_negative(CASH))
+            await _reserve_entry(current)
         except LedgerRejected:
             await _mark("credit_applications", current["id"], {"reservation": "released"})
             return
-    await ledger.post("credit_release", [line(CASH, p), line(RESERVED, -p)], memo="Simulated reserved funds returned to the pool",
-                      refs={"user_id": current["user_id"], "application_id": current["id"]}, idem=f"credit-release:{current['id']}",
-                      check=ledger.require_non_negative(RESERVED))
+    await ledger.post(f"{b.kind}_release", [line(b.cash, p), line(b.reserved, -p)], memo="Simulated reserved funds returned",
+                      refs={"user_id": current["user_id"], "application_id": current["id"]}, idem=f"{b.kind}-release:{current['id']}",
+                      check=ledger.require_non_negative(b.reserved))
     await _mark("credit_applications", current["id"], {"reservation": "released"})
 
 
@@ -411,12 +520,16 @@ async def withdraw(user: dict, app_id: str) -> dict:
     return out
 
 
-async def accept_offer(user: dict, app_id: str, accept_terms: bool) -> dict:
+async def accept_offer(user: dict, app_id: str, accept_terms: bool, *, product: str = "project") -> dict:
+    """`product` is the product the caller's screen offers: a Safety Net advance is accepted from the Protection & Benefits
+    Center, after its disclosures, never from the Project Credit screen."""
     if not accept_terms:
         raise CreditError("Accept the terms to continue. They describe a simulation, not a real loan.", 422)
     app = await store.get("credit_applications", app_id, user_id=user["id"])
     if not app or app["status"] != "offered":
         raise CreditError("There is no open offer to accept.", 404)
+    if product_of(app) != product:
+        raise CreditError(f"Accept this {book(app).label.lower()} offer from its own page.", 409)
     offer = app["offer"]
     if store.aware(offer["expires_at"]) <= now():
         expired = await _cas("credit_applications", app, {"status": "expired", "open": False})
@@ -428,7 +541,7 @@ async def accept_offer(user: dict, app_id: str, accept_terms: bool) -> dict:
     agr = await _finish_acceptance(app)
     await audit(user, "offer_accepted", "credit_agreement", agr["id"], {"principal_cents": agr["principal_cents"]})
     first = agr["schedule"][0]
-    await _tell(user["id"], "Credit funds sent",
+    await _tell(user["id"], f"{book(agr).title} funds sent",
                 f"{_usd(agr['principal_cents'])} for \"{agr['title'][:60]}\". First installment of "
                 f"{_usd(installment_open(first))} is due {store.aware(first['due_at']):%b %d, %Y}.", "success")
     return agr
@@ -445,11 +558,12 @@ async def _finish_acceptance(app: dict) -> dict:
         started = app.get("accepted_at") or now()
         try:
             agr = await store.insert("credit_agreements", app["user_id"], {
-                "application_id": app["id"], "title": app["title"], "grade": offer["grade"],
+                "application_id": app["id"], "title": app["title"], "grade": offer["grade"], "product": product_of(app),
                 "principal_cents": offer["principal_cents"], "fee_bps": offer["fee_bps"],
                 "fee_total_cents": offer["fee_total_cents"], "status": "active",
-                "schedule": build_schedule(offer["principal_cents"], offer["fee_bps"], offer["installments"], store.aware(started)),
-                "repayments": [], "disbursed": False, "written_off_cents": 0, "accepted_at": started,
+                "schedule": build_schedule(offer["principal_cents"], offer["fee_bps"], offer["installments"], store.aware(started),
+                                           offer.get("first_due_days") or INSTALLMENT_DAYS),
+                "repayments": [], "disbursed": False, "written_off_cents": 0, "accepted_at": started, "extensions": [],
                 "settlement": "simulated"})
         except store.Conflict:
             agr = (await store.find("credit_agreements", query, limit=1))[0]
@@ -463,9 +577,10 @@ async def _finish_acceptance(app: dict) -> dict:
 async def _disburse(agr: dict) -> dict:
     if agr["disbursed"]:
         return agr
-    await ledger.post("credit_disbursement", [line(RECEIVABLE, agr["principal_cents"]), line(RESERVED, -agr["principal_cents"])],
-                      memo="Simulated credit disbursement", refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
-                      idem=f"credit-disburse:{agr['id']}", check=ledger.require_non_negative(RESERVED))
+    b = book(agr)
+    await ledger.post(f"{b.kind}_disbursement", [line(b.receivable, agr["principal_cents"]), line(b.reserved, -agr["principal_cents"])],
+                      memo=f"Simulated {b.label.lower()} disbursement", refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
+                      idem=f"{b.kind}-disburse:{agr['id']}", check=ledger.require_non_negative(b.reserved))
     return await _mark("credit_agreements", agr["id"], {"disbursed": True})
 
 
@@ -507,10 +622,12 @@ async def _post_repayments(agr: dict) -> dict:
         pending = [r for r in agr["repayments"] if not r["posted"]]
         if not pending and (agr["status"] != "repaid" or agr.get("ledger_reconciled")):
             return agr
+        b = book(agr)
         for r in pending:
-            await ledger.post("credit_repayment", [line(CASH, r["amount_cents"]), line(RECEIVABLE, -r["principal_cents"]), line(INCOME, -r["fee_cents"])],
-                              memo="Simulated repayment", refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
-                              idem=f"credit-repay:{agr['id']}:{r['id']}")
+            await ledger.post(f"{b.kind}_repayment", [line(b.cash, r["amount_cents"]), line(b.receivable, -r["principal_cents"]),
+                                                      line(b.income, -r["fee_cents"])],
+                              memo=f"Simulated {b.label.lower()} repayment", refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
+                              idem=f"{b.kind}-repay:{agr['id']}:{r['id']}")
         marked = [dict(r, posted=True) if not r["posted"] else r for r in agr["repayments"]]
         fields = {"repayments": marked}
         if agr["status"] == "repaid":
@@ -521,11 +638,11 @@ async def _post_repayments(agr: dict) -> dict:
 
 
 async def _finish_writeoff(agr: dict, actor: dict) -> None:
-    lost = agr["written_off_cents"]
-    existing = await ledger.find_by_idem(f"credit-writeoff:{agr['id']}") if agr.get("ledger_reconciled") is None else None
+    lost, b = agr["written_off_cents"], book(agr)
+    existing = await ledger.find_by_idem(f"{b.kind}-writeoff:{agr['id']}") if agr.get("ledger_reconciled") is None else None
     if lost:
-        await ledger.post("credit_writeoff", [line(LOSSES, lost), line(RECEIVABLE, -lost)], memo="Simulated write-off of unpaid principal",
-                          refs={"user_id": agr["user_id"], "agreement_id": agr["id"]}, idem=f"credit-writeoff:{agr['id']}")
+        await ledger.post(f"{b.kind}_writeoff", [line(b.losses, lost), line(b.receivable, -lost)], memo="Simulated write-off of unpaid principal",
+                          refs={"user_id": agr["user_id"], "agreement_id": agr["id"]}, idem=f"{b.kind}-writeoff:{agr['id']}")
     await _cas("credit_agreements", agr, {"ledger_reconciled": True})
     if not existing:
         await audit(actor, "agreement_defaulted", "credit_agreement", agr["id"], {"written_off_cents": lost})
@@ -608,7 +725,12 @@ async def run_jobs(actor: dict | None = None, at=None) -> dict:
                 a = await _cas("credit_agreements", a, {"status": "defaulted", "written_off_cents": lost, "ledger_reconciled": False})
                 await _finish_writeoff(a, who)
                 counts["defaulted"] += 1
-                await _tell(a["user_id"], "Credit agreement in default",
+                if product_of(a) == "income_bridge":
+                    from ..compliance import risk
+                    await risk.raise_flag("safety_net.default", user_id=a["user_id"], subject_type="credit_agreement",
+                                          subject_id=a["id"], detail={"written_off_cents": lost, "days_overdue": late_days},
+                                          severity="high", dedupe=f"safety_net.default:{a['id']}")
+                await _tell(a["user_id"], f"{book(a).title} agreement in default",
                             f"\"{a['title'][:60]}\" is {late_days} days overdue and is now in default. Contact the platform to "
                             "arrange repayment.", "warning")
             elif late_days >= 0 and a["status"] == "active":
@@ -644,6 +766,31 @@ async def _remind(agr: dict, at) -> bool:
                 f"Installment {upcoming['n']} of \"{agr['title'][:60]}\" ({_usd(installment_open(upcoming))}) is due "
                 f"{due:%b %d, %Y}.")
     return True
+
+
+# ------------------------------------------------------------------------------------------------------- extensions
+async def extend(user: dict, agreement_id: str, reason: str = "") -> dict:
+    """Move every unpaid installment EXTENSION_DAYS later, with no extra fee. A product allows `extensions` of these per
+    agreement; a defaulted or repaid agreement can't be extended. A late agreement that the move brings current is active again."""
+    agr = await store.get("credit_agreements", agreement_id, user_id=user["id"])
+    if not agr or agr["status"] not in OPEN_AGREEMENT:
+        raise CreditError("There is no open agreement to extend.", 404)
+    b = book(agr)
+    taken = agr.get("extensions") or []
+    if len(taken) >= b.extensions:
+        raise CreditError("This agreement can't be extended again." if b.extensions else
+                          f"{b.label} agreements can't be extended here; contact the platform.", 409)
+    shift = timedelta(days=EXTENSION_DAYS)
+    schedule = [dict(i, due_at=store.aware(i["due_at"]) + shift) if installment_open(i) > 0 else i for i in agr["schedule"]]
+    status = "active" if overdue_days({"schedule": schedule}, now()) < 0 else agr["status"]
+    entry = {"at": now(), "days": EXTENSION_DAYS, "reason": " ".join(reason.split())[:200] or None}
+    out = await _cas("credit_agreements", agr, {"schedule": schedule, "status": status, "extensions": [*taken, entry], "reminded": []})
+    await audit(user, "agreement_extended", "credit_agreement", agreement_id, {"days": EXTENSION_DAYS, "product": b.product})
+    nxt = next((i for i in schedule if installment_open(i) > 0), None)
+    await _tell(user["id"], f"{b.title} extended",
+                f"Your unpaid installments moved {EXTENSION_DAYS} days later at no extra fee."
+                + (f" The next one is due {store.aware(nxt['due_at']):%b %d, %Y}." if nxt else ""), "success")
+    return out
 
 
 # ----------------------------------------------------------------------------------------- contribution withdrawals

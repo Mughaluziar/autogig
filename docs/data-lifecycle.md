@@ -117,6 +117,33 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `compliance_flags` | yes | Kept | Risk flags raised on the person's activity. Kept as compliance records. |
 | `protection_disputes` | yes | Kept | Protection-fund claim disputes. Kept with the ledger entries they relate to. |
 | `provider_operations` | yes | Kept | Simulated provider operations (transfers, payouts) tied to a person; kept with the ledger. |
+| `protection_profiles` | yes | Deleted | Coverage profile used to match insurance (country, region, occupation, age band, work setting, dependents count). |
+| `protection_consents` | yes | Kept | Which disclosure version was accepted and when, with a hashed network address; proof of consent. |
+| `protection_partners` | no | Not applicable | Partner settings; no personal data. |
+| `protection_partner_calls` | no | Kept | Log of partner calls (operation, outcome, latency, payload hash); kept with the records they created. |
+| `protection_settings` | no | Not applicable | Program settings such as the assistance budget. |
+| `protection_alerts` | yes | Deleted | Income-gap and identity alerts shown to the person. |
+| `protection_scores` | yes | Deleted | Monthly Safety Score snapshots. |
+| `insurance_quotes` | yes | Deleted | Insurance quotes the person requested. |
+| `insurance_enrollments` | yes | Kept | Insurance applications and policies with partner references; insurance records. |
+| `insurance_premiums` | yes | Kept | Premiums collected, reported or sponsored; kept with the fund ledger. |
+| `insurance_claims` | yes | Kept | Claims sent to partners and their outcomes; insurance records. |
+| `insurance_documents` | yes | Kept | Policy document metadata from partners. |
+| `insurance_commissions` | no | Kept | Commissions per policy period; ids and amounts only. |
+| `sponsored_programs` | no | Not applicable | Platform-sponsored coverage programs; no personal data. |
+| `assistance_applications` | yes | Deleted, or kept without the description once paid | Emergency assistance requests; paid grants are financial records. |
+| `assistance_documents` | no (contents never exported) | Deleted | Supporting documents for an assistance request. |
+| `savings_accounts` | yes | Anonymised | Bank-partner savings link and rules; the partner reference is removed. |
+| `savings_transfers` | yes | Kept | Savings transfers the bank partner confirmed; kept with the memorandum ledger. |
+| `legal_requests` | yes | Anonymised | Legal network referrals; the person's description is removed. |
+| `cyber_incidents` | yes | Deleted | Security incidents reported and their recovery checklist. |
+| `identity_monitoring` | yes | Deleted | Identity monitoring enrollment. |
+| `retirement_links` | yes | Deleted | Links to retirement provider accounts. |
+| `funding_assessments` | yes | Kept | Safety Net advance assessments behind a funding decision. |
+| `liquidity_facilities` | no | Not applicable | Liquidity facility limits and status. |
+| `liquidity_allocations` | no | Not applicable | Capital drawn from and returned to a crypto pool. |
+| `protection_journal` | yes | Kept | Hash-chained protection fund ledger; ids and amounts only. |
+| `protection_head` | no | Not applicable | The protection ledger's cached balances. |
 | `compliance_approvals` | yes | Kept | Dual-control approval requests about a person's money; kept as compliance records. |
 | `compliance_audit` | no | Kept | Hash-chained staff audit log; entries cannot be edited or deleted without breaking the chain. They hold ids, not profile data. |
 | `finance_config_versions` | no | Not applicable | Versioned finance settings; no investor data. |

@@ -281,3 +281,29 @@ Free: safety score with a 3-step "improve it" checklist, tax set-aside calculato
   it may answer Safety Net questions, the disclosures in R10.12 and counsel review must cover it.
 * None of the Safety Net is implemented or deployed by this release; advances, protection tiers and disputes remain
   simulated features of the existing platform.
+
+## 11. Implementation update (2026-12-15)
+
+Built on branch `feat/protection-benefits-center`, simulated end to end and off in production. What was built, how the
+money is kept apart and which test covers each acceptance test (AT-1 to AT-16): [`protection-benefits-center.md`](protection-benefits-center.md).
+
+Differences from the specification above:
+
+* **Switch name:** `PROTECTION_CENTER` (off | invited | all; blank follows `SIMULATED_MODULES`), not `PROTECTION_ENABLED`.
+  Off answers 404 on every `/api/protection/*` route and hides the nav entry. `PROTECTION_LIVE_APPROVED` and
+  `LIQUIDITY_LIVE_TRANSFERS` are refused by production config in this release (AT-15).
+* **Pages (§4.4):** one member page per role (`/freelancer/protection`, `/dashboard/protection`) with the nine sections as
+  tabs addressed by `#insurance`, `#advances` and so on, plus `/dashboard/protection/admin` for staff (`protection.view`, new `benefits_admin` role), instead of
+  one route per section. Money decisions use the existing compliance approvals queue.
+* **Ledger (§4.1):** a separate protection ledger with four funds (premiums, assistance, savings memo, operations).
+  Safety Net advances run on their own `bridge:*` book in the capital ledger, funded by a capped, approved draw from a
+  crypto pool program (`safety_net_lending`), never from the protection funds.
+* **Decision D6:** the existing order protection tiers in `capital/` are unchanged. Their visible copy already says
+  "protection fund" and "not a licensed insurer" and never calls them insurance; it still uses "premium", "claim" and
+  "cover", which counsel should review before launch.
+* **Decisions D1 to D7:** the branch is built on the defaults in §0 (both marketplace and AutoGig-funded help with a
+  capped grant budget, digital freelancers first, a licensed broker partner, Plus $9.99 and Pro $19.99, a configured
+  protection budget, order protection kept and labelled as a protection fund, "AutoGig" as the name in disclosures). The client
+  can still change any of them.
+* **Still open:** MFA and new-login alerts (§7 security row), partner agreements and counsel sign-off before any switch
+  is turned on.

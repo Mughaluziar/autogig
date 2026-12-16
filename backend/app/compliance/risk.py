@@ -45,6 +45,15 @@ RULES: dict[str, dict] = {
     "provider.operation_returned": {"severity": "high", "title": "Payment returned by the bank"},
     "provider.bad_signature": {"severity": "medium", "title": "Webhook with an invalid signature"},
     "ledger.integrity": {"severity": "critical", "title": "Ledger integrity check failed"},
+    "safety_net.velocity": {"severity": "medium", "title": "Repeated Safety Net applications"},
+    "safety_net.default": {"severity": "high", "title": "Safety Net advance in default"},
+    "assistance.repeat": {"severity": "medium", "title": "Several assistance requests in 12 months"},
+    "assistance.duplicate_document": {"severity": "high", "title": "Assistance document already used in another request"},
+    "insurance.early_claim": {"severity": "medium", "title": "Insurance claim soon after cover started"},
+    "insurance.partner_mismatch": {"severity": "high", "title": "Insurance partner event doesn't match our records"},
+    "identity.alert": {"severity": "high", "title": "Identity monitoring alert"},
+    "protection.ledger_integrity": {"severity": "critical", "title": "Protection fund ledger integrity check failed"},
+    "liquidity.limit": {"severity": "high", "title": "Liquidity facility limit or reserve breached"},
 }
 
 flags = records.collection(

@@ -38,6 +38,10 @@ bids in the freelancer pool, pool/credits.py), never by the browser.
 Account types: the plans are the same for everyone, but a freelancer account uses
 them for bids in the freelancer pool, so the catalog describes them that way, and
 profile slots (agency marketplace profiles) aren't sold to freelancers.
+
+Prices: app/pricing.py is the one place they're set, in integer cents. Plans and packs
+carry `price` (dollars, what clients already read) and `priceCents`; every amount sent
+to Stripe or checked against a Stripe amount is the cents.
 """
 import logging
 import time
@@ -49,7 +53,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, model_validator
 from pymongo import ReturnDocument
 
-from .. import db, repo
+from .. import db, pricing, repo
 from ..auth import current_user
 from ..config import get_settings
 from ..payments import stripe_api, subscriptions
@@ -61,10 +65,13 @@ log = logging.getLogger("autopilot.billing")
 router = APIRouter(tags=["billing"])
 
 CREDIT_PACKS = {
-    "bids": {"label": "10 Job Bids", "field": "bidCredits", "credits": 10, "price": 9.9},
-    "profiles": {"label": "1 Platform Profile", "field": "profileCredits", "credits": 1, "price": 5.99},
+    "bids": {"label": "10 Job Bids", "field": "bidCredits", "credits": 10,
+             "price": pricing.pack_price("bids"), "priceCents": pricing.pack_price_cents("bids")},
+    "profiles": {"label": "1 Platform Profile", "field": "profileCredits", "credits": 1,
+                 "price": pricing.pack_price("profiles"), "priceCents": pricing.pack_price_cents("profiles")},
 }
-PRO_PLAN = {"label": "Pro plan — unlimited bids & profiles", "price": 19.99}
+# The simulated upgrade's purchase label; its price is the Pro plan's (PAID_PLANS["pro"]).
+PRO_UPGRADE_LABEL = "Pro plan — unlimited bids & profiles"
 TRIAL_DAYS = 3
 # What a paid plan adds on top of the free plan. Pro is unlimited (spend_credit
 # skips it); Plus tops up bids every billing period.
@@ -91,8 +98,8 @@ def _is_freelancer(user: dict) -> bool:
 
 def _plans_for(user: dict) -> list[dict]:
     if not _is_freelancer(user):
-        return [{**p, "interval": "month"} for p in SUBSCRIPTION_PLANS]
-    return [{**p, "interval": "month", "features": FREELANCER_FEATURES[p["id"]], "audience": FREELANCER_AUDIENCE[p["id"]]}
+        return [{**p, "interval": pricing.PLAN_INTERVAL} for p in SUBSCRIPTION_PLANS]
+    return [{**p, "interval": pricing.PLAN_INTERVAL, "features": FREELANCER_FEATURES[p["id"]], "audience": FREELANCER_AUDIENCE[p["id"]]}
             for p in SUBSCRIPTION_PLANS]
 
 
@@ -192,7 +199,8 @@ async def checkout_config(user: dict = Depends(current_user)):
         "trialAvailable": not sub.get("trial_used"),
         "plan": billing.get("plan", "free"),
         "plans": _plans_for(user),
-        "packs": [{"id": k, "label": v["label"], "price": v["price"], "credits": v["credits"]} for k, v in CREDIT_PACKS.items()
+        "packs": [{"id": k, "label": v["label"], "price": v["price"], "priceCents": v["priceCents"], "credits": v["credits"]}
+                  for k, v in CREDIT_PACKS.items()
                   if not (_is_freelancer(user) and k in AGENCY_ONLY_PACKS)],
         "subscription": _sub_view(sub),
         "planPage": _plan_page(user),
@@ -234,8 +242,8 @@ async def start_checkout(body: CheckoutBody, user: dict = Depends(current_user))
                                     "You already have a paid plan. Change it from Manage billing.")
             trial = TRIAL_DAYS if not sub.get("trial_used") else 0
             session = await stripe_api.create_subscription_session(
-                settings, amount_cents=int(round(plan["price"] * 100)), name=f"AutoGig {plan['name']}",
-                interval="month", trial_days=trial,
+                settings, amount_cents=plan["priceCents"], name=f"AutoGig {plan['name']}",
+                interval=pricing.PLAN_INTERVAL, trial_days=trial,
                 metadata={**meta, "kind": "plan", "plan": body.plan, "trial_days": trial},
                 success_url=f"{site}/checkout/success?plan={body.plan}&session_id={{CHECKOUT_SESSION_ID}}",
                 cancel_url=f"{site}/checkout?plan={body.plan}&cancelled=1",
@@ -248,7 +256,7 @@ async def start_checkout(body: CheckoutBody, user: dict = Depends(current_user))
             if body.method == "crypto" and not stripe_api.crypto_enabled(settings):
                 raise HTTPException(503, "Crypto payments aren't switched on yet. Pay by card instead.")
             session = await stripe_api.create_checkout_session(
-                settings, amount_cents=int(round(pack["price"] * 100)), name=f"AutoGig · {pack['label']}",
+                settings, amount_cents=pack["priceCents"], name=f"AutoGig · {pack['label']}",
                 method="crypto" if body.method == "crypto" else "card",
                 metadata={**meta, "kind": "pack", "pack": body.pack},
                 success_url=f"{site}/checkout/success?pack={body.pack}",
@@ -312,7 +320,7 @@ async def buy_credits(body: CreditsBody, user: dict = Depends(current_user)):
     pack = CREDIT_PACKS[body.kind]
     purchase = _purchase(pack["label"], pack["price"])
     billing = await repo.record_purchase(user["id"], purchase, add_credits={pack["field"]: pack["credits"]})
-    await repo.log_activity(user["id"], "Operator", f"Added {pack['label']} — ${pack['price']} (simulated checkout)")
+    await repo.log_activity(user["id"], "Operator", f"Added {pack['label']} — {pricing.usd(pack['priceCents'])} (simulated checkout)")
     await send_sale_alert(user["id"], "purchase", f"{pack['label']} (simulated)", pack["price"])
     return {"purchase": purchase, "monetization": billing}
 
@@ -320,10 +328,11 @@ async def buy_credits(body: CreditsBody, user: dict = Depends(current_user)):
 @router.post("/billing/upgrade")
 async def upgrade(user: dict = Depends(current_user)):
     _refuse_simulation()
-    purchase = _purchase(PRO_PLAN["label"], PRO_PLAN["price"], recurring=True)
+    pro = PAID_PLANS["pro"]
+    purchase = _purchase(PRO_UPGRADE_LABEL, pro["price"], recurring=True)
     billing = await repo.record_purchase(user["id"], purchase, plan="pro")
     await repo.log_activity(user["id"], "Operator", "Upgraded to Pro plan (simulated checkout)")
-    await send_sale_alert(user["id"], "upgrade", "Pro plan (simulated)", PRO_PLAN["price"])
+    await send_sale_alert(user["id"], "upgrade", "Pro plan (simulated)", pro["price"])
     return {"purchase": purchase, "monetization": billing}
 
 
@@ -499,7 +508,7 @@ async def _session_completed(session: dict) -> dict:
         if session.get("payment_status") != "paid":
             return {"received": True, "pending": True}
         amount = session.get("amount_total")
-        if session.get("currency") != "usd" or not isinstance(amount, int) or amount < int(round(pack["price"] * 100)):
+        if session.get("currency") != "usd" or not isinstance(amount, int) or amount < pack["priceCents"]:
             log.warning("credit pack session %s: amount %s doesn't cover the pack", session_id, amount)
             return {"received": True}
         if not await subscriptions.claim(user_id, f"cs:{session_id}"):

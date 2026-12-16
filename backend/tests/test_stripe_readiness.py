@@ -226,7 +226,7 @@ def test_events_for_unknown_payments_are_ignored(client, maker, platform_owner, 
 # --------------------------------------------------------------------------- #
 # Credit-pack refunds and failed renewals (billing)
 # --------------------------------------------------------------------------- #
-def pack_paid(user_id, *, pi="pi_pack_1", session="cs_pack_1", amount=990) -> bytes:
+def pack_paid(user_id, *, pi="pi_pack_1", session="cs_pack_1", amount=999) -> bytes:
     return json.dumps({"id": f"evt_{session}", "type": "checkout.session.completed", "data": {"object": {
         "id": session, "object": "checkout.session", "mode": "payment", "payment_status": "paid",
         "amount_total": amount, "currency": "usd", "client_reference_id": user_id, "payment_intent": pi,
@@ -247,20 +247,20 @@ def test_pack_refund_partial_keeps_credits_and_full_takes_back_unused(client, ma
     post_event(client, pack_paid(maker["id"]))
     assert monetization(client, maker)["bidCredits"] == start + 10
 
-    assert post_event(client, charge_refunded("pi_pack_1", 990, 400, meta=pack_meta(maker["id"]))).json()["refunded"] == 400
+    assert post_event(client, charge_refunded("pi_pack_1", 999, 400, meta=pack_meta(maker["id"]))).json()["refunded"] == 400
     mon = monetization(client, maker)
     assert mon["bidCredits"] == start + 10
     assert mon["purchases"][0]["status"] == "Refunded" and mon["purchases"][0]["amount"] == -4.0
     assert "partial" in mon["purchases"][0]["item"]
 
     # No metadata: the recorded pack payment finds the user.
-    full = charge_refunded("pi_pack_1", 990, 990)
-    assert post_event(client, full).json()["refunded"] == 590
+    full = charge_refunded("pi_pack_1", 999, 999)
+    assert post_event(client, full).json()["refunded"] == 599
     mon = monetization(client, maker)
-    assert mon["bidCredits"] == start and mon["purchases"][0]["amount"] == -5.9
+    assert mon["bidCredits"] == start and mon["purchases"][0]["amount"] == -5.99
     assert "10 bid credits removed" in mon["purchases"][0]["item"]
     assert post_event(client, full).json()["duplicate"] is True
-    assert post_event(client, charge_refunded("pi_pack_1", 990, 990, event_id="evt_again")).json()["duplicate"] is True
+    assert post_event(client, charge_refunded("pi_pack_1", 999, 999, event_id="evt_again")).json()["duplicate"] is True
     assert monetization(client, maker)["bidCredits"] == start
     assert len(notifications(client, maker["id"], "Refund issued")) == 2
 
@@ -275,14 +275,14 @@ def test_pack_refund_never_makes_a_balance_negative(client, maker, stripe):
     client.portal.call(lambda: repo.record_purchase(maker["id"], {"id": "po-y", "item": "spent", "amount": 0, "status": "Paid"},
                                                     add_credits={"bidCredits": 3 - balance}))
     assert monetization(client, maker)["bidCredits"] == 3
-    post_event(client, charge_refunded("pi_pack_1", 990, 990, meta=pack_meta(maker["id"])))
+    post_event(client, charge_refunded("pi_pack_1", 999, 999, meta=pack_meta(maker["id"])))
     mon = monetization(client, maker)
     assert mon["bidCredits"] == 0 and "3 bid credits removed" in mon["purchases"][0]["item"]
 
 
 def test_a_refund_for_a_pack_bought_before_payments_were_recorded(client, maker, stripe):
     start = monetization(client, maker)["bidCredits"]
-    assert post_event(client, charge_refunded("pi_old", 990, 990, meta=pack_meta(maker["id"]))).json()["refunded"] == 990
+    assert post_event(client, charge_refunded("pi_old", 999, 999, meta=pack_meta(maker["id"]))).json()["refunded"] == 999
     assert monetization(client, maker)["bidCredits"] == max(0, start - 10)
 
 

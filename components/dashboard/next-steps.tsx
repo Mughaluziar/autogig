@@ -1,10 +1,12 @@
 "use client";
 import * as React from "react";
-import { BadgeCheck, ChevronRight, HandCoins } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, ChevronRight, HandCoins, LifeBuoy } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreditApplyDialog } from "@/components/credit/borrower";
 import { VerificationWizard, type VerifyStep } from "@/components/verification/verification-wizard";
 import { API_URL } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useVerification } from "@/lib/verification";
 
 const FUNDING_STEPS: VerifyStep[] = ["identity", "bank", "income"];
@@ -26,7 +28,8 @@ function useFundingFlow() {
  * Where the member is in setup: the identity step disappears once passed, and credit points at the next real action.
  * Both programs are simulated; nothing here moves money.
  */
-export function NextSteps({ base: _base }: { base: "/dashboard" | "/freelancer" }) {
+export function NextSteps({ base }: { base: "/dashboard" | "/freelancer" }) {
+  const { user } = useAuth();
   const v = useVerification();
   const flow = useFundingFlow();
   if (API_URL && !v.loaded) return null;
@@ -46,6 +49,14 @@ export function NextSteps({ base: _base }: { base: "/dashboard" | "/freelancer" 
             <ChevronRight className="size-3.5 text-muted-foreground" />
           </button>
         ))}
+        {/* Only when the server opens the Protection & Benefits Center to this account (off in production). */}
+        {user?.modules?.protection && (
+          <Link href={`${base}/protection`} data-testid="next-step-protection" className="flex items-center gap-2.5 rounded-lg border p-2.5 hover:border-primary/50">
+            <span className="rounded-md bg-primary/10 p-1.5 text-primary"><LifeBuoy className="size-3.5" /></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">Protection &amp; Benefits</span><span className="block truncate text-xs text-muted-foreground">Insurance, emergency help, savings and free scam checks</span></span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
+          </Link>
+        )}
       </CardContent>
       {flow.modals}
     </Card>
