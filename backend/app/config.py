@@ -415,7 +415,8 @@ class Settings(BaseSettings):
             warnings.append("REQUIRE_EDGE_PROOF is off: direct requests to the API address are still accepted.")
         if not self.owner_email_set:
             warnings.append("OWNER_EMAILS is empty: no account can reach the platform-owner pages.")
-        return warnings
+        from .oauth import config_warnings  # oauth imports this module
+        return warnings + config_warnings(self)
 
     def validate_for_production(self) -> None:
         """Fail fast on settings that would make a production deploy insecure."""

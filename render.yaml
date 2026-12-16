@@ -61,6 +61,27 @@ services:
       # Comma-separated emails that may open the platform-owner pages.
       - key: OWNER_EMAILS
         sync: false
+      # Social sign-in (docs/social-sign-in.md). A provider appears on the login and registration pages once PUBLIC_API_URL
+      # and all of its own values are set; the startup log names anything missing. Use https://autogig.com for
+      # PUBLIC_API_URL: the website proxies /api, so people and the providers only ever see the official domain.
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM

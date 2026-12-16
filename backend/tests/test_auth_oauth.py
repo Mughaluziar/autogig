@@ -299,3 +299,70 @@ def test_apple_id_token_signed_by_another_key_is_rejected(client, providers, mon
 def test_next_survives_the_round_trip_only_when_relative(client, providers, next_path, expected):
     providers.people["c1"] = {"claims": {"sub": "g-7", "email": "n@example.com", "email_verified": True}}
     assert sign_in(client, "google", "c1", next=next_path)["next"] == expected
+
+
+# --- One browser per sign-in -----------------------------------------------------
+@pytest.mark.parametrize("victim_started_their_own", [False, True])
+def test_a_finished_sign_in_link_only_works_in_the_browser_that_started_it(client, providers, victim_started_their_own):
+    """Login CSRF: an attacker completes their own sign-in and sends the victim the resulting link."""
+    providers.people["c1"] = {"claims": {"sub": "g-1", "email": "attacker@example.com", "email_verified": True}}
+    _, q = start(client, "google", role="freelancer")
+    _, params = finish(client, "google", q["state"], "c1")
+
+    client.cookies.clear()                                                  # the victim's browser
+    if victim_started_their_own:
+        start(client, "google", role="freelancer")
+    res = client.post("/api/auth/oauth/exchange", json={"code": params["code"]})
+    assert res.status_code == 400 and "expired" in res.json()["detail"]
+
+
+def test_sign_ins_started_in_two_tabs_can_both_finish(client, providers):
+    providers.people["c1"] = {"claims": {"sub": "g-1", "email": "tabs@example.com", "email_verified": True}}
+    _, first = start(client, "google", role="admin")
+    _, second = start(client, "google", role="admin")
+    for q in (first, second):
+        _, params = finish(client, "google", q["state"], "c1")
+        assert client.post("/api/auth/oauth/exchange", json={"code": params["code"]}).status_code == 200
+
+
+def test_the_browser_cookie_is_locked_down(client, providers):
+    plain = client.get("/api/auth/oauth/google/start", follow_redirects=False).headers["set-cookie"]
+    for attribute in ("HttpOnly", "SameSite=lax", "Path=/api/auth/oauth", "Max-Age=720"):
+        assert attribute in plain
+    assert "Secure" not in plain                                            # local http development
+    https = client.get("/api/auth/oauth/google/start", headers={"X-Forwarded-Proto": "https"}, follow_redirects=False)
+    assert "Secure" in https.headers["set-cookie"]
+
+
+# --- Signing in vs registering ------------------------------------------------------
+@pytest.mark.parametrize("provider,claims", [
+    ("google", {"sub": "g-9", "email": "new@example.com", "email_verified": True}),
+    ("microsoft", {"oid": "ms-9", "tid": oauth.MS_CONSUMER_TENANT, "email": "new@example.com"}),
+    ("apple", {"sub": "a-9", "email": "new@example.com", "email_verified": "true"}),
+])
+def test_login_intent_never_creates_an_account_but_registration_does(client, providers, provider, claims):
+    providers.people["c1"] = {"claims": claims}
+
+    def attempt(**params):
+        _, q = start(client, provider, **params)
+        providers.apple_nonce = q.get("nonce")
+        return finish(client, provider, q["state"], "c1")
+
+    url, params = attempt(role="admin", intent="login")
+    assert url.path == "/login" and params == {"oauth_error": "no_account"}
+    assert run(client, db.find_user, "new@example.com") is None
+
+    url, params = attempt(role="freelancer", intent="signup")               # the registration page
+    made = client.post("/api/auth/oauth/exchange", json={"code": params["code"]}).json()
+    assert made["newAccount"] is True and made["user"]["role"] == "freelancer"
+
+    url, params = attempt(role="admin", intent="login")                     # now the login page knows them
+    again = client.post("/api/auth/oauth/exchange", json={"code": params["code"]}).json()
+    assert again["newAccount"] is False and again["user"]["id"] == made["user"]["id"] and again["user"]["role"] == "freelancer"
+
+
+def test_login_intent_still_links_a_verified_email_to_an_existing_account(client, providers):
+    existing = signup(client, email="pw@example.com", role="freelancer")
+    providers.people["c1"] = {"claims": {"sub": "g-7", "email": "pw@example.com", "email_verified": True}}
+    data = sign_in(client, "google", "c1", intent="login")
+    assert data["newAccount"] is False and data["user"]["id"] == existing["user"]["id"]
