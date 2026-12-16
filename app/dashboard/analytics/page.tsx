@@ -69,7 +69,7 @@ export default function AnalyticsPage() {
 
             <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               <ChartCard title="Agent activity" subtitle="Runs by agent (dry runs excluded)">
-                {a.runs ? <RankedBars rows={a.byAgent} /> : <EmptyChart text="Agent activity will show here once Agent Fleet is available (coming soon)." />}
+                {a.runs ? <RankedBars rows={a.byAgent} /> : <EmptyChart text="Run an agent in Agent Fleet and its activity shows here." />}
               </ChartCard>
               <ChartCard title="Orders by platform" subtitle={src.ordersAvailable ? "Orders detected on your connected accounts" : "Connect accounts to track orders"}>
                 {ord.total ? (

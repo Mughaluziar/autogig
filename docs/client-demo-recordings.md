@@ -47,9 +47,9 @@ Password for every account: `Demo-Synthetic-Pass-2026`. `*.example.test` address
 
 | Account | Login as | Prepared state | Used in |
 |---|---|---|---|
-| `hana.agency@demo.example.test` (Hana Park, **Harbor Digital**) | Agency | One awarded contract with Leo ("Brand refresh for a neighbourhood bakery"); 3 forwarded marketplace messages (Upwork, Fiverr, Freelancer.com); the default fleet of 5 starter agents | Videos 1, 2, 3 |
+| `hana.agency@demo.example.test` (Hana Park, **Harbor Digital**) | Agency | Contracts with Leo (bakery brand refresh in progress, one paid, one awaiting review), a short conversation with him; 3 forwarded marketplace messages (Upwork, Fiverr, Freelancer.com); the default fleet of 5 starter agents | Videos 1, 2, 3 |
 | `maya.freelancer@demo.example.test` (Maya Lopez) | Freelancer | Clean account, no bids | Video 1 |
-| `leo.freelancer@demo.example.test` (Leo Chen) | Freelancer | Holds the bakery contract | Video 2 |
+| `leo.freelancer@demo.example.test` (Leo Chen) | Freelancer | Bakery contract, one paid job, one awaiting review, one open bid, a conversation with the agency | Video 2 |
 
 ## What is live, what is simulated (say this in each video)
 

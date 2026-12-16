@@ -174,7 +174,7 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <SocialSignIn role={role} next={next} position="below" />
+      <SocialSignIn role={role} next={next} intent="login" position="below" />
 
       <p className="mt-5 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}

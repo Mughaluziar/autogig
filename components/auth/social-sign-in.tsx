@@ -28,6 +28,7 @@ export const OAUTH_ERRORS: Record<string, string> = {
   unreachable: "We couldn't reach the provider. Try again in a moment.",
   no_email: "The provider didn't share an email address. Use another option or sign up with email.",
   email_conflict: "An account with that email already exists, and this provider couldn't confirm you own the address. Sign in with your password instead.",
+  no_account: "There's no AutoGig account for that sign-in yet. Choose Sign up to create one.",
   retired: "Client accounts have been retired. To pay an invoice, use the pay link you were sent.",
   server_error: "Something went wrong on our side. Try again.",
 };
@@ -72,10 +73,12 @@ export function EmailUnavailableNotice({ feature, children }: { feature: "signup
  * rest appear disabled so it's clear what can be switched on.
  */
 export function SocialSignIn({
-  role, next, label = "Continue with", position = "below",
+  role, next, intent = "signup", label = "Continue with", position = "below",
 }: {
   role?: Role;
   next?: string;
+  /** "login" never creates an account (newer APIs; older ones ignore it). */
+  intent?: "login" | "signup";
   label?: string;
   /** "above" the email form (divider after the buttons) or "below" it. */
   position?: "above" | "below";
@@ -97,11 +100,10 @@ export function SocialSignIn({
   const anyOff = shown.some((p) => !p.configured);
 
   const href = (id: string) => {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ intent });
     if (role) params.set("role", role);
     if (next) params.set("next", next);
-    const q = params.toString();
-    return `/api/auth/oauth/${id}/start${q ? `?${q}` : ""}`;
+    return `/api/auth/oauth/${id}/start?${params}`;
   };
 
   const divider = (text: string) => (

@@ -22,7 +22,7 @@ export default function ActivityAnalyticsPage() {
             </StatGroup>
 
             <ChartCard title="Agent runs over time" subtitle="Dry runs excluded" table={{ columns: ["Period", "Runs"], rows: a.series.map((r) => [r.label, r.value]) }}>
-              {a.runs ? <TrendArea id="runs" data={a.series} name="runs" height={260} /> : <EmptyChart text="Agent activity will show here once Agent Fleet is available (coming soon)." />}
+              {a.runs ? <TrendArea id="runs" data={a.series} name="runs" height={260} /> : <EmptyChart text="Run an agent in Agent Fleet and its activity shows here." />}
             </ChartCard>
 
             <div className="grid gap-6 lg:grid-cols-3">
