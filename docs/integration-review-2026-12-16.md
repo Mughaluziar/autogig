@@ -24,6 +24,11 @@ was a read of the router, gating, consent, partner, event, storage and funding c
 code, backed by the full test suite. It was not a line-by-line security audit; the insurance, assistance, savings,
 ledger and liquidity services were not read in full.
 
+The MongoDB CI job (which PR #10 had skipped) found one real defect: simultaneous approvals could overspend the
+monthly assistance budget. Fixed. Two limits of the same kind are still checked outside the ledger write and should be
+fixed before the module is switched on: the liquidity facility's draw limits (`protection/liquidity.py`) and the
+sponsored-program monthly budget when two job runs overlap (`protection/sponsored.py`).
+
 Zubaid's branch: nothing needed. Its layouts, inline verification and prices are covered here; its smaller AutoBot
 button is already matched by the current compact one.
 

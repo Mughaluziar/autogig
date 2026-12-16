@@ -109,6 +109,14 @@ def test_identity_monitoring_is_a_paid_benefit_and_partner_alerts_arrive_signed(
 
 # ------------------------------------------------------------------------------------------------------- ledger
 def test_protection_ledger_keeps_funds_apart_balanced_idempotent_and_tamper_evident(client):
+    from app import db
+
+    async def tamper():                                   # edit a stored entry, wherever this run keeps them
+        if not db.enabled():
+            pledger._mem_journal[0]["lines"][0]["amount"] = 999
+        else:
+            await db._get_db()[pledger.JOURNAL].update_one({"_id": 1}, {"$set": {"lines.0.amount": 999}})
+
     async def go():
         with pytest.raises(LedgerRejected):
             await pledger.post("assistance", "x", [line("assistance:cash", 100), line("premiums:trust_cash", -100)], memo="cross-fund")
@@ -124,7 +132,7 @@ def test_protection_ledger_keeps_funds_apart_balanced_idempotent_and_tamper_evid
         assert a["seq"] == b["seq"]
         await pledger.post("operations", "fund", [line("operations:cash", 50), line("operations:funding", -50)], memo="g")
         assert (await pledger.verify())["ok"]
-        pledger._mem_journal[0]["lines"][0]["amount"] = 999           # edit a stored entry
+        await tamper()
         return await pledger.verify()
     check = run(client, go)
     assert not check["ok"] and check["problems"]

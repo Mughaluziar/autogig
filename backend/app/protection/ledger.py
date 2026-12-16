@@ -21,7 +21,8 @@ survives MongoDB's millisecond datetime truncation.
 Funds and their accounts (debit positive)
   premiums    premiums:trust_cash                   premiums collected for carriers (agency-bill partners only)
               premiums:payable:<partner>            owed to the carrier until remitted
-  assistance  assistance:cash                       the program's approved, unspent budget
+  assistance  assistance:month:<YYYY-MM>            grants approved that month (budget counter; offset by month_offset)
+              assistance:cash                       the program's approved, unspent budget
               assistance:funding                    budget allocations approved by finance (credit)
               assistance:reserved                   approved grants not yet paid
               assistance:grants_paid                grants paid out (expense)

@@ -256,17 +256,20 @@ async def _approve(approval: dict, actor: dict) -> None:
         program = await _program()
         month = _month()
         amount = app["amount_cents"]
-        granted = sum(a["amount_cents"] for a in await store.assistance_applications.find({"approved_month": month}, limit=5000)
-                      if a["status"] in ("approved", "paying", "paid") and a["id"] != app["id"])
+        used = f"assistance:month:{month}"     # this month's approved grants, so the budget is checked with the money
 
         def within_budget(after: dict) -> None:
             if ledger.balance(after, CASH) < 0:
                 raise ledger.LedgerRejected("The assistance fund doesn't have enough money right now.")
-            if granted + amount > program["monthly_budget_cents"]:
+            if ledger.balance(after, used) > program["monthly_budget_cents"]:
                 raise ledger.LedgerRejected("This month's assistance budget is used up.")
 
         try:
-            await ledger.post("assistance", "assistance_reserved", [ledger.line(RESERVED, amount), ledger.line(CASH, -amount)],
+            # The month lines are written by the same serialised ledger entry as the reservation: approvals arriving
+            # together can't each see an unused budget.
+            await ledger.post("assistance", "assistance_reserved",
+                              [ledger.line(RESERVED, amount), ledger.line(CASH, -amount),
+                               ledger.line(used, amount), ledger.line("assistance:month_offset", -amount)],
                               memo=f"{app['kind_label']} grant approved", refs={"application_id": app["id"], "user_id": app["user_id"]},
                               idem=f"assistance:reserve:{app['id']}", check=within_budget)
         except ledger.LedgerRejected as exc:
