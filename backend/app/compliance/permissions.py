@@ -17,9 +17,14 @@ PERMISSIONS = {
     "compliance.view": "See the compliance dashboard: verification statuses, risk flags, approvals, disputes, audit log.",
     "compliance.review": "Decide verification reviews, triage risk flags and work disputes.",
     "compliance.approve": "Approve or reject early payments, claim payouts, dispute payouts, large crypto-pool "
-                          "withdrawals and investor payouts.",
+                          "withdrawals, investor payouts, Safety Net advances, assistance grants, liquidity allocations "
+                          "and sponsored coverage programs.",
     "finance.configure": "Propose and approve protection fees, advance terms and approval thresholds.",
     "audit.export": "Export the audit log and verify its hash chain.",
+    "protection.view": "See the Protection & Benefits Center operations: partners, enrollments, claims, assistance, "
+                       "fund ledgers, commissions, liquidity and reconciliation.",
+    "protection.manage": "Run Protection & Benefits operations: partner status, sponsored programs, assistance budget, "
+                         "commission remittance, liquidity requests and simulated partner events.",
     "staff.manage": "Grant and remove staff roles (platform owners only).",
 }
 
@@ -29,7 +34,8 @@ STAFF_ROLES: dict[str, dict] = {
     "compliance_officer": {"label": "Compliance officer",
                            "permissions": {"compliance.view", "compliance.review", "compliance.approve", "audit.export"}},
     "finance_admin": {"label": "Finance admin", "permissions": {"compliance.view", "finance.configure"}},
-    "auditor": {"label": "Auditor (read-only)", "permissions": {"compliance.view", "audit.export"}},
+    "auditor": {"label": "Auditor (read-only)", "permissions": {"compliance.view", "audit.export", "protection.view"}},
+    "benefits_admin": {"label": "Benefits operations", "permissions": {"compliance.view", "protection.view", "protection.manage"}},
 }
 
 OWNER_ONLY = {"staff.manage"}

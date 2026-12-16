@@ -222,3 +222,23 @@ async def count_unread(thread_id: str, after_seq: int, reader_id: str) -> int:
                    and isinstance(d.get("seq"), int) and d["seq"] > after_seq and d.get("sender_id") != reader_id)
     return await db._get_db().pool_messages.count_documents(
         {"thread_id": thread_id, "seq": {"$gt": after_seq}, "sender_id": {"$ne": reader_id}})
+
+
+async def count_unread_by_thread(markers: dict[str, int], reader_id: str) -> dict[str, int]:
+    """`count_unread` for many threads in one query: {thread id: read marker} -> {thread id: unread}. Threads with
+    nothing unread are left out."""
+    if not markers:
+        return {}
+    if not db.enabled():
+        counts: dict[str, int] = {}
+        for d in _mem["messages"].values():
+            marker = markers.get(d["thread_id"])
+            if marker is not None and isinstance(d.get("seq"), int) and d["seq"] > marker and d.get("sender_id") != reader_id:
+                counts[d["thread_id"]] = counts.get(d["thread_id"], 0) + 1
+        return counts
+    pipeline = [
+        {"$match": {"$or": [{"thread_id": tid, "seq": {"$gt": seq}} for tid, seq in markers.items()],
+                    "sender_id": {"$ne": reader_id}}},
+        {"$group": {"_id": "$thread_id", "n": {"$sum": 1}}},
+    ]
+    return {row["_id"]: row["n"] async for row in db._get_db().pool_messages.aggregate(pipeline)}

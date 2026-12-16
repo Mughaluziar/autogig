@@ -28,9 +28,12 @@ export const OAUTH_ERRORS: Record<string, string> = {
   unreachable: "We couldn't reach the provider. Try again in a moment.",
   no_email: "The provider didn't share an email address. Use another option or sign up with email.",
   email_conflict: "An account with that email already exists, and this provider couldn't confirm you own the address. Sign in with your password instead.",
+  no_account: "There's no AutoGig account for that sign-in yet. Choose Sign up to create one.",
   retired: "Client accounts have been retired. To pay an invoice, use the pay link you were sent.",
   server_error: "Something went wrong on our side. Try again.",
 };
+
+const ALWAYS_LISTED = ["google", "apple", "microsoft"];
 
 let cache: Promise<ProvidersResponse | null> | null = null;
 function loadProviders() {
@@ -67,15 +70,16 @@ export function EmailUnavailableNotice({ feature, children }: { feature: "signup
 
 /**
  * Google / Apple / GitHub / Microsoft buttons. Each is a plain link to the
- * backend, which runs the OAuth flow and returns to /auth/callback. Only
- * providers configured on the server are offered; outside production the
- * rest appear disabled so it's clear what can be switched on.
+ * backend, which runs the OAuth flow and returns to /auth/callback. A provider
+ * without credentials on the server is shown disabled, never as a working link.
  */
 export function SocialSignIn({
-  role, next, label = "Continue with", position = "below",
+  role, next, intent = "signup", label = "Continue with", position = "below",
 }: {
   role?: Role;
   next?: string;
+  /** "login" never creates an account (newer APIs; older ones ignore it). */
+  intent?: "login" | "signup";
   label?: string;
   /** "above" the email form (divider after the buttons) or "below" it. */
   position?: "above" | "below";
@@ -92,16 +96,16 @@ export function SocialSignIn({
   }, []);
 
   if (!data) return null;
-  const shown = data.providers.filter((p) => p.configured || data.showUnconfigured);
+  // Google, Apple and Microsoft are always listed; until the server has their credentials they are inert and say so.
+  const shown = data.providers.filter((p) => p.configured || data.showUnconfigured || ALWAYS_LISTED.includes(p.id));
   if (shown.length === 0) return null;
   const anyOff = shown.some((p) => !p.configured);
 
   const href = (id: string) => {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ intent });
     if (role) params.set("role", role);
     if (next) params.set("next", next);
-    const q = params.toString();
-    return `/api/auth/oauth/${id}/start${q ? `?${q}` : ""}`;
+    return `/api/auth/oauth/${id}/start?${params}`;
   };
 
   const divider = (text: string) => (
@@ -121,7 +125,7 @@ export function SocialSignIn({
           const inner = (
             <>
               {Mark && <Mark className="size-[18px] shrink-0" />}
-              <span className="truncate">{label} {p.name}</span>
+              <span className="truncate"><span className="sr-only">{label} </span>{p.name}</span>
             </>
           );
           const base = "flex h-11 items-center justify-center gap-2.5 rounded-lg border border-input bg-background px-3 text-sm font-medium transition-colors";
@@ -130,7 +134,7 @@ export function SocialSignIn({
               {inner}
             </a>
           ) : (
-            <span key={p.id} aria-disabled="true" title={`${p.name} sign-in isn't configured on this server`}
+            <span key={p.id} aria-disabled="true" title={`${p.name} sign-in isn't available yet`}
               className={cn(base, "cursor-not-allowed opacity-45")}>
               {inner}
             </span>
@@ -139,7 +143,7 @@ export function SocialSignIn({
       </div>
       {anyOff && (
         <p className="mt-2 text-center text-xs text-muted-foreground">
-          Greyed-out options aren&apos;t configured on this server yet (shown outside production only).
+          Greyed-out options are not available yet. Use your email for now.
         </p>
       )}
       {position === "above" && divider("or use your email")}

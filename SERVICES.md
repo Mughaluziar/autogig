@@ -44,7 +44,7 @@
 
 | # | Service | What it's for | Cost | How to buy |
 |---|---|---|---|---|
-| 1 | **Stripe** | Real payments — charge users for bid top-ups ($9.90), extra profiles ($5.99) and Pro subscriptions ($19.99/mo). Needed for Issue 3 to take real money. | Free to join; ~2.9% + $0.30 per sale | stripe.com → "Start now" |
+| 1 | **Stripe** | Real payments — charge users for bid top-ups ($9.99), extra profiles ($5.99) and Pro subscriptions ($19.99/mo). Needed for Issue 3 to take real money. | Free to join; ~2.9% + $0.30 per sale | stripe.com → "Start now" |
 | 2 | **Custom domain** | `yourbrand.com` instead of autopilotv2.vercel.app — instant credibility with enterprise clients. | ~$10–15/**year** | Namecheap / Cloudflare → then add domain in Vercel |
 | 3 | **Groq API** ✅ *already connected* | The AI brain — proposals & outreach are already written by Groq's `gpt-oss-120b` model. Free key is in use; paid only if we exceed free limits (~14k req/day free). | **Free** → ~$10–30/mo at scale | console.groq.com |
 | 4 | **Render upgrade ($7/mo)** | Removes "sleep" — free Render pauses after 15 min idle (first click takes ~30s to wake). | $7/mo | Render dashboard → upgrade plan |

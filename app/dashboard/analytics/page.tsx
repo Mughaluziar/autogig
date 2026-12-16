@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowRight, Briefcase, Radar, Wallet } from "lucide-react";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { AnalyticsFrame } from "@/components/analytics/frame";
 import {
   ChartCard, EmptyChart, Funnel, IncomeExpenseBars, RankedBars, TrendArea, money,
@@ -26,14 +26,14 @@ export default function AnalyticsPage() {
           <div className="space-y-6">
             {nothing && <GettingStarted />}
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <StatGroup>
               <StatCard label="Income" value={money(m.income)} trend={change(m.income, m.prevIncome)} hint={prevLabel || "recorded payments"} href="/dashboard/analytics/earnings" />
               <StatCard label="Net profit" value={money(m.net)} trend={change(m.net, m.prevNet)} hint={`${money(m.expense)} expenses`} href="/dashboard/analytics/earnings" />
               <StatCard label="Waiting to be paid" value={money(m.outstanding)} hint={m.overdue ? `${money(m.overdue)} overdue` : "nothing overdue"} href="/dashboard/money" />
               <StatCard label="Applications sent" value={String(p.applied)} trend={change(p.applied, p.prevApplied)} hint={`${p.tracked} tracked`} href="/dashboard/analytics/pipeline" />
               <StatCard label="Win rate" value={p.winRate === null ? "—" : `${p.winRate}%`} hint={`${p.won} won of ${p.applied}`} href="/dashboard/analytics/pipeline" />
               <StatCard label="Agent runs" value={String(a.runs)} hint={a.successRate === null ? "no finished runs" : `${a.successRate}% succeeded`} href="/dashboard/analytics/activity" />
-            </div>
+            </StatGroup>
 
             <div className="grid gap-6 lg:grid-cols-3">
               <ChartCard
@@ -69,7 +69,7 @@ export default function AnalyticsPage() {
 
             <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               <ChartCard title="Agent activity" subtitle="Runs by agent (dry runs excluded)">
-                {a.runs ? <RankedBars rows={a.byAgent} /> : <EmptyChart text="Agent activity will show here once Agent Fleet is available (coming soon)." />}
+                {a.runs ? <RankedBars rows={a.byAgent} /> : <EmptyChart text="Run an agent in Agent Fleet and its activity shows here." />}
               </ChartCard>
               <ChartCard title="Orders by platform" subtitle={src.ordersAvailable ? "Orders detected on your connected accounts" : "Connect accounts to track orders"}>
                 {ord.total ? (

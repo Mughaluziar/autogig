@@ -29,7 +29,8 @@ from ..records import Unique
 from . import audit
 from .permissions import has
 
-KINDS = ("advance", "claim_payout", "dispute_payout", "fee_config", "pool_withdrawal", "pool_payout")
+KINDS = ("advance", "claim_payout", "dispute_payout", "fee_config", "pool_withdrawal", "pool_payout",
+         "income_bridge", "assistance_grant", "liquidity_allocation", "sponsored_program")
 OPEN = ("pending", "approved")
 
 approvals = records.collection(

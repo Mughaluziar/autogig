@@ -519,12 +519,63 @@ await guard("messages", "freelancer and agency talk about the contract (UI)", as
 await guard("billing", "freelancer billing and bid credits", async () => {
   const p = pages.bob;
   await p.goto("/freelancer/billing", { waitUntil: "networkidle" }); await p.waitForTimeout(600);
+  await p.getByRole("tab", { name: "Plans" }).click(); await p.waitForTimeout(300);
   const t = await text(p);
-  check("billing", "Billing & Plan shows the current plan, bids left and the freelancer plans", /Current plan/.test(t) && /left/.test(t) && /Unlimited spec bids/.test(t), t.slice(0, 200));
+  check("billing", "Billing & Plan shows the current plan, bids left and the freelancer plans", /Current plan/.test(t) && /Unlimited spec bids/.test(t), t.slice(0, 200));
+  await p.getByRole("tab", { name: "Usage" }).click(); await p.waitForTimeout(300);
+  check("billing", "the Usage tab shows bids left", /left/.test(await text(p)));
   const c = (await api(ctxs.bob, "GET", "/api/pool/bid-credits")).body;
   check("billing", "each spec Bob bid on used one credit from the 10 included", c.enabled && c.used.length >= 1 && c.left === 10 - c.used.filter((u) => u.credit === "spent").length, JSON.stringify(c).slice(0, 200));
   const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
   check("billing", "a freelancer is offered bid packs only (no agency profile slots)", cfg.packs.map((x) => x.id).join() === "bids" && cfg.planPage === "/freelancer/billing");
+});
+
+await guard("billing", "verification and project credit open in place", async () => {
+  const p = pages.bob;
+  await p.goto("/freelancer/earnings", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
+  await p.getByRole("button", { name: /Verify your identity/ }).first().click();
+  await p.getByRole("button", { name: /1\. Identity/ }).waitFor();
+  check("billing", "Verify your identity opens a wizard dialog on Earnings without leaving the page", new URL(p.url()).pathname === "/freelancer/earnings");
+  await p.getByRole("button", { name: /1\. Identity/ }).click();
+  check("billing", "the wizard's identity step shows the full-legal-name form", await p.getByLabel("Full legal name").count() === 1);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await p.getByRole("button", { name: /Project credit/ }).first().click();
+  await p.getByText("Request project credit").waitFor();
+  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity first/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
+  await p.keyboard.press("Escape");
+  const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
+  await p.goto("/checkout?plan=pro", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
+  check("billing", "the checkout simulation control appears only when the server says simulation is allowed", (await p.getByTestId("dev-simulation").count()) === (cfg.simulated && !cfg.live ? 1 : 0), JSON.stringify({ simulated: cfg.simulated, live: cfg.live }));
+});
+
+await guard("demo", "messages popup, sign-in buttons and saving before a reload", async () => {
+  const owner = pages.agency;
+  await owner.goto("/dashboard/money/transactions", { waitUntil: "networkidle" }); await owner.waitForTimeout(800);
+  await owner.getByRole("button", { name: /Record income|Income received/ }).first().click();
+  await owner.fill("#t-amt", "1234"); await owner.fill("#t-party", "Reload Check");
+  await owner.getByRole("button", { name: "Save", exact: true }).click();
+  await owner.reload({ waitUntil: "networkidle" }); await owner.waitForTimeout(1500);
+  check("demo", "a change saved just before a reload is still there", /Reload Check/.test(await text(owner)));
+  await owner.getByTestId("messages-popup-button").click();
+  const all = await owner.getByTestId("messages-popup").getByRole("link", { name: "Open all" }).getAttribute("href");
+  check("demo", "the agency popup opens its freelancer messages", all === "/dashboard/pool?tab=messages", all);
+  const p = pages.bob;
+  await p.goto("/freelancer", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
+  const fab = p.getByTestId("messages-popup-button");
+  await fab.click();
+  const panel = p.getByTestId("messages-popup");
+  await panel.waitFor({ timeout: 5000 });
+  const boxes = { messages: await fab.boundingBox(), bot: await p.getByRole("button", { name: /AutoBot/ }).last().boundingBox() };
+  check("demo", "the Messages popup opens without leaving the page, on the opposite side from AutoBot",
+    new URL(p.url()).pathname === "/freelancer" && boxes.messages.x < 400 && boxes.bot.x > 800, JSON.stringify(boxes));
+  const anon = await newCtx(); const a = await newPage(anon);
+  for (const path of ["/login", "/signup/freelancer"]) {
+    await a.goto(path, { waitUntil: "networkidle" }); await a.waitForTimeout(500);
+    const body = await text(a);
+    check("demo", `${path}: Google, Apple and Microsoft are shown as not available yet, with no working link`,
+      ["Google", "Apple", "Microsoft"].every((n) => body.includes(n)) && /not available yet/i.test(body) && (await a.locator('a[href*="/oauth/"]').count()) === 0);
+  }
+  await anon.close();
 });
 
 await guard("roles", "privacy and permissions", async () => {
@@ -649,13 +700,19 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   check("demo", "topbar page search opens a permitted navigation destination", new URL(ag.url()).pathname === "/dashboard/job-radar");
   await ag.goto("/dashboard/command", { waitUntil: "networkidle" });
   const cc = await text(ag);
-  check("demo", "Command Center has no win-rate, margin or percentage-trend statistics", !/win rate|live margin|\+\d+(\.\d)?%/i.test(cc), cc.slice(0, 200));
+  // Real revenue, margin and trends are allowed; invented statistics (win rate, agent counts, "Run cycle") are not.
+  check("demo", "Command Center shows no fabricated statistics (win rate, active agents, agent runs)", !/win rate|active agents|agents running|run (acquisition )?cycle/i.test(cc), cc.slice(0, 200));
+  const earn = await ag.evaluate(async () => (await fetch("/api/pool/earnings", { credentials: "include" })).json().catch(() => null));
+  const owedShown = (cc.match(/\$([\d,]+(?:\.\d+)?) owed to freelancers/) || [])[1];
+  const owedApi = earn && typeof earn.owed === "number" ? earn.owed : 0;
+  check("demo", "Command Center owed-to-freelancers figure equals the server's earnings summary", owedShown !== undefined && Number(owedShown.replace(/,/g, "")) === owedApi, `${owedShown} vs ${owedApi}`);
+  check("demo", "a new account's Revenue (MTD) is $0 with no trend badge and the chart shows its empty state", /Revenue \(MTD\)\s*\$0(?!\.?\d)/i.test(cc) && !/\+\d+%/.test(cc) && /No income recorded yet/i.test(cc), cc.slice(0, 200));
   const specsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/specs")).body;
   const contractsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/contracts")).body;
   const tile = async (label) => (await ag.locator("dl > *", { hasText: new RegExp(`^\\s*${label}`, "i") }).first().innerText()).replace(/\s+/g, " ");
   const openN = specsApi.filter((x) => x.status === "open").length;
   const activeN = contractsApi.filter((x) => x.status === "active").length;
-  check("demo", "Command Center 'Open specs' equals the API", new RegExp(`Open specs ${openN}\\b`, "i").test(await tile("Open specs")), await tile("Open specs"));
+  check("demo", "Command Center shows the API's open-spec count under Active contracts", new RegExp(`${openN} open specs? `, "i").test(await tile("Active contracts")), await tile("Active contracts"));
   check("demo", "Command Center 'Active contracts' equals the API", new RegExp(`Active contracts ${activeN}\\b`, "i").test(await tile("Active contracts")), await tile("Active contracts"));
   await ag.getByRole("tab", { name: /Activity/ }).click(); await ag.waitForTimeout(400);
   const activity = await text(ag);

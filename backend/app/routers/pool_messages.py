@@ -48,13 +48,14 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 # --------------------------------------------------------------------------- #
 # Who is asking, and which side of a thread that makes them
 # --------------------------------------------------------------------------- #
+SIDES = {"freelancer": "freelancer", "admin": "owner"}
+
+
 async def participant(user: dict = Depends(current_user)) -> dict:
     """The caller plus their side of a thread: "owner" (the agency that posted the spec) or "freelancer"."""
-    if user["role"] == "freelancer":
-        return {**user, "side": "freelancer"}
-    if user["role"] == "admin":
-        return {**user, "side": "owner"}
-    raise HTTPException(403, "Messages are between freelancers and agencies.")
+    if user["role"] not in SIDES:
+        raise HTTPException(403, "Messages are between freelancers and agencies.")
+    return {**user, "side": SIDES[user["role"]]}
 
 
 def _other(side: str) -> str:
@@ -120,6 +121,13 @@ async def _unread(thread: dict, me: dict) -> int:
     return await store.count_unread(thread["id"], read, me["id"])
 
 
+async def unread_by_thread(threads: list[dict], me: dict) -> dict[str, int]:
+    """`_unread` for a whole list in one query; threads with nothing unread are left out."""
+    read = {t["id"]: int(t.get(f"{me['side']}_read_seq") or 0) for t in threads}
+    return await store.count_unread_by_thread(
+        {t["id"]: read[t["id"]] for t in threads if int(t.get("seq") or 0) > read[t["id"]]}, me["id"])
+
+
 def thread_out(thread: dict, me: dict, unread: int) -> dict:
     side, other = me["side"], _other(me["side"])
     return {
@@ -182,18 +190,14 @@ async def list_threads(me: dict = Depends(participant)):
     rows = await store.find("threads", {f"{me['side']}_id": me["id"]})
     rows = [await _repair_preview(row) for row in rows]
     rows.sort(key=lambda t: t.get("activity_at") or "", reverse=True)
-    return [thread_out(t, me, await _unread(t, me)) for t in rows[:200]]
+    unread = await unread_by_thread(rows[:200], me)
+    return [thread_out(t, me, unread.get(t["id"], 0)) for t in rows[:200]]
 
 
 @router.get("/pool/threads/unread")
 async def unread_total(me: dict = Depends(participant)):
-    total = threads = 0
-    for thread in await store.find("threads", {f"{me['side']}_id": me["id"]}):
-        n = await _unread(thread, me)
-        if n:
-            total += n
-            threads += 1
-    return {"unread": total, "threads": threads}
+    counts = await unread_by_thread(await store.find("threads", {f"{me['side']}_id": me["id"]}), me)
+    return {"unread": sum(counts.values()), "threads": len(counts)}
 
 
 @router.get("/pool/threads/options")

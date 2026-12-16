@@ -96,7 +96,10 @@ CATALOGUE: tuple[dict, ...] = (
         "summary": "Funds early payments to identity-verified freelancers against fixed-price orders the marketplace's "
                    "own API has verified, repaid within 30 days.",
         "programs": {"early_payments": "Early payments on verified orders",
-                     "protection_backstop": "Protection fund backstop"},
+                     "protection_backstop": "Protection fund backstop",
+                     # Capital lent to the Safety Net advance book through its liquidity facility (protection/liquidity.py),
+                     # which enforces exposure limits and reserves. Only that module deploys or settles this program.
+                     "safety_net_lending": "Safety Net advance facility"},
         "risk": "moderate",
         "min_deposit_cents": 100_00, "max_deposit_cents": 250_000_00,
         "notice_hours": 0, "approval_over_cents": 10_000_00, "dual_over_cents": 50_000_00,
@@ -972,8 +975,12 @@ approvals.register("pool_payout", approvals.Handler(permission="compliance.appro
 
 
 # -------------------------------------------------------------------------------------------- operator: allocations
-async def deploy(actor: dict, slug: str, amount_cents: int, program: str, note: str = "") -> dict:
-    """Record liquid USDC going out into one of the pool's programs."""
+async def deploy(actor: dict, slug: str, amount_cents: int, program: str, note: str = "", *,
+                 extra_lines: list | None = None, check_after=None) -> dict:
+    """Record liquid USDC going out into one of the pool's programs.
+
+    A caller with its own book and limits passes them here: `extra_lines` land in the same ledger entry and
+    `check_after(balances)` runs inside the serialised write, so draws arriving together can't both fit under a limit."""
     pool = await get_pool(slug)
     if program not in pool["programs"]:
         raise CapitalError("Choose one of this pool's programs.")
@@ -987,10 +994,12 @@ async def deploy(actor: dict, slug: str, amount_cents: int, program: str, note: 
     def check(after: dict) -> None:
         if liquid_cents(after, slug) < 0:
             raise LedgerRejected("Only liquid USDC can be deployed: cash a declared payout doesn't already own.")
+        if check_after:
+            check_after(after)
 
     try:
         entry = await ledger.post("cpool_deploy", [line(acct(slug, "cash"), -amount_cents),
-                                                   line(acct(slug, "deployed"), amount_cents)],
+                                                   line(acct(slug, "deployed"), amount_cents), *(extra_lines or [])],
                                   memo=f"{money(amount_cents)} deployed from {pool['name']} to "
                                        f"{pool['programs'][program]}",
                                   refs={"pool": slug, "allocation_id": record["id"]},

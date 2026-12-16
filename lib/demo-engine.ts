@@ -16,6 +16,7 @@ import {
 } from "@/lib/mock-data";
 import { PAYMENTS_LIVE } from "@/lib/flags";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { PACK_PRICE, PACK_PRICE_CENTS, PLAN_PRICE, usdFromCents } from "@/lib/pricing";
 
 export type Row = Record<string, any>;
 export type AuditEvent = { id: string; agent: string; action: string; status: string; time: string };
@@ -931,8 +932,8 @@ export function removeGig(s: DemoState, gigId: string): Row | undefined {
 // --------------------------------------------------------------------------- //
 
 export const CREDIT_PACKS = {
-  bids: { label: "10 Job Bids", credits: 10, price: 9.9 },
-  profiles: { label: "1 Platform Profile", credits: 1, price: 5.99 },
+  bids: { label: "10 Job Bids", credits: 10, price: PACK_PRICE.bids, priceCents: PACK_PRICE_CENTS.bids },
+  profiles: { label: "1 Platform Profile", credits: 1, price: PACK_PRICE.profiles, priceCents: PACK_PRICE_CENTS.profiles },
 } as const;
 
 export function buyCredits(s: DemoState, kind: "bids" | "profiles"): Row {
@@ -950,7 +951,7 @@ export function buyCredits(s: DemoState, kind: "bids" | "profiles"): Row {
   s.billingHistory.unshift(purchase);
   s.auditLog.unshift({
     id: nextId(s, "a"), agent: "Operator",
-    action: `Purchased ${pack.label} — $${pack.price}`,
+    action: `Purchased ${pack.label} — ${usdFromCents(pack.priceCents)}`,
     status: "success", time: nowIso(),
   });
   return purchase;
@@ -961,7 +962,7 @@ export function upgradePlan(s: DemoState): Row {
   const purchase: Row = {
     id: nextId(s, "po"),
     item: "Pro plan — unlimited bids & profiles",
-    amount: 19,
+    amount: PLAN_PRICE.pro,
     status: "Paid",
     date: nowIso(),
     recurring: true,

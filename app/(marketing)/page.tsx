@@ -125,7 +125,7 @@ export default function HomePage() {
                 Jobs and gigs, found for you. <span className="gradient-text">Automatically.</span>
               </h2>
               <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground md:text-xl">
-                Two radars run around the clock, one for jobs and one for gigs, so you never scroll a job board again.
+                Two radars, one for jobs and one for gigs, search your sources for you, so you scroll fewer job boards.
                 Every match is scored for you, with a proposal ready when you are.
               </p>
             </div>
@@ -172,7 +172,7 @@ export default function HomePage() {
             {/* Scan → Match → Send */}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                { i: ScanSearch, t: "Scan", d: "Your sources, around the clock" },
+                { i: ScanSearch, t: "Scan", d: "Your sources, in one search" },
                 { i: Target, t: "Match", d: "Ranked by how well each fits you" },
                 { i: Send, t: "Send", d: "Review the draft, then send it yourself" },
               ].map((s, idx) => (

@@ -122,3 +122,25 @@ export function CategoryPieChart({ data }: { data: { name: string; value: number
     </Box>
   );
 }
+
+/** Revenue & Margin: revenue as a line, margin (revenue minus costs) as a filled area. Real figures only. */
+export function RevenueMarginChart({ data, showMargin = true, height = 260 }: { data: { month: string; revenue: number; margin?: number }[]; showMargin?: boolean; height?: number }) {
+  return (
+    <Box height={height}>
+      <AreaChart data={data} margin={{ left: -10, right: 10, top: 10 }}>
+        <defs>
+          <linearGradient id="gRevMargin" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.35} />
+            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke={GRID} vertical={false} />
+        <XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={false} />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} />
+        <Tooltip {...tooltipStyle} />
+        {showMargin && <Area type="monotone" dataKey="margin" name="Margin" stroke="#8b5cf6" strokeWidth={2} fill="url(#gRevMargin)" />}
+        <Area type="monotone" dataKey="revenue" name={showMargin ? "Revenue" : "Earnings"} stroke="#38bdf8" strokeWidth={2} fill={showMargin ? "none" : "url(#gRevMargin)"} />
+      </AreaChart>
+    </Box>
+  );
+}

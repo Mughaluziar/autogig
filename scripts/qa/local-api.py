@@ -34,6 +34,13 @@ def mock_outbound(self, request, **kwargs):
         with ai_log.open("a") as log:
             log.write(json.dumps({"assistant": json.loads(request.content)}) + "\n")
         return httpx.Response(200, json={"choices": [{"message": {"content": "Open Approvals to review it."}}]}, request=request)
+    # Local demo only (scripts/demo/local-demo.sh): one invented listing, labelled SAMPLE, so Agent Fleet has something to
+    # find without contacting a real job board.
+    if os.environ.get("DEMO_SAMPLE_FEED") == "1" and request.url.host == "www.arbeitnow.com":
+        return httpx.Response(200, request=request, json={"data": [{
+            "slug": "sample-1", "title": "SAMPLE React and Next.js contract", "company_name": "Sample Co", "remote": True,
+            "url": "https://example.test/sample-1", "description": "Sample demo listing: React, Next.js, Figma.",
+            "job_types": ["contract"], "tags": ["react"]}]})
     raise httpx.ConnectError("External provider disabled for local browser QA", request=request)
 
 

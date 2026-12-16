@@ -7,6 +7,7 @@ import { LoadState } from "@/components/shared/load-state";
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { ReceiptDialog } from "@/components/billing/receipt-dialog";
@@ -16,8 +17,9 @@ import { API_URL, apiCall } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/auth";
 import { usePool, type BidCredits } from "@/lib/pool";
 import { useEntity } from "@/lib/use-entity";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { PACK_PRICE } from "@/lib/pricing";
 
 type Purchase = { id: string; item?: string; description?: string; amount: number; status: string; date?: string; recurring?: boolean };
 type Monetization = { plan: string; bidCredits: number; profileCredits: number; purchases?: Purchase[] };
@@ -92,7 +94,7 @@ export default function FreelancerBillingPage() {
             <div className="flex flex-col gap-4 md:flex-row md:items-center">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid && "text-warning")} /> Current plan</p>
-                <p className="mt-1 text-xl font-semibold tracking-tight">{current?.name ?? planName(plan)}</p>
+                <p className="mt-1 text-xl font-semibold tracking-tight">{current?.name ?? planName(plan)}<span className="ml-2 text-sm font-normal text-muted-foreground">{current?.price ? `$${current.price.toFixed(2)}/mo` : "Free"}</span></p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4 shrink-0" />{statusLine()}</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -119,6 +121,13 @@ export default function FreelancerBillingPage() {
             <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />Couldn&apos;t load plan details. Your plan and credits shown here are still current.</p>
           )}
 
+          <Tabs defaultValue="usage">
+            <TabsList>
+              <TabsTrigger value="usage">Usage</TabsTrigger>
+              <TabsTrigger value="plans">Plans</TabsTrigger>
+              <TabsTrigger value="history">Billing history</TabsTrigger>
+            </TabsList>
+            <TabsContent value="usage">
           <div className="grid gap-6 lg:grid-cols-5">
             {/* Bid credits */}
             <Card className="lg:col-span-2" data-testid="bid-credits">
@@ -135,7 +144,7 @@ export default function FreelancerBillingPage() {
                     {!isPro && left === 0 && <p className="text-sm font-medium text-destructive">You&apos;re out of bid credits. Top up or upgrade to keep bidding.</p>}
                     {!isPro && (
                       <Button variant="outline" className="w-full" asChild>
-                        <Link href="/checkout?pack=bids"><Gavel className="size-4" /> Buy {bidPack?.credits ?? 10} bids · {money(bidPack?.price ?? 9.9)}</Link>
+                        <Link href="/checkout?pack=bids"><Gavel className="size-4" /> Buy {bidPack?.credits ?? 10} bids · {money(bidPack?.price ?? PACK_PRICE.bids)}</Link>
                       </Button>
                     )}
                     {plan === "plus" && <p className="text-xs text-muted-foreground">Plus adds 50 bids every billing month. Unused bids carry over.</p>}
@@ -170,6 +179,8 @@ export default function FreelancerBillingPage() {
             </Card>
           </div>
 
+            </TabsContent>
+            <TabsContent value="plans">
           {/* Compare plans */}
           <section aria-labelledby="compare">
             <p id="compare" className="mb-3 text-sm font-semibold">Plans</p>
@@ -183,6 +194,8 @@ export default function FreelancerBillingPage() {
             )}
           </section>
 
+            </TabsContent>
+            <TabsContent value="history">
           {/* History */}
           <Card>
             <CardContent className="p-4 sm:p-5">
@@ -201,6 +214,8 @@ export default function FreelancerBillingPage() {
               )}
             </CardContent>
           </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       )}
 

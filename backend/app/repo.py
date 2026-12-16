@@ -284,6 +284,19 @@ async def add_message(user_id: str, fields: dict, dedupe_key: str) -> dict | Non
     return _public(doc)
 
 
+_MESSAGE_HEAD = ("id", "platform", "thread_ref", "sender", "subject", "preview", "received_at", "created_at", "unread",
+                 "deep_link")
+
+
+async def message_heads(user_id: str, limit: int = 500) -> list[dict]:
+    """The user's inbox messages, newest first, without their bodies: enough to list conversations cheaply."""
+    if not db.enabled():
+        return [{k: m[k] for k in _MESSAGE_HEAD if k in m} for m in await list_for("messages", user_id, limit)]
+    cursor = (db._get_db().messages.find({"user_id": user_id}, {k: 1 for k in _MESSAGE_HEAD})
+              .sort("created_at", DESCENDING).limit(limit))
+    return [_public(d) async for d in cursor]
+
+
 async def add_unique(coll: str, user_id: str, fields: dict, dedupe_key: str) -> dict | None:
     """Insert one per-user record unless the user already has one with this
     `dedupe_key`; returns None for a duplicate. The database enforces it with a

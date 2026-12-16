@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, User, TrendingUp } from "lucide-react";
-import { MissionControl, type QueueItem } from "@/components/dashboard/mission-control";
+import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, User, TrendingUp, Zap } from "lucide-react";
+import { HERO_PRIMARY, HERO_SECONDARY, MissionControl, RevenueCard, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
 import { Progress } from "@/components/ui/progress";
 import { NextSteps } from "@/components/dashboard/next-steps";
 import { useAuth } from "@/lib/auth";
@@ -47,9 +47,10 @@ export default function FreelancerDashboard() {
   if (failed) return <LoadState loading={false} error={failed} onRetry={() => { specsPool.reload(); contractsPool.reload(); bidsPool.reload(); earningsPool.reload(); }} />;
   return (
     <MissionControl
-      greeting={`${greeting}, ${firstName}`}
+      greeting={greeting}
+      name={firstName}
       subtitle={`${freelancerContracts.length} active contract${freelancerContracts.length === 1 ? "" : "s"} · ${live.length} bid${live.length === 1 ? "" : "s"} waiting for a decision`}
-      actions={<Button asChild size="sm" variant="gradient"><Link href="/freelancer/specs">Browse open specs</Link></Button>}
+      actions={<><Button asChild className={HERO_PRIMARY}><Link href="/freelancer/specs"><Zap className="size-5" /> Browse open specs</Link></Button><Button asChild variant="outline" className={HERO_SECONDARY}><Link href="/freelancer/contracts"><Briefcase className="size-5" /> My contracts</Link></Button></>}
       pulse={[
         { label: "Earned this month", value: formatCurrency(monthEarnings), icon: Wallet, href: "/freelancer/earnings" },
         { label: "Active contracts", value: String(freelancerContracts.length), icon: FileText, href: "/freelancer/contracts" },
@@ -57,22 +58,18 @@ export default function FreelancerDashboard() {
         { label: "Bids waiting", value: String(live.length), icon: CheckCircle2, href: "/freelancer/bids" },
       ]}
       quick={[
-        { label: "Open specs", sub: "Find work to bid on", href: "/freelancer/specs", icon: Gavel, tone: "bg-primary/15 text-primary" },
-        { label: "My bids", sub: "Track proposals", href: "/freelancer/bids", icon: TrendingUp, tone: "bg-cyan-500/15 text-cyan-500" },
-        { label: "Messages", sub: "Talk to agencies", href: "/freelancer/messages", icon: MessagesSquare, tone: "bg-fuchsia-500/15 text-fuchsia-500" },
-        { label: "My profile", sub: "Rate, skills, bio", href: "/freelancer/profile", icon: User, tone: "bg-success/15 text-success" },
+        { label: "Open specs", sub: "", href: "/freelancer/specs", icon: Gavel, tone: "" },
+        { label: "My bids", sub: "", href: "/freelancer/bids", icon: TrendingUp, tone: "" },
+        { label: "Messages", sub: "", href: "/freelancer/messages", icon: MessagesSquare, tone: "" },
+        { label: "My profile", sub: "", href: "/freelancer/profile", icon: User, tone: "" },
       ]}
+      chart={<RevenueCard title="Earnings" showMargin={false} data={freelancerEarnings.map((e: any) => ({ month: e.month, revenue: e.amount }))} empty="No earnings yet. Approved milestones from your agencies appear here." href="/freelancer/earnings" cta="Open Earnings" />}
       queue={queue}
       rail={<NextSteps base="/freelancer" />}
       tabs={[
-        { id: "work", label: "Work", icon: Briefcase, content: <Card><CardContent className="p-0">
-          {freelancerContracts.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No active contracts yet. Win your first spec to start earning.</p>}
-          {freelancerContracts.slice(0, 6).map((c: any) => (
-            <Link key={c.id} href="/freelancer/contracts" className="block border-b px-3 py-2.5 last:border-0 hover:bg-accent/40">
-              <div className="flex items-center justify-between gap-3"><p className="truncate text-sm font-medium">{c.title}</p><span className="text-sm font-semibold tabular-nums">{formatCurrency(c.value)}</span></div>
-              <Progress value={(c.milestonesDone / Math.max(c.milestonesTotal, 1)) * 100} className="mt-2 h-1" />
-            </Link>))}
-        </CardContent></Card> },
+        { id: "work", label: "Work", icon: Briefcase, content: <WorkPanel empty="No active contracts yet. Win your first spec to start earning."
+          contracts={freelancerContracts.map((c: any) => ({ id: c.id, title: c.title, value: c.value, status: c.status ?? "active", milestonesDone: c.milestonesDone, milestonesTotal: c.milestonesTotal, sub: "Your contract" }))}
+          milestones={freelancerContracts.flatMap((c: any) => (c.milestones ?? []).map((m: any) => ({ id: `${c.id}${m.id}`, title: m.title, contract: c.title, amount: m.amount, status: m.status })))} /> },
         { id: "specs", label: "Specs", icon: Gavel, badge: freelancerOpenSpecs.length || undefined, content: <Card><CardContent className="p-0">
           {freelancerOpenSpecs.length === 0 && !loading && <p className="p-6 text-center text-sm text-muted-foreground">No open specs right now. New ones from agencies appear here.</p>}
           {freelancerOpenSpecs.slice(0, 6).map((s: any) => (
@@ -81,10 +78,7 @@ export default function FreelancerDashboard() {
               <Badge variant="outline">{s.bidsIn} bids</Badge>
             </Link>))}
         </CardContent></Card> },
-        { id: "earnings", label: "Earnings", icon: Wallet, content: <Card><CardContent className="pt-4">
-          {freelancerEarnings.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No earnings yet. Approved milestones appear here.</p> : <SimpleLineChart data={freelancerEarnings} dataKey="amount" />}
-        </CardContent></Card> },
-      ]}
+              ]}
     />
   );
 }

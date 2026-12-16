@@ -51,7 +51,7 @@ export function newClientId(): string {
 }
 
 /** Calls `fn` now and then every `ms` while the tab is visible, and again when it becomes visible. */
-function usePolling(fn: () => void, ms: number, enabled: boolean) {
+export function usePolling(fn: () => void, ms: number, enabled: boolean) {
   const ref = React.useRef(fn);
   ref.current = fn;
   React.useEffect(() => {

@@ -89,6 +89,12 @@ def client():
     records.reset_memory()
     compliance_audit.reset_memory()
     provider_registry._overrides.clear()
+    # Protection & Benefits Center: its own fund ledger, partner overrides and injected partner faults.
+    from app.protection import ledger as protection_ledger
+    from app.protection.partners import registry as protection_partners, simulated as protection_simulated
+    protection_ledger.reset_memory()
+    protection_partners._overrides.clear()
+    protection_simulated.clear_faults()
     verification_providers.use(None)
     verification_providers._pending_results.clear()
     token_state.reset_memory()

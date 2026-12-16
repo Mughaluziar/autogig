@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Activity, DollarSign, Percent, Server, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -53,12 +53,12 @@ export default function MarginsPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGroup>
         <StatCard label="Live Margin (MTD)" value={formatCurrency(live)} trend={kpis.marginTrend} icon={<DollarSign className="size-5" />} href="/dashboard/analytics" />
         <StatCard label="Revenue (MTD)" value={formatCurrency(kpis.revenueMonth)} icon={<TrendingUp className="size-5" />} href="/dashboard/monetization" />
         <StatCard label="Avg Margin %" value="48%" trend={2.4} icon={<Percent className="size-5" />} href="/dashboard/market-arbitrage" />
         <StatCard label="API Overhead" value={formatCurrency(kpis.apiOverheadMonth)} trend={-4.2} icon={<Server className="size-5" />} hint="lower is better" href="/dashboard/security" />
-      </div>
+      </StatGroup>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>

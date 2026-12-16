@@ -10,7 +10,7 @@ const roles = [
     href: "/signup/admin",
     icon: Gauge,
     title: "Agency / Admin",
-    desc: "Run the autonomous agency — control agents, arbitrage, margins, and payouts.",
+    desc: "Run your agency — control agents, arbitrage, margins, and payouts.",
   },
   {
     href: "/signup/freelancer",

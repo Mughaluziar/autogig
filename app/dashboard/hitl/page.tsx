@@ -1,7 +1,7 @@
 "use client";
 import { AlertTriangle, Heart, Sparkles, Banknote, Clock } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -50,11 +50,11 @@ export default function HitlPage() {
         title="Human-in-the-Loop Queue"
         description="Escalations that pause autonomy and await human review — sentiment, hallucinations, payout approvals."
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <StatGroup>
         <StatCard label="Open Items" value={String(open.length)} icon={<AlertTriangle className="size-5" />} hint="needs action" href="/dashboard/command" />
         <StatCard label="Sentiment Escalations" value={String(sentiment)} icon={<Heart className="size-5" />} href="/dashboard/conversations" />
         <StatCard label="Payout Approvals" value={String(payouts)} icon={<Banknote className="size-5" />} href="/dashboard/payments" />
-      </div>
+      </StatGroup>
 
       <div className="mt-6 space-y-3">
         {hitlQueue.map((h: any) => {

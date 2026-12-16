@@ -1,4 +1,5 @@
 "use client";
+import { StatGroup } from "@/components/shared/stat-card";
 import * as React from "react";
 import Link from "next/link";
 import { Loader2, Paperclip, Trash2 } from "lucide-react";
@@ -34,11 +35,11 @@ export function CreditBorrower({ verifyHref }: { verifyHref: string }) {
       {overview && (
         <div className="space-y-6">
           <SimNotice>Credit offers here are examples reviewed by hand. Repayments are records in a demo ledger.</SimNotice>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <StatGroup>
             <Stat label="Open applications" value={applications.filter((a) => a.status === "submitted" || a.status === "offered").length} />
             <Stat label="Active agreements" value={agreements.filter((a) => a.status === "active" || a.status === "late").length} />
             <Stat label="Still owed (simulated)" value={usd(agreements.filter((a) => a.status === "active" || a.status === "late").reduce((s, a) => s + a.openCents, 0))} />
-          </div>
+          </StatGroup>
           <ApplyCard overview={overview} applications={applications} agreements={agreements} verifyHref={verifyHref} onDone={refresh} />
           <ApplicationList apps={applications} onChanged={refresh} />
           <AgreementList agreements={agreements} onChanged={refresh} />
@@ -48,8 +49,10 @@ export function CreditBorrower({ verifyHref }: { verifyHref: string }) {
   );
 }
 
-function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
+function ApplyCard({ overview, applications, agreements, verifyHref, onDone, contractId, embedded, onVerify }: {
   overview: CreditOverview; applications: CreditApplication[]; agreements: CreditAgreement[]; verifyHref: string; onDone: () => void;
+  /** Contract chosen by the surrounding workflow (the page falls back to "?contract="). The server still checks it. */
+  contractId?: string; embedded?: boolean; onVerify?: () => void;
 }) {
   const { toast } = useToast();
   const { limits, eligibility } = overview;
@@ -62,7 +65,7 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
   // Arriving from a contract ("?contract=<id>"): the server only honours it for the caller's own active contract.
   const [contract, setContract] = React.useState<{ id: string; title: string; value: number } | null>(null);
   React.useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("contract");
+    const id = contractId ?? (embedded ? null : new URLSearchParams(window.location.search).get("contract"));
     if (!id) return;
     void apiGet<{ id: string; title: string; value: number; status: string }[]>("/api/pool/my-contracts").then((rows) => {
       const found = (rows ?? []).find((r) => r.id === id && r.status === "active");
@@ -70,7 +73,7 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
       setContract({ id: found.id, title: found.title, value: found.value });
       setTitle((t) => t || `Credit for ${found.title}`.slice(0, 120));
     });
-  }, []);
+  }, [contractId, embedded]);
   const cents = toCents(amount);
   const open = applications.some((a) => a.status === "submitted" || a.status === "offered") || agreements.some((a) => a.status === "active" || a.status === "late");
   const rangeOk = cents != null && cents >= limits.minRequestCents && cents <= limits.maxRequestCents;
@@ -102,20 +105,22 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
     onDone();
   };
 
+  const Wrap = embedded ? React.Fragment : Card;
   return (
-    <Card>
-      <CardHeader className="pb-2">
+    <Wrap>
+      <CardHeader className={embedded ? "px-0 pt-0" : "pb-2"}>
         <CardTitle className="text-base">Request project credit</CardTitle>
         <CardDescription>
           Describe the project you need to start. The platform owner reviews it, assigns a risk grade and may make an offer.
           Between {usd(limits.minRequestCents)} and {usd(limits.maxRequestCents)}.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={embedded ? "px-0 pb-0" : undefined}>
         {eligibility.reasons.length > 0 ? (
           <div role="status" className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
-            {eligibility.reasons.map((r) => <p key={r}>{r}</p>)}
-            <Link className="font-medium text-primary underline-offset-4 hover:underline" href={verifyHref}>Open verification</Link>
+            {(onVerify ? eligibility.reasons.map((r) => (/open Capital/i.test(r) ? "Verify your identity first to unlock project credit." : r)) : eligibility.reasons).map((r) => <p key={r}>{r}</p>)}
+            {onVerify ? <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={onVerify}>Verify now</button>
+              : <Link className="font-medium text-primary underline-offset-4 hover:underline" href={verifyHref}>Open verification</Link>}
           </div>
         ) : open ? (
           <p className="text-sm text-muted-foreground">You already have an open application or an unpaid agreement. Finish it before applying again.</p>
@@ -172,7 +177,7 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone }: {
           </form>
         )}
       </CardContent>
-    </Card>
+    </Wrap>
   );
 }
 
@@ -396,6 +401,26 @@ function RepayDialog({ agreement, onClose, onDone }: { agreement: CreditAgreemen
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
         <Button disabled={busy || !ok} onClick={() => void go()}>{busy && <Loader2 className="animate-spin" />} Record repayment</Button>
       </DialogFooter>
+    </Dialog>
+  );
+}
+
+/**
+ * Project-credit application as a dialog (a bottom sheet on phones), opened from a contract or a funding step.
+ * Same rules as the credit page: eligibility from verification, amounts within limits and within the chosen
+ * contract's value (the server re-checks the contract belongs to the caller and is active).
+ */
+export function CreditApplyDialog({ open, onClose, contractId, onVerify }: { open: boolean; onClose: () => void; contractId?: string; onVerify?: () => void }) {
+  const { overview, applications, agreements, loaded, denied, failed, refresh } = useCredit({ borrower: true });
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      {!loaded ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+        : denied || failed || !overview ? <p className="py-6 text-center text-sm text-muted-foreground">Project credit isn&apos;t available for this account right now.</p>
+        : <>
+            <ApplyCard embedded overview={overview} applications={applications} agreements={agreements} verifyHref="/dashboard/capital"
+              contractId={contractId} onVerify={onVerify ? () => { onClose(); onVerify(); } : undefined} onDone={() => { refresh(); onClose(); }} />
+            <p className="mt-3 text-xs text-muted-foreground">Simulated: offers are examples reviewed by hand and repayments are records in a demo ledger.</p>
+          </>}
     </Dialog>
   );
 }

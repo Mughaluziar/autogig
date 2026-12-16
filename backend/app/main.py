@@ -38,7 +38,7 @@ from .access import store as access_store
 from .pool import store as pool_store
 from .routers import api_keys as api_keys_router, team as team_router
 from .routers import fleet as fleet_router
-from .routers import pool_messages
+from .routers import messages as messages_router, pool_messages
 from .routers import assistant as assistant_router
 from . import assistant
 from . import session as session_store
@@ -142,6 +142,8 @@ async def startup() -> None:
             await capital_store.ensure_indexes()
             await capital_ledger.ensure_indexes()
             await records.ensure_indexes()
+            from .protection import ledger as protection_ledger
+            await protection_ledger.ensure_indexes()
             await assistant.ensure_indexes()
             await compliance_audit.ensure_indexes()
             await payments_store.ensure_indexes()
@@ -238,6 +240,13 @@ app.include_router(provider_routes.public_router, prefix=settings.api_prefix)
 # Circle sandbox (testnet only): staff routes are permission-gated, the webhook authenticates by Circle's ECDSA signature.
 from .routers import circle as circle_routes  # noqa: E402
 app.include_router(circle_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+# Protection & Benefits Center (docs/protection-benefits-center.md): gated by PROTECTION_CENTER (404 when off); staff routes
+# also need protection.view/manage. The free safety tools and the journey status endpoints only need a session.
+from .routers import protection as protection_routes  # noqa: E402
+app.include_router(protection_routes.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.admin_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.tools_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.journey_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(circle_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
@@ -254,6 +263,8 @@ app.include_router(upwork_leads.router, prefix=settings.api_prefix, dependencies
 app.include_router(pool.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Messages between a freelancer and an agency, one thread per spec. Each route checks the caller is a participant.
 app.include_router(pool_messages.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+# One list and unread count over those threads and the agency's marketplace inbox (Messages tab, floating popup).
+app.include_router(messages_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Agent Fleet Copilot: interprets free-form commands; the browser runs them.
 app.include_router(fleet_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Team & invites and personal API keys: the invite preview is public (the

@@ -49,7 +49,9 @@ def webhook_secret(provider: str) -> str | None:
         name, _, secret = pair.strip().partition(":")
         if name.strip().lower() == provider.lower() and len(secret.strip()) >= 16:
             return secret.strip()
-    return None
+    # Sandbox protection partners outside production only (protection/events.py); production never derives a secret.
+    from ..protection.events import sandbox_secret
+    return sandbox_secret(provider.lower())
 
 
 def readiness() -> dict:

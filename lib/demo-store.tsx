@@ -234,9 +234,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     const rest: Partial<DemoState> = { ...next };
     delete rest.monetization; // server-owned
     delete rest.billingHistory;
+    const body = JSON.stringify({ state: rest, version: version.current });
+    // keepalive lets the request outlive a reload or a closed tab; browsers cap such bodies at 64 KB.
     const res = await apiFetch("/api/state", {
       method: "PUT",
-      body: JSON.stringify({ state: rest, version: version.current }),
+      body,
+      keepalive: new Blob([body]).size < 60_000,
     }).catch(() => null);
     if (!res || loadedFor.current !== owner) return;
     if (res.ok) {
@@ -267,6 +270,26 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     syncTimer.current = setTimeout(() => {
       saveChain.current = saveChain.current.then(() => saveRemote(owner));
     }, 800);
+  }, [saveRemote]);
+
+  React.useEffect(() => {
+    // A change still waiting for its debounce is sent the moment the page is hidden, reloaded or closed.
+    const flush = () => {
+      const owner = loadedFor.current;
+      if (!owner || !syncTimer.current || !pending.current) return;
+      clearTimeout(syncTimer.current);
+      syncTimer.current = null;
+      void saveRemote(owner);
+    };
+    const hidden = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   }, [saveRemote]);
 
   // Always mutate the latest state, not a stale render closure, so several

@@ -222,7 +222,7 @@ export type Template = {
 };
 
 export const TEMPLATES: Template[] = [
-  { id: "gig-scout", kind: "scout", name: "Gig Scout", blurb: "Scans freelance feeds every hour for gigs that match your skills.", tags: ["Freelance", "Popular"], defaults: { scanKind: "gig", schedule: "1h", minMatch: 60 } },
+  { id: "gig-scout", kind: "scout", name: "Gig Scout", blurb: "Scans freelance feeds hourly, while your dashboard is open, for gigs that match your skills.", tags: ["Freelance", "Popular"], defaults: { scanKind: "gig", schedule: "1h", minMatch: 60 } },
   { id: "job-scout", kind: "scout", name: "Remote Job Scout", blurb: "Finds remote roles on public job boards and company career pages.", tags: ["Jobs"], defaults: { scanKind: "job", schedule: "3h", minMatch: 55 } },
   { id: "big-budget", kind: "scout", name: "High-budget Hunter", blurb: "Only surfaces listings at $1,000 or more, so you spend bids where they pay.", tags: ["Freelance", "Selective"], defaults: { scanKind: "gig", schedule: "1h", minMatch: 50, minBudget: 1000 } },
   { id: "writer", kind: "writer", name: "Proposal Writer", blurb: "Drafts a tailored proposal for every strong match the moment Scout finds it.", tags: ["Popular"], defaults: { schedule: "chain", perRunLimit: 3, tone: "professional" } },

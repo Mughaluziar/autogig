@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { API_URL, apiGet, apiCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -84,12 +84,12 @@ export default function BiddingPage() {
         actions={<Badge variant="outline">Review before every submission</Badge>}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGroup>
         <StatCard label="Leads (current pool)" value={String(freelanceLeads.length)} trend={14} icon={<Gavel className="size-5" />} href="/dashboard/marketing" />
         <StatCard label="High-Margin (>$500)" value={String(highMargin)} icon={<DollarSign className="size-5" />} href="/dashboard/margins" />
         <StatCard label="Proposals Sent" value={String(sentProposals)} trend={6} icon={<FileEdit className="size-5" />} href="/dashboard/analytics" />
         <StatCard label="Contracts Won (MTD)" value={String(kpis.activeContracts)} trend={5} icon={<Trophy className="size-5" />} href="/dashboard/contracts" />
-      </div>
+      </StatGroup>
 
       <Tabs defaultValue="live" className="mt-6">
         <TabsList>

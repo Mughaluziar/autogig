@@ -61,20 +61,33 @@ Production password signup first returns the same response for any address and e
 
 ### Flow
 
-1. The button links to `GET /api/auth/oauth/<provider>/start?role=<admin|freelancer|investor>&next=<path>`.
+1. The button links to `GET /api/auth/oauth/<provider>/start?intent=<login|signup>&role=<admin|freelancer|investor>&next=<path>`.
+   It must be a link on the website (a full page navigation, not `fetch`).
 2. The backend stores a random, single-use state (as a SHA-256 hash, 10 minutes)
    holding the role, the PKCE verifier (Google, GitHub, Microsoft) or the OIDC
-   nonce (Apple), and redirects to the provider.
+   nonce (Apple), sets the `autopilot_oauth` cookie (HttpOnly, SameSite=Lax, 12 minutes) and redirects to the provider.
 3. The provider returns to `/api/auth/oauth/<provider>/callback` (Apple POSTs a
    form). The backend exchanges the code, reads the identity, then signs in to,
    links, or creates the account.
 4. It redirects to the app's `/auth/callback?code=<one-time code>`; the page
    trades that code (single use, 2 minutes) for the session with
-   `POST /api/auth/oauth/exchange`. The session token never appears in a URL.
+   `POST /api/auth/oauth/exchange`. The session token never appears in a URL. The exchange only works in the browser
+   that started the sign-in (the cookie from step 2); anywhere else it answers 400 as if the code had expired. This
+   stops someone from sending a person a finished sign-in link that logs them in to the sender's account.
 
 Failures return to `/login?oauth_error=<reason>`, where the page explains what
 happened (`denied`, `expired`, `rejected`, `no_email`, `email_conflict`,
-`not_configured`, `retired`, …).
+`no_account`, `not_configured`, `retired`, …).
+
+### Login and registration
+
+| Page | Link parameters | Person has an account | Person has no account |
+|---|---|---|---|
+| Login | `intent=login` | Signed in, whatever role they have | Nothing is created; back to `/login?oauth_error=no_account` |
+| Registration | `intent=signup&role=<chosen role>` | Signed in to the existing account (its role doesn't change) | Account created with `role` |
+
+Leaving `intent` out behaves like registration, with `role` defaulting to `admin` (Agency). The login page should
+therefore send `intent=login`: otherwise a new freelancer who clicks "Continue with Google" there gets an Agency account.
 
 ### Which account a sign-in uses
 
@@ -98,11 +111,20 @@ one exists).
 
 ### Configuration
 
-Set `PUBLIC_API_URL` to the API's public origin (for example
-`https://autopilot-api.onrender.com`). Every redirect URI is
-`<PUBLIC_API_URL>/api/auth/oauth/<provider>/callback`. A provider appears on the
-sign-in pages only once all of its variables are set; outside production the
-unconfigured ones show greyed out.
+Set `PUBLIC_API_URL` to the origin the providers return to. In production use the website, `https://autogig.com`: it
+proxies `/api` to the backend, so the consent screens and the domains registered with Google and Apple are the official
+one. (The Render address also works, but then that address is what people and the providers see.) The Stripe readiness
+page builds its webhook address from the same setting.
+
+Redirect URIs to register, exactly as written:
+
+- Google: `https://autogig.com/api/auth/oauth/google/callback`
+- Microsoft: `https://autogig.com/api/auth/oauth/microsoft/callback`
+- Apple (Return URL; domain `autogig.com`): `https://autogig.com/api/auth/oauth/apple/callback`
+
+A provider appears on the sign-in pages only once `PUBLIC_API_URL` and all of its variables are set; outside production
+the unconfigured ones show greyed out. The production startup log names whatever a half-configured provider is missing,
+and says so when Apple's key can't be read.
 
 | Provider | Where | Variables |
 |---|---|---|
@@ -110,6 +132,10 @@ unconfigured ones show greyed out.
 | GitHub | GitHub → Settings → Developer settings → OAuth Apps. Callback URL as above. | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 | Microsoft | Microsoft Entra admin center → App registrations → New registration (Web platform redirect URI as above) → Certificates & secrets. Optionally add the `xms_edov` optional claim so work emails count as verified. | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT` (`common` by default) |
 | Apple | Apple Developer → Identifiers: an App ID with Sign in with Apple, then a **Services ID** (its identifier is the client ID) with the domain and return URL above; Keys: a Sign in with Apple key (.p8). | `APPLE_CLIENT_ID` (Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (the .p8 contents; `\n` escapes allowed) |
+
+Microsoft client secrets expire (24 months at most): note the date, because sign-in stops when one lapses. Apple lets people
+hide their address; mail to those `@privaterelay.appleid.com` addresses only arrives once the sending domain is
+registered under Sign in with Apple for Email Communication.
 
 Apple requires a real HTTPS domain for the return URL (no localhost). When
 `API_KEY` hardening is on, Apple's form post to the callback is exempt; its

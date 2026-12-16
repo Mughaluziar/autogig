@@ -1416,4 +1416,7 @@ async def run_jobs() -> dict:
     counts.update(await verification.run_jobs())
     counts.update(await disputes.run_jobs())
     counts["providerOperations"] = await outbox.dispatch_due()
+    # Protection & Benefits Center: insurance polling, grants, savings sweeps, sponsored premiums, liquidity repair.
+    from ..protection import jobs as protection_jobs
+    counts["protection"] = await protection_jobs.run()
     return counts

@@ -1,5 +1,5 @@
 "use client";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { AnalyticsFrame } from "@/components/analytics/frame";
 import { ChartCard, EmptyChart, Funnel, RankedBars, TrendArea } from "@/components/analytics/charts";
 import { change, outreachMetrics, pipelineMetrics } from "@/components/analytics/data";
@@ -12,12 +12,12 @@ export default function PipelineAnalyticsPage() {
         const o = outreachMetrics(src, w);
         return (
           <div className="space-y-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatGroup>
               <StatCard label="Applications sent" value={String(p.applied)} trend={change(p.applied, p.prevApplied)} hint={prevLabel || `${p.tracked} tracked`} />
               <StatCard label="Response rate" value={p.responseRate === null ? "—" : `${p.responseRate}%`} hint="interview, won or a no" />
               <StatCard label="Win rate" value={p.winRate === null ? "—" : `${p.winRate}%`} hint={`${p.won} won`} />
               <StatCard label="Avg days to a response" value={p.avgDaysToResponse === null ? "—" : `${p.avgDaysToResponse}d`} hint={p.avgDaysToResponse === null ? "needs stage dates" : "from applying"} />
-            </div>
+            </StatGroup>
 
             <div className="grid gap-6 lg:grid-cols-2">
               <ChartCard

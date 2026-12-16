@@ -1,4 +1,5 @@
 "use client";
+import { StatGroup } from "@/components/shared/stat-card";
 import * as React from "react";
 import { Link2, Loader2, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -43,14 +44,14 @@ export function CreditInvestor() {
 function PoolOverview({ overview }: { overview: CreditOverview }) {
   const p = overview.pool;
   return (
-    <section aria-label="Funding pool overview" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <StatGroup aria-label="Funding pool overview" className="mb-0">
       <Stat label="Simulated contributions" value={usd(p.contributionsCents)} />
       <Stat label="Available to allocate" value={usd(p.availableCents)} hint={`${usd(p.committedCents)} reserved for open offers`} />
       <Stat label="Out as project credit" value={usd(p.outstandingCents)} />
       <Stat label="Fees recorded" value={usd(p.feesCents)} hint="Simulated" />
       <Stat label="Defaults written off" value={usd(p.lossesCents)} tone={p.lossesCents > 0 ? "bad" : undefined} hint="Losses are part of lending" />
       <Stat label="Cash in the demo pool" value={usd(p.cashCents)} />
-    </section>
+    </StatGroup>
   );
 }
 

@@ -112,6 +112,20 @@ def test_warnings_disappear_when_the_integrations_are_configured():
     assert cfg.production_warnings() == []
 
 
+def test_half_configured_social_sign_in_is_named_in_the_warnings_without_its_values():
+    text = " | ".join(make(google_client_id="g-id", microsoft_client_secret="ms-very-secret").production_warnings())
+    assert "Google sign-in is off: GOOGLE_CLIENT_SECRET not set." in text
+    assert "Microsoft sign-in is off: MICROSOFT_CLIENT_ID not set." in text
+    assert "PUBLIC_API_URL is not set" in text and "ms-very-secret" not in text and "g-id" not in text
+
+    ready = dict(google_client_id="g-id", google_client_secret="g-secret")
+    assert "sign-in" not in " | ".join(make(public_api_url="https://example.com", **ready).production_warnings())
+    assert "not https" in " | ".join(make(public_api_url="http://example.com", **ready).production_warnings())
+
+    apple = dict(public_api_url="https://example.com", apple_client_id="com.example.web", apple_team_id="T", apple_key_id="K")
+    assert "APPLE_PRIVATE_KEY is not a readable" in " | ".join(make(apple_private_key="not a key", **apple).production_warnings())
+
+
 def test_memory_rate_limit_backend_needs_a_single_instance_declaration():
     with pytest.raises(RuntimeError, match="second API instance"):
         make(rate_limit_backend="memory").validate_for_production()

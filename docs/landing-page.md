@@ -44,7 +44,7 @@ Funnel mechanics around the sections: a mobile sticky bar (persona-aware) once t
 | Planned reward targets | `PLANNED_REWARDS` | 3% on the visitor's top two spend categories, 1% on everything else. Shown as "planned reward targets, not final terms": confirm with the issuing bank or lower them before launch. |
 | Personalized offer rules | `buildOffer()` | Business vs Starter card by role and revenue; funding early access for agencies and $50k+/mo |
 | Product limits on the page | `COVER`, `EARLY_PAY`, `FUNDING` | Mirror `backend/app/capital/policy.py` (80% cover, 4% premium, $2,000 max; 70% early pay, 3% fee, $2,500 max) and the $10k / $250k funding headlines |
-| Plans | `LANDING_PLANS` | Basic $0, Plus $9, Pro $19; paid plans link to the trial checkout |
+| Plans | `LANDING_PLANS` (prices from `lib/pricing.ts`, which mirrors `backend/app/pricing.py`) | Basic $0, Plus $9.99/mo, Pro $19.99/mo, monthly only; paid plans link to the trial checkout. See `billing-pricing-review.md` |
 
 Everything in `lib/landing.ts` is a promise to waitlist members, so keep it to things the team controls or labels as a target.
 

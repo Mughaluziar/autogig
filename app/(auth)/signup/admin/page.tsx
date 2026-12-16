@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/select";
 
 export default function AdminSignupPage() {
   return (
-    <SignupShell role="admin" title="Create your agency account" subtitle="Set up your autonomous agency workspace.">
+    <SignupShell role="admin" title="Create your agency account" subtitle="Set up your agency workspace.">
       <div className="grid grid-cols-2 gap-4">
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="first">First name</Label>

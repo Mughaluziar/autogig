@@ -3,7 +3,7 @@ import { FileText, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { freelancerMyBids as demoBids } from "@/lib/mock-data";
@@ -24,11 +24,11 @@ export default function FreelancerBidsPage() {
   return (
     <>
       <PageHeader title="My Bids" description="All your bids across the blind-auction pool." />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <StatGroup>
         <StatCard label="Total Bids" value={String(bids.length)} icon={<FileText className="size-5" />} href="/freelancer/specs" />
         <StatCard label="Awarded" value={String(bids.filter((b) => b.status.toLowerCase() === "awarded").length)} icon={<TrendingUp className="size-5" />} href="/freelancer/contracts" />
         <StatCard label="Open Bid Value" value={formatCurrency(bids.filter((b) => b.status === "submitted").reduce((a, b) => a + (b.total || 0), 0))} icon={<FileText className="size-5" />} href="/freelancer/specs" />
-      </div>
+      </StatGroup>
       <div className="mt-6">
         <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
         {!pool.loading && !pool.error && (bids.length ? (

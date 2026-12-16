@@ -107,6 +107,12 @@
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
+  .gradient-text-mc {
+    background: linear-gradient(100deg, #7c3aed 0%, #c084fc 55%, #38bdf8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
   .gradient-brand {
     background: linear-gradient(135deg, hsl(var(--primary)) 0%, #3730a3 100%);
   }

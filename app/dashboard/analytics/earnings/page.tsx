@@ -1,5 +1,5 @@
 "use client";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { AnalyticsFrame } from "@/components/analytics/frame";
 import { ChartCard, EmptyChart, IncomeExpenseBars, RankedBars, money } from "@/components/analytics/charts";
 import { change, moneyMetrics } from "@/components/analytics/data";
@@ -12,12 +12,12 @@ export default function EarningsAnalyticsPage() {
         const margin = m.income ? Math.round((m.net / m.income) * 1000) / 10 : null;
         return (
           <div className="space-y-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatGroup>
               <StatCard label="Income" value={money(m.income)} trend={change(m.income, m.prevIncome)} hint={prevLabel || "all recorded income"} />
               <StatCard label="Expenses" value={money(m.expense)} trend={change(m.expense, m.prevExpense)} hint={prevLabel || "all recorded costs"} />
               <StatCard label="Profit margin" value={margin === null ? "—" : `${margin}%`} hint={`${money(m.net)} net`} />
               <StatCard label="Avg days to get paid" value={m.avgDaysToPaid === null ? "—" : `${m.avgDaysToPaid}d`} hint={m.paidCount ? `across ${m.paidCount} paid invoice${m.paidCount === 1 ? "" : "s"}` : "no invoices paid in range"} />
-            </div>
+            </StatGroup>
 
             <ChartCard
               title="Income vs expenses"
@@ -70,11 +70,11 @@ export default function EarningsAnalyticsPage() {
               </ChartCard>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <StatGroup>
               <StatCard label="Invoices sent in range" value={String(m.issuedCount)} hint={money(m.issuedValue)} href="/dashboard/money" />
               <StatCard label="Invoices paid in range" value={String(m.paidCount)} href="/dashboard/money" />
               <StatCard label="Overdue now" value={money(m.overdue)} href="/dashboard/money" />
-            </div>
+            </StatGroup>
           </div>
         );
       }}

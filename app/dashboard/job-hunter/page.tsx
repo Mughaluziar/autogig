@@ -1,7 +1,7 @@
 "use client";
 import { Briefcase, Target, Zap, FileText } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,16 +38,16 @@ export default function JobHunterPage() {
     <>
       <PageHeader
         title="Job Hunter"
-        description="Autonomous direct-employment applications — JobSpy feed → match → tailor → apply."
+        description="Direct-employment applications — JobSpy feed → match → tailor → review."
         actions={<Badge variant="outline">Max 10 applications / day</Badge>}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGroup>
         <StatCard label="Applications Today" value="8" icon={<Briefcase className="size-5" />} hint="of 10 limit" href="/dashboard/settings" />
         <StatCard label="Avg Match Score" value="86%" icon={<Target className="size-5" />} hint=">80% threshold" href="/dashboard/settings" />
         <StatCard label="Applied This Month" value="142" trend={10} icon={<Zap className="size-5" />} href="/dashboard/analytics" />
         <StatCard label="Résumé Versions" value="6" icon={<FileText className="size-5" />} hint="auto-tailored" href="/dashboard/personas" />
-      </div>
+      </StatGroup>
 
       <Card className="mt-6">
         <CardHeader>

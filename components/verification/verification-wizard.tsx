@@ -1,0 +1,110 @@
+"use client";
+import * as React from "react";
+import { BadgeCheck, Banknote, ChevronRight, FileSearch, Fingerprint, Gauge, ShieldCheck, Wallet } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { BankCard, ConsentForm, IdentityForm, IncomeForm } from "@/components/verification/verification-center";
+import { CHECK_STATUS, useVerification, type VerificationState } from "@/lib/verification";
+
+export type VerifyStep = "identity" | "bank" | "income" | "background" | "credit";
+
+const META: Record<VerifyStep, { title: string; sub: string; icon: React.ComponentType<{ className?: string }> }> = {
+  identity: { title: "Identity", sub: "Government ID and a selfie, checked by the provider", icon: Fingerprint },
+  bank: { title: "Payout bank account", sub: "Confirm the account your payments go to", icon: Banknote },
+  income: { title: "Income", sub: "Platform earnings, payroll or documents", icon: Wallet },
+  background: { title: "Background check", sub: "Needs your written authorization", icon: FileSearch },
+  credit: { title: "Credit check (soft inquiry)", sub: "Does not affect your score", icon: Gauge },
+};
+
+/** Where each step stands, from the server's verification state. */
+function stepState(step: VerifyStep, d: VerificationState): { done: boolean; label: string; variant: "success" | "warning" | "destructive" | "secondary" | "default" } {
+  if (step === "identity") {
+    const ok = d.identityOk;
+    const c = d.checks.identity;
+    return { done: ok, ...(ok ? CHECK_STATUS.passed : c ? CHECK_STATUS[c.status] : { label: "Not started", variant: "secondary" as const }) };
+  }
+  if (step === "bank") {
+    const ok = d.bankAccounts.some((a) => a.status === "verified");
+    return { done: ok, label: ok ? "Verified" : d.bankAccounts.length ? "Needs verifying" : "Not linked", variant: ok ? "success" : "secondary" };
+  }
+  const c = d.checks[step];
+  return { done: c?.status === "passed", ...(c ? CHECK_STATUS[c.status] : { label: "Not started", variant: "secondary" as const }) };
+}
+
+/**
+ * Contextual verification, opened from onboarding, contracts, earnings and funding instead of a separate page.
+ * The same server checks, consents and disclosures as the Verification center; the steps shown depend on the context.
+ * One dialog throughout (a bottom sheet on phones): a checklist, and each step's form replaces it in place.
+ */
+export function VerificationWizard({ open, onClose, steps = ["identity"], reason, bankingHref = "/dashboard/banking/accounts" }: {
+  open: boolean; onClose: () => void; steps?: VerifyStep[]; reason?: string; bankingHref?: string;
+}) {
+  const { data, loaded, refresh } = useVerification();
+  const [active, setActive] = React.useState<VerifyStep | null>(null);
+  React.useEffect(() => { if (!open) setActive(null); }, [open]);
+  const back = () => { setActive(null); refresh(); };
+  const done = data ? steps.filter((s) => stepState(s, data).done).length : 0;
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      {!active && (
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" /> Verify your account</DialogTitle>
+          <DialogDescription>{reason ?? "Complete these checks to unlock funding. Each is checked by a provider and can be renewed later."}</DialogDescription>
+        </DialogHeader>
+      )}
+      {!loaded || !data ? <p className="py-6 text-center text-sm text-muted-foreground">{loaded ? "Verification isn't available for this account." : "Loading…"}</p>
+        : active === "identity" ? <IdentityForm onClose={back} onDone={back} />
+        : active === "income" ? <IncomeForm onClose={back} onDone={back} />
+        : active === "background" || active === "credit" ? <ConsentForm kind={active} onClose={back} onDone={back} />
+        : active === "bank" ? <><BankCard data={data} bankingHref={bankingHref} onChanged={refresh} /><DialogFooter><Button variant="ghost" onClick={back}>Back</Button></DialogFooter></>
+        : (
+          <div className="space-y-4">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground"><span>{done} of {steps.length} complete</span><span>Level {data.level}</span></div>
+              <Progress value={(done / Math.max(steps.length, 1)) * 100} className="h-1.5" />
+            </div>
+            <ul className="divide-y rounded-xl border">
+              {steps.map((s, i) => {
+                const m = META[s]; const st = stepState(s, data);
+                const blocked = s !== "identity" && s !== "bank" && !data.identityOk;
+                const inFlight = ["pending", "in_review"].includes(data.checks[s as "identity"]?.status ?? "");
+                return (
+                  <li key={s}>
+                    <button type="button" disabled={blocked || inFlight} onClick={() => setActive(s)}
+                      className="flex w-full items-center gap-3 p-3 text-left hover:bg-accent/40 disabled:cursor-not-allowed disabled:opacity-60">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">{st.done ? <BadgeCheck className="size-4" /> : <m.icon className="size-4" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">{i + 1}. {m.title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{blocked ? "Verify your identity first" : m.sub}</span>
+                      </span>
+                      <Badge variant={st.variant}>{st.label}</Badge>
+                      {!blocked && !inFlight && <ChevronRight className="size-4 text-muted-foreground" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-xs text-muted-foreground">Simulated provider: no real checks run until a partner is approved.</p>
+            <DialogFooter><Button variant="ghost" onClick={onClose}>{done === steps.length ? "Done" : "Not now"}</Button></DialogFooter>
+          </div>
+        )}
+    </Dialog>
+  );
+}
+
+/** A button (or link-styled text) that opens the wizard in place. */
+export function VerifyButton({ children = "Verify identity", steps, reason, className, variant = "link" }: {
+  children?: React.ReactNode; steps?: VerifyStep[]; reason?: string; className?: string; variant?: "link" | "button";
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      {variant === "link"
+        ? <button type="button" className={className ?? "font-medium text-primary hover:underline"} onClick={() => setOpen(true)}>{children}</button>
+        : <Button size="sm" className={className} onClick={() => setOpen(true)}>{children}</Button>}
+      <VerificationWizard open={open} onClose={() => setOpen(false)} steps={steps} reason={reason} />
+    </>
+  );
+}

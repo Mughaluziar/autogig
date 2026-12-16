@@ -23,6 +23,17 @@ def allowed(account: dict | None, user: dict) -> bool:
     return mode == "invited" and bool((account or {}).get("simulated_access"))
 
 
+def protection_state(account: dict | None, user: dict) -> str:
+    """'off' (the center doesn't exist: 404 for everyone, owners included), 'denied' or 'open'."""
+    mode = get_settings().protection_center_mode
+    if mode == "off":
+        return "off"
+    if mode == "all" or is_owner(user):
+        return "open"
+    acct = account or {}
+    return "open" if acct.get("simulated_access") or acct.get("protection_access") else "denied"
+
+
 def require_simulated_access(request: Request, user: dict = Depends(current_user)) -> dict:
     if not allowed(getattr(request.state, "account", None), user):
         raise HTTPException(403, DENIED)
