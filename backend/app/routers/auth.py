@@ -626,6 +626,12 @@ async def providers():
 _NEXT_RE = re.compile(r"^/(?![/\\])[A-Za-z0-9/_\-.~%?=&+]{0,300}$")
 
 
+# Ties a sign-in to the browser that started it (see oauth.py). The whole flow starts and ends on the website's own
+# origin, so SameSite=Lax is enough even though Apple returns with a cross-site POST in between.
+OAUTH_COOKIE = "autopilot_oauth"
+_OAUTH_COOKIE_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
+
+
 def _to_app(path: str, params: dict) -> RedirectResponse:
     return RedirectResponse(f"{get_settings().site_url}{path}?{urlencode(params)}", status_code=303)
 
@@ -635,7 +641,9 @@ def _fail(reason: str) -> RedirectResponse:
 
 
 @router.get("/oauth/{provider}/start")
-async def oauth_start(provider: str, role: str = "admin", next: str = ""):
+async def oauth_start(request: Request, provider: str, role: str = "admin", next: str = "", intent: str = ""):
+    """`intent=login` never creates an account: an unknown person returns to /login with oauth_error=no_account.
+    Anything else (the registration page) signs in or creates the account with `role`."""
     if provider not in oauth.PROVIDERS:
         raise HTTPException(404, "Unknown sign-in provider.")
     if not oauth.configured(provider):
@@ -643,16 +651,25 @@ async def oauth_start(provider: str, role: str = "admin", next: str = ""):
     state = secrets.token_urlsafe(32)
     verifier, challenge = oauth.pkce_pair() if oauth.PROVIDERS[provider].pkce else (None, None)
     nonce = secrets.token_urlsafe(24) if provider == "apple" else None
+    # Reuse the browser's value, so sign-ins started in two tabs can both finish.
+    browser = request.cookies.get(OAUTH_COOKIE, "")
+    if not _OAUTH_COOKIE_RE.match(browser):
+        browser = secrets.token_urlsafe(32)
     await oauth.save_state(state, {
         "provider": provider, "role": role if role in SIGNUP_ROLES else "admin",
         "next": next if _NEXT_RE.match(next or "") else "", "verifier": verifier, "nonce": nonce,
+        "login_only": intent == "login", "browser": oauth.browser_fingerprint(browser),
     })
-    return RedirectResponse(oauth.authorize_url(provider, state, challenge=challenge, nonce=nonce), status_code=303)
+    response = RedirectResponse(oauth.authorize_url(provider, state, challenge=challenge, nonce=nonce), status_code=303)
+    response.set_cookie(OAUTH_COOKIE, browser, max_age=int((oauth.STATE_TTL + oauth.HANDOFF_TTL).total_seconds()),
+                        httponly=True, secure=sessions._secure(request), samesite="lax",
+                        path=f"{get_settings().api_prefix}/auth/oauth")
+    return response
 
 
-async def _account_for(ident: oauth.Identity, provider: str, role: str) -> tuple[dict, bool]:
-    """The account this provider identity signs in to, creating or linking it.
-    Returns (user document, created)."""
+async def _account_for(ident: oauth.Identity, provider: str, role: str, login_only: bool = False) -> tuple[dict, bool]:
+    """The account this provider identity signs in to, creating or linking it
+    (`login_only`: never creating it). Returns (user document, created)."""
     linked = await db.find_identity(provider, ident.subject)
     doc = await db.find_user(linked["email"]) if linked else None
     if doc is None:
@@ -671,6 +688,8 @@ async def _account_for(ident: oauth.Identity, provider: str, role: str) -> tuple
                     doc["email"], {"email_verified": True, "session_version": doc.get("session_version", 0) + 1},
                     unset=("verify", "password_hash", "salt")) or doc
             return doc, False
+        if login_only:
+            raise oauth.OAuthError("no_account")
         name = ident.name or ident.email.split("@")[0].replace(".", " ").title()
         created = await db.create_user(name, ident.email, "", role, None, extra={
             "email_verified": ident.email_verified, "profile": {}, "auth_provider": provider,
@@ -701,7 +720,7 @@ async def _finish(provider: str, state: str, code: str, error: str, apple_user: 
     try:
         ident = await oauth.identify(provider, code, verifier=pending.get("verifier"), nonce=pending.get("nonce"),
                                      apple_user=apple_user)
-        doc, created = await _account_for(ident, provider, pending["role"])
+        doc, created = await _account_for(ident, provider, pending["role"], bool(pending.get("login_only")))
     except oauth.OAuthError as e:
         return _fail(e.reason)
     except Exception:
@@ -713,7 +732,8 @@ async def _finish(provider: str, state: str, code: str, error: str, apple_user: 
         _send_welcome(doc)
     if not created:
         await repo.log_activity(doc["id"], "Operator", f"Signed in with {oauth.PROVIDERS[provider].name}")
-    handoff = await oauth.create_handoff({"email": doc["email"], "created": created, "next": pending.get("next", "")})
+    handoff = await oauth.create_handoff({"email": doc["email"], "created": created, "next": pending.get("next", ""),
+                                          "browser": pending.get("browser", "")})
     return _to_app("/auth/callback", {"code": handoff})
 
 
@@ -738,7 +758,8 @@ class ExchangeBody(BaseModel):
 @router.post("/oauth/exchange")
 async def oauth_exchange(body: ExchangeBody, request: Request, response: Response):
     handoff = await oauth.take_handoff(body.code)
-    if not handoff:
+    browser = oauth.browser_fingerprint(request.cookies.get(OAUTH_COOKIE, ""))
+    if not handoff or not browser or not hmac.compare_digest(str(handoff.get("browser") or ""), browser):
         raise HTTPException(400, "This sign-in link has expired. Sign in again.")
     doc = await db.find_user(handoff["email"])
     if doc is None:

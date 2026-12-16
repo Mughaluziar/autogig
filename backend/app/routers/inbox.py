@@ -380,13 +380,16 @@ async def receive_inbound(body: InboundEmail, background: BackgroundTasks,
     return {"accepted": True, "duplicate": False, "messageId": saved["id"]}
 
 
+def conversation_id(message: dict) -> str:
+    return f"{message.get('platform')}:{message.get('thread_ref')}"
+
+
 @router.get("/conversations")
 async def conversations(user: dict = Depends(current_user)):
     messages = await repo.list_for("messages", user["id"], limit=500)
     grouped: dict[str, list[dict]] = {}
     for message in messages:
-        key = f"{message.get('platform')}:{message.get('thread_ref')}"
-        grouped.setdefault(key, []).append(message)
+        grouped.setdefault(conversation_id(message), []).append(message)
     result = []
     for key, thread in grouped.items():
         thread.sort(key=lambda item: item.get("received_at", ""))
