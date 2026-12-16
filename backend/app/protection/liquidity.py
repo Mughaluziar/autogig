@@ -135,33 +135,48 @@ async def _move(rec: dict, fields: dict, expect: tuple[str, ...]) -> dict | None
     return await store.allocations.update(rec["id"], fields, expect_version=current["version"])
 
 
-async def _pool_allocation_for(rec: dict) -> dict | None:
+async def _deployed(rec: dict) -> tuple[dict, dict] | None:
+    """The pool allocation that carried this draw, and its ledger entry, if the money has moved."""
     tag = f"liquidity:{rec['id']}"
-    rows = await crypto_pools.allocations.find({"pool": rec["pool"], "program": PROGRAM}, limit=1000)
-    return next((r for r in rows if (r.get("note") or "").startswith(tag)), None)
+    for row in await crypto_pools.allocations.find({"pool": rec["pool"], "program": PROGRAM}, limit=1000):
+        if (row.get("note") or "").startswith(tag):
+            entry = await ledger.find_by_idem(f"cpool:allocation:{row['id']}:deployed")
+            if entry:
+                return row, entry
+    return None
 
 
 async def _finish_draw(rec: dict, actor: dict) -> dict:
-    """Idempotent: deploy from the pool once (found again by its tag), then post the bridge side once (fixed key)."""
-    pool_alloc = await _pool_allocation_for(rec)
-    if pool_alloc is None:
-        try:
-            pool_alloc = await crypto_pools.deploy(actor, rec["pool"], rec["principal_cents"], PROGRAM,
-                                                   f"liquidity:{rec['id']} Safety Net facility draw")
-        except Exception as exc:
-            await _move(rec, {"status": "failed", "reason": str(exc)[:300]}, ("deploying",))
-            raise approvals.ExecutionRefused(f"The pool couldn't deploy the capital: {exc}")
-    if pool_alloc["status"] == "failed":
-        await _move(rec, {"status": "failed", "reason": pool_alloc.get("reason")}, ("deploying",))
-        raise approvals.ExecutionRefused("The pool couldn't deploy the capital.")
+    """Idempotent. The pool's cash and the advance book move in one ledger entry, and the limits are checked inside that
+    write: two draws approved together can't both pass them, and one draw can't be taken twice (approval and repair job)."""
+    fac = await facility(rec["pool"])
     amount = rec["principal_cents"]
-    entry = await ledger.post("bridge_facility_draw", [line(CASH, amount), line(FACILITY, -amount)],
-                              memo=f"Safety Net facility drew {_usd(amount)} from {rec['pool']} (simulated)",
-                              refs={"allocation_id": rec["id"], "pool_allocation_id": pool_alloc["id"]},
-                              idem=f"bridge:facility:draw:{rec['id']}")
+    mine = f"bridge:draw:{rec['id']}"
+
+    def within_limits(after: dict) -> None:
+        if ledger.usd(after, mine) > amount:
+            raise LedgerRejected("This draw has already been taken from the pool.")
+        problems = check_limits(fac, after, 0)
+        if problems:
+            raise LedgerRejected(" ".join(problems))
+
+    found = await _deployed(rec)
+    if found is None:
+        try:
+            await crypto_pools.deploy(actor, rec["pool"], amount, PROGRAM, f"liquidity:{rec['id']} Safety Net facility draw",
+                                      extra_lines=[line(CASH, amount), line(FACILITY, -amount),
+                                                   line(mine, amount), line("bridge:draw_offset", -amount)],
+                                      check_after=within_limits)
+        except Exception as exc:
+            if await _deployed(rec) is None:
+                await _move(rec, {"status": "failed", "reason": str(exc)[:300]}, ("deploying",))
+                raise approvals.ExecutionRefused(f"The pool couldn't deploy the capital: {exc}")
+        found = await _deployed(rec)
+    pool_alloc, entry = found
     done = await _move(rec, {"status": "deployed", "pool_allocation_id": pool_alloc["id"], "draw_seq": entry["seq"],
                              "deployed_at": records.now()}, ("deploying",))
-    await audit.record(actor, "liquidity.drawn", "liquidity_allocation", rec["id"], detail={"amount_cents": amount})
+    if done:
+        await audit.record(actor, "liquidity.drawn", "liquidity_allocation", rec["id"], detail={"amount_cents": amount})
     return done or await store.allocations.get(rec["id"])
 
 

@@ -975,8 +975,12 @@ approvals.register("pool_payout", approvals.Handler(permission="compliance.appro
 
 
 # -------------------------------------------------------------------------------------------- operator: allocations
-async def deploy(actor: dict, slug: str, amount_cents: int, program: str, note: str = "") -> dict:
-    """Record liquid USDC going out into one of the pool's programs."""
+async def deploy(actor: dict, slug: str, amount_cents: int, program: str, note: str = "", *,
+                 extra_lines: list | None = None, check_after=None) -> dict:
+    """Record liquid USDC going out into one of the pool's programs.
+
+    A caller with its own book and limits passes them here: `extra_lines` land in the same ledger entry and
+    `check_after(balances)` runs inside the serialised write, so draws arriving together can't both fit under a limit."""
     pool = await get_pool(slug)
     if program not in pool["programs"]:
         raise CapitalError("Choose one of this pool's programs.")
@@ -990,10 +994,12 @@ async def deploy(actor: dict, slug: str, amount_cents: int, program: str, note: 
     def check(after: dict) -> None:
         if liquid_cents(after, slug) < 0:
             raise LedgerRejected("Only liquid USDC can be deployed: cash a declared payout doesn't already own.")
+        if check_after:
+            check_after(after)
 
     try:
         entry = await ledger.post("cpool_deploy", [line(acct(slug, "cash"), -amount_cents),
-                                                   line(acct(slug, "deployed"), amount_cents)],
+                                                   line(acct(slug, "deployed"), amount_cents), *(extra_lines or [])],
                                   memo=f"{money(amount_cents)} deployed from {pool['name']} to "
                                        f"{pool['programs'][program]}",
                                   refs={"pool": slug, "allocation_id": record["id"]},

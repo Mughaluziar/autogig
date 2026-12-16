@@ -197,16 +197,18 @@ async def pay_premiums(period: str | None = None) -> dict:
             continue
         amount = int(enr["premium_cents"])
         spent = await _spent(program["id"], period)
+        used = f"operations:month:{program['id']}:{period}"  # counted in the same entry as the cash, so overlapping runs see it
 
-        def within(after: dict, spent=spent, amount=amount, budget=program["monthly_budget_cents"]) -> None:
+        def within(after: dict, spent=spent, amount=amount, used=used, budget=program["monthly_budget_cents"]) -> None:
             if ledger.balance(after, "operations:cash") < 0:
                 raise ledger.LedgerRejected("Protection operations doesn't have the cash for this premium.")
-            if spent + amount > budget:
+            if max(ledger.balance(after, used), spent + amount) > budget:
                 raise ledger.LedgerRejected("The program's monthly budget is used up.")
 
         try:
             entry = await ledger.post("operations", "sponsored_premium_paid",
-                                      [ledger.line("operations:sponsored_premiums", amount), ledger.line("operations:cash", -amount)],
+                                      [ledger.line("operations:sponsored_premiums", amount), ledger.line("operations:cash", -amount),
+                                       ledger.line(used, amount), ledger.line("operations:month_offset", -amount)],
                                       memo=f"Sponsored premium {period} for {enr['product_name']} ({program['name']})",
                                       refs={"user_id": enr["user_id"], "enrollment_id": enr["id"], "program": program["id"]},
                                       idem=f"sponsored:{enr['id']}:{period}", check=within)
