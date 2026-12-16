@@ -38,7 +38,7 @@ from .access import store as access_store
 from .pool import store as pool_store
 from .routers import api_keys as api_keys_router, team as team_router
 from .routers import fleet as fleet_router
-from .routers import pool_messages
+from .routers import messages as messages_router, pool_messages
 from .routers import assistant as assistant_router
 from . import assistant
 from . import session as session_store
@@ -254,6 +254,8 @@ app.include_router(upwork_leads.router, prefix=settings.api_prefix, dependencies
 app.include_router(pool.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Messages between a freelancer and an agency, one thread per spec. Each route checks the caller is a participant.
 app.include_router(pool_messages.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+# One list and unread count over those threads and the agency's marketplace inbox (Messages tab, floating popup).
+app.include_router(messages_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Agent Fleet Copilot: interprets free-form commands; the browser runs them.
 app.include_router(fleet_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Team & invites and personal API keys: the invite preview is public (the
