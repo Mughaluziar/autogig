@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local demonstration stack with invented accounts and data (docs/demo-runbook-2026-12-14.md). Ctrl-C stops it.
 # Nothing here reaches production: the database is a throwaway container, money modules are simulated, and the
-# AI provider is replaced by canned replies (scripts/qa/local-api.py).
+# AI provider is replaced by canned replies and the job feed by one SAMPLE listing (scripts/qa/local-api.py).
 #
 # Once, on the demo laptop (needs Docker, Node 20+ and Python 3):
 #   npm ci && npm i --no-save playwright && npx playwright install chromium
@@ -43,7 +43,7 @@ BACKEND_API_URL=$API npm run build >"$LOGS/build.log" 2>&1 || { echo "Build fail
 (cd backend && exec env -u CIRCLE_API_KEY ENVIRONMENT=test MONGODB_URI=mongodb://127.0.0.1:27019 \
   MONGODB_DB=autogig_browser_qa_demo AI_LOG="$LOGS/ai.log" SECRET_KEY=local-demo-secret-key-that-is-32-characters-long \
   OWNER_EMAILS=$OWNER_EMAIL EMAIL_VERIFICATION=false INBOUND_EMAIL_DOMAIN=in.example.test INBOUND_EMAIL_PLATFORMS=upwork,fiverr,freelancer.com \
-  INBOUND_EMAIL_WEBHOOK_SECRET=$HOOK SEED_DEMO_DATA=false SIMULATED_MODULES=all TRUSTED_PROXY_HOPS=0 \
+  INBOUND_EMAIL_WEBHOOK_SECRET=$HOOK SEED_DEMO_DATA=false DEMO_SAMPLE_FEED=1 SIMULATED_MODULES=all TRUSTED_PROXY_HOPS=0 \
   CORS_ORIGINS=$BASE PYTHONPATH=. "$PYTHON" "$ROOT/scripts/qa/local-api.py") >"$LOGS/api.log" 2>&1 &
 BACKEND=$!
 node_modules/.bin/next start -p 3100 >"$LOGS/web.log" 2>&1 &

@@ -39,7 +39,7 @@ export default function FreelancerEarningsPage() {
             { label: "Paid", value: formatCurrency(s.paid), tone: "success" },
             { label: "This month", value: formatCurrency(s.thisMonth) },
           ]} />
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <div className="min-w-0 space-y-5 lg:col-span-2">
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-base">Payout history</CardTitle></CardHeader>

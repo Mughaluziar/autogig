@@ -548,6 +548,33 @@ await guard("billing", "verification and project credit open in place", async ()
   check("billing", "the checkout simulation control appears only when the server says simulation is allowed", (await p.getByTestId("dev-simulation").count()) === (cfg.simulated && !cfg.live ? 1 : 0), JSON.stringify({ simulated: cfg.simulated, live: cfg.live }));
 });
 
+await guard("demo", "messages popup, sign-in buttons and saving before a reload", async () => {
+  const owner = pages.agency;
+  await owner.goto("/dashboard/money/transactions", { waitUntil: "networkidle" }); await owner.waitForTimeout(800);
+  await owner.getByRole("button", { name: /Record income|Income received/ }).first().click();
+  await owner.fill("#t-amt", "1234"); await owner.fill("#t-party", "Reload Check");
+  await owner.getByRole("button", { name: "Save", exact: true }).click();
+  await owner.reload({ waitUntil: "networkidle" }); await owner.waitForTimeout(1500);
+  check("demo", "a change saved just before a reload is still there", /Reload Check/.test(await text(owner)));
+  const p = pages.bob;
+  await p.goto("/freelancer", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
+  const fab = p.getByTestId("messages-popup-button");
+  await fab.click();
+  const panel = p.getByTestId("messages-popup");
+  await panel.waitFor({ timeout: 5000 });
+  const boxes = { messages: await fab.boundingBox(), bot: await p.getByRole("button", { name: /AutoBot/ }).last().boundingBox() };
+  check("demo", "the Messages popup opens without leaving the page, on the opposite side from AutoBot",
+    new URL(p.url()).pathname === "/freelancer" && boxes.messages.x < 400 && boxes.bot.x > 800, JSON.stringify(boxes));
+  const anon = await newCtx(); const a = await newPage(anon);
+  for (const path of ["/login", "/signup/freelancer"]) {
+    await a.goto(path, { waitUntil: "networkidle" }); await a.waitForTimeout(500);
+    const body = await text(a);
+    check("demo", `${path}: Google, Apple and Microsoft are shown as not available yet, with no working link`,
+      ["Google", "Apple", "Microsoft"].every((n) => body.includes(n)) && /not available yet/i.test(body) && (await a.locator('a[href*="/oauth/"]').count()) === 0);
+  }
+  await anon.close();
+});
+
 await guard("roles", "privacy and permissions", async () => {
   const specId = (await api(ctxs.agency, "GET", "/api/pool/admin/specs")).body[0].id;
   const contract = (await api(ctxs.ann, "GET", "/api/pool/my-contracts")).body[0];

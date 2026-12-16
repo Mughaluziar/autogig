@@ -64,7 +64,7 @@ export function MissionControl({ greeting, name, subtitle, actions, pulse, quick
       </nav>
 
       {/* Main: workspace tabs + right Action Queue rail */}
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 lg:col-span-2">
           {chart}
           <Tabs defaultValue={tabs[0]?.id}>

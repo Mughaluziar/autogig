@@ -43,6 +43,9 @@ For the crypto-pool demonstration (deposits, withdrawals and investor payouts in
 
 ## 2. Demo accounts (synthetic)
 
+The local demo also seeds investors (`ava.investor@`, `ben.investor@`, `iris.investor@demo.example.test`) with
+simulated pool positions, a compliance officer (`carla.compliance@demo.example.test`) and one SAMPLE job listing.
+
 Password for every account: `Demo-Synthetic-Pass-2026`. `*.example.test` addresses can't receive mail.
 
 | Account | Login as | Prepared state | Used in |

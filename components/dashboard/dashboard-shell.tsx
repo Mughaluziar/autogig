@@ -31,6 +31,7 @@ import { useAuth, dashboardHomeFor, SIGNUP_WALL, type Role } from "@/lib/auth";
 import { notifications as notificationsSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
 import { useUnreadMessages } from "@/lib/messages";
+import { MessagesPopup } from "@/components/messages/popup";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CoverOfferPrompt } from "@/components/capital/cover-offer-prompt";
 import { PageTransition } from "@/components/page-transition";
@@ -377,6 +378,7 @@ export function DashboardShell({
             </div>
           </PageTransition>
         </main>
+        {!demoMode && user && <MessagesPopup role={user.role} />}
         <CoverOfferPrompt />
       </div>
     </div>

@@ -2,6 +2,39 @@
 
 Nothing here is merged or deployed. Conflicts were found with trial merges against `design/remaining-pages` (`ba8b296`).
 
+## Release candidate `release/demo-candidate`
+
+Contains the redesign, `feat/demo-readiness`, Fahim's messaging and sign-in branch and PR #10. Not merged to `main`.
+The sections below the line are the review written before integration.
+
+Changed while integrating:
+
+- Mission Control, the verification wizard, Project Credit dialogs and Billing are kept. PR #10's action-queue rows and
+  its page-link "next steps" are left out; a Protection link appears only when the server opens that module.
+- Bid pack stays $9.90. Plus $9.99, Pro $19.99. Monthly billing only.
+- Production treats a blank `PROTECTION_CENTER` as `off`. Before, a deploy without that variable would have followed
+  `SIMULATED_MODULES=all` and shown the module to every user.
+- Messages popup (bottom-left), sign-in buttons shown as unavailable, unsaved changes sent before reload or close,
+  phone-width overflow on Mission Control and Earnings fixed, "around the clock" and "autonomous" wording removed.
+
+PR #10 review: module routes are gated (404 when off, 403 when not invited), staff routes need `protection.view` or
+`protection.manage`, money decisions use the existing approval queue, only simulated partner adapters exist, production
+refuses the live switches and never derives sandbox webhook secrets, and funding cannot stack with Project Credit. It
+was a read of the router, gating, consent, partner, event, storage and funding code plus the changes to existing money
+code, backed by the full test suite. It was not a line-by-line security audit; the insurance, assistance, savings,
+ledger and liquidity services were not read in full.
+
+Zubaid's branch: nothing needed. Its layouts, inline verification and prices are covered here; its smaller AutoBot
+button is already matched by the current compact one.
+
+## Deploy order (when approved)
+
+1. Back up the database.
+2. In Render, set `PROTECTION_CENTER=off` (auto-sync of `render.yaml` is disabled).
+3. Deploy the backend, then the website (the popup stays hidden on an older API).
+
+---
+
 ## Branches
 
 | Branch | Author | Conflicts | Recommendation |

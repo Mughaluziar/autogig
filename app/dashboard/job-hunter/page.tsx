@@ -38,7 +38,7 @@ export default function JobHunterPage() {
     <>
       <PageHeader
         title="Job Hunter"
-        description="Autonomous direct-employment applications — JobSpy feed → match → tailor → apply."
+        description="Direct-employment applications — JobSpy feed → match → tailor → review."
         actions={<Badge variant="outline">Max 10 applications / day</Badge>}
       />
 
