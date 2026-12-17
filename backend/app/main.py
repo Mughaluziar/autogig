@@ -39,6 +39,7 @@ from .pool import store as pool_store
 from .routers import api_keys as api_keys_router, team as team_router
 from .routers import fleet as fleet_router
 from .routers import messages as messages_router, pool_messages
+from .routers import bids as bids_router
 from .routers import assistant as assistant_router
 from . import assistant
 from . import session as session_store
@@ -277,7 +278,7 @@ app.include_router(api_keys_router.router, prefix=settings.api_prefix, dependenc
 
 # Agency dashboard — admin accounts only.
 for r in (studio.router, growth.router, freelancer.router, upwork.router,
-          automation.router):
+          automation.router, bids_router.router):
     app.include_router(r, prefix=settings.api_prefix, dependencies=[Depends(require_roles("admin"))])
 
 # Demo-data features (agents, arbitrage, QA, contracts, portals…) read one

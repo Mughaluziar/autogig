@@ -239,6 +239,21 @@ class Collection:
             raise Conflict(self._message_for(exc)) from exc
         return _clean(doc)
 
+    async def delete(self, record_id: str, *, user_id: str | None = None) -> bool:
+        """By id; scoped to `user_id` unless None. True when a record was removed."""
+        if not isinstance(record_id, str) or not record_id:
+            return False
+        if not db.enabled():
+            for r in self._mem:
+                if r["id"] == record_id and (user_id is None or r.get("user_id") == user_id):
+                    self._mem.remove(r)
+                    return True
+            return False
+        query = {"_id": record_id}
+        if user_id is not None:
+            query["user_id"] = user_id
+        return (await db._get_db()[self.name].delete_one(query)).deleted_count == 1
+
     def reset_memory(self) -> None:
         self._mem.clear()
 

@@ -119,6 +119,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("messages", _uid(), "delete", "Forwarded alert emails and conversation messages (may name third parties).",
          True, lambda: repo._mem_lists["messages"]),
     Coll("proposals", _uid(), "delete", "Drafted proposals.", True, lambda: repo._mem_lists["proposals"]),
+    Coll("radar_bids", _uid(), "delete", "Job Radar and Gigs pipeline: the listings the user tracks, their bids and "
+         "proposals, and how each was sent.", True, lambda: _rec("radar_bids")),
     Coll("upwork_leads", _uid(), "delete", "Leads parsed from forwarded Upwork alert emails.", True,
          lambda: repo._mem_lists["upwork_leads"]),
     Coll("orders", _uid(), "delete", "Marketplace orders the user tracks (client names are third-party data).", True,
