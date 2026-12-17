@@ -212,6 +212,19 @@ def password_changed_email(name: str) -> tuple[str, str]:
     )
 
 
+def security_change_email(name: str, change: str) -> tuple[str, str]:
+    """A notice after a sign-in setting changed. `change` is one plain sentence, for example
+    "Two-step sign-in was turned off."."""
+    return (
+        "A sign-in setting of your AutoGig account changed",
+        _layout(f"Your sign-in settings changed, {_first(name)}", f"""
+<p>{escape(change)}</p>
+<p>If this was you, there is nothing to do. If it wasn't, reset your password now and review your sign-in settings.</p>""",
+                preheader="If this wasn't you, reset your password now.",
+                button=("Review your settings", f"{get_settings().site_url}/dashboard/settings")),
+    )
+
+
 def email_change_code_email(name: str, code: str, minutes: int) -> tuple[str, str]:
     return (
         f"{code} confirms your new AutoGig email address",

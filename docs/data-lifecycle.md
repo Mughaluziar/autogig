@@ -49,6 +49,7 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `users` | yes | **Deleted** | The account. Replaced by a tombstone (id and deletion time only) so the id is never reused; the email can sign up again. |
 | `deleted_accounts` | no | Kept as is | Tombstones: id and deletion date only. |
 | `oauth_identities` | yes | **Deleted** | Links a Google/GitHub/... login to the account. |
+| `user_sessions` | yes | **Deleted** | Where the account is signed in: device label, shortened network address and times of each session (never the session token). |
 | `api_keys` | yes | **Deleted** | Personal API keys (the export lists names and prefixes, never the key). |
 | `workspaces` | yes | **Deleted** | Dashboard state: accounts, gigs, radar, growth. |
 | `settings` | yes | **Deleted** | Preferences. |
@@ -59,6 +60,12 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `bids` | yes | **Deleted** | The user's own saved bids/drafts. |
 | `messages` | yes | **Deleted** | Forwarded alert emails and conversation messages (may name third parties). |
 | `proposals` | yes | **Deleted** | Drafted proposals. |
+| `radar_bids` | yes | **Deleted** | Job Radar and Gigs pipeline: the listings the user tracks, their bids and proposals, and how each was sent. |
+| `marketplace_accounts` | yes | **Deleted** | Marketplace profiles the user added (platform and username) and how each was verified (masked address, dates). |
+| `account_proofs` | yes | **Deleted** | Keyed fingerprints of the evidence that verified the user's marketplace profiles, so one proof can't verify two accounts. |
+| `fleet_states` | yes | **Deleted** | Agent Fleet: the user's agents, guardrails, chat with the copilot and listings found for drafting. |
+| `fleet_runs` | yes | **Deleted** | Agent Fleet run history: what each agent did and when. |
+| `fleet_approvals` | yes | **Deleted** | Agent Fleet drafts waiting for the user, and the ones they approved or rejected (client messages may name third parties). |
 | `upwork_leads` | yes | **Deleted** | Leads parsed from forwarded Upwork alert emails. |
 | `orders` | yes | **Deleted** | Marketplace orders the user tracks (client names are third-party data). |
 | `order_accounts` | yes | **Deleted** | Connected marketplace accounts (inbound-address hash is not exported). |

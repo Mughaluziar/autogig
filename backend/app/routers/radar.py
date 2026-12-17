@@ -11,8 +11,9 @@ Endpoints
   GET  /api/radar/jobs/{id}                       -> one listing from this user's recent
                                                      scans or saved jobs, full text + similar
   GET  /api/radar/sources                         -> every source, gate state and health
-  POST /api/radar/proposal                        -> Groq-written proposal for a job
+  POST /api/radar/proposal                        -> Groq-written proposal for a job; with bidId, stored on that bid
 
+Every listing in /radar/jobs and /radar/jobs/{id} carries `bid` (the user's bid on it, see app/bids.py) or null.
 The match score is computed locally (fast, free). The proposal uses Groq.
 """
 import asyncio
@@ -24,7 +25,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import job_sources, llm
+from .. import bids, job_sources, llm
 from .. import db, repo, seed
 from ..auth import current_user
 from ..config import get_settings
@@ -242,7 +243,7 @@ async def radar_jobs(q: str = "", limit: int = 30, kind: str = "all", user: dict
         rows = await _with_alert_leads(user["id"], result["jobs"], skills, kind)
         _remember(user["id"], rows[:limit])
         await _persist_recent(user["id"], rows[:limit])
-        result["jobs"] = [_summary(job) for job in rows[:limit]]
+        result["jobs"] = await _with_bids(user["id"], [_summary(job) for job in rows[:limit]])
         result["total"] = len(rows)
         return result
     async with httpx.AsyncClient(timeout=12, follow_redirects=True, headers={"User-Agent": _UA}) as client:
@@ -284,34 +285,49 @@ async def radar_jobs(q: str = "", limit: int = 30, kind: str = "all", user: dict
     _remember(user["id"], rows[:limit])
     await _persist_recent(user["id"], rows[:limit])
     response = dict(result)
-    response["jobs"] = [_summary(job) for job in rows[:limit]]
+    response["jobs"] = await _with_bids(user["id"], [_summary(job) for job in rows[:limit]])
     response["total"] = len(rows)
     if len(rows) != len(jobs):
         response["sources"] = list(dict.fromkeys([*result["sources"], upwork_leads.alerts.SOURCE]))
     return response
 
 
+async def _with_bids(user_id: str, rows: list[dict]) -> list[dict]:
+    """Each listing with the user's bid on it (or None). Done per request, after caching: bids change often."""
+    mine = await bids.for_listings(user_id, [row["id"] for row in rows])
+    return [{**row, "bid": bids.brief(mine[row["id"]]) if row["id"] in mine else None} for row in rows]
+
+
+async def find_listing(user_id: str, job_id: str) -> tuple[dict | None, str | None, list[dict]]:
+    """A listing this user was shown in a recent scan, saved, or got as an Upwork alert lead:
+    (row, origin, the recent rows searched). Row and origin are None when it isn't found."""
+    recent = _recent_rows(user_id)
+    found = next((row for row in recent if row["id"] == job_id), None)
+    if found:
+        return found, "scan", recent
+    persisted = await _persisted_recent(user_id)
+    recent = persisted + recent
+    found = next((row for row in persisted if row.get("id") == job_id), None)
+    if found:
+        return found, "scan", recent
+    profile = await repo.get_settings_doc(user_id, seed.SETTINGS)
+    found = next((row for row in profile.get("radarSavedJobs", []) if row.get("id") == job_id), None)
+    if found:
+        return found, "saved", recent
+    found = await upwork_leads.listing_by_id(user_id, job_id)
+    return (found, "upwork-alert", recent) if found else (None, None, recent)
+
+
 @router.get("/radar/jobs/{job_id:path}")
 async def radar_job(job_id: str, user: dict = Depends(current_user)):
     """One listing this user was shown in a recent scan (full description) or
-    saved earlier, plus similar listings from the same scans."""
-    recent = _recent_rows(user["id"])
-    found = next((row for row in recent if row["id"] == job_id), None)
-    origin = "scan"
-    if not found:
-        persisted = await _persisted_recent(user["id"])
-        found = next((row for row in persisted if row.get("id") == job_id), None)
-        recent = persisted + recent
-    if not found:
-        profile = await repo.get_settings_doc(user["id"], seed.SETTINGS)
-        found = next((row for row in profile.get("radarSavedJobs", []) if row.get("id") == job_id), None)
-        origin = "saved"
-    if not found:
-        found = await upwork_leads.listing_by_id(user["id"], job_id)
-        origin = "upwork-alert"
+    saved earlier, plus similar listings from the same scans, and the user's bid on it."""
+    found, origin, recent = await find_listing(user["id"], job_id)
     if not found:
         raise HTTPException(404, "This listing isn't in your recent scans any more. Run a new scan to find it again.")
-    return {"job": found, "similar": _similar(found, recent), "origin": origin}
+    bid = await bids.for_listing(user["id"], job_id)
+    return {"job": found, "similar": await _with_bids(user["id"], _similar(found, recent)), "origin": origin,
+            "bid": bids.bid_out(bid, user) if bid else None}
 
 
 class SkillProfileBody(BaseModel):
@@ -422,6 +438,7 @@ class ProposalBody(BaseModel):
     skills: str = Field(default="", max_length=1000)
     userName: str = Field(default="", max_length=160)
     tone: str = Field(default="professional", max_length=40)
+    bidId: str | None = Field(default=None, max_length=64)
 
 
 class ProposalDraftUpdate(BaseModel):
@@ -468,6 +485,9 @@ async def _freelancer_background(user: dict) -> str:
 
 @router.post("/radar/proposal")
 async def radar_proposal(body: ProposalBody, user: dict = Depends(current_user)):
+    if body.bidId:
+        # Refuse before spending an AI call on a draft that can't be stored.
+        bids.check_draftable(await bids.get(user["id"], body.bidId))
     name = body.userName or "a specialist"
     skills = body.skills or "full-stack development"
     background = await _freelancer_background(user)
@@ -519,5 +539,6 @@ async def radar_proposal(body: ProposalBody, user: dict = Depends(current_user))
         "status": "draft", "aiGenerated": bool(generated),
         "manualSubmitOnly": is_upwork,
     })
+    bid = await bids.attach_draft(user["id"], body.bidId, text, saved["id"], bool(generated)) if body.bidId else None
     return {"ok": True, "proposal": text, "proposalId": saved["id"], "aiGenerated": bool(generated),
-            "manualSubmitOnly": is_upwork}
+            "manualSubmitOnly": is_upwork, "bid": bids.bid_out(bid, user) if bid else None}

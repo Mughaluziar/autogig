@@ -62,6 +62,17 @@ async def is_revoked(jti: str) -> bool:
     return jti in _mem_revoked
 
 
+async def revoked_among(jtis: list[str]) -> set[str]:
+    """Which of these session ids were revoked, in one query."""
+    jtis = [j for j in jtis if j]
+    if not jtis:
+        return set()
+    if db.enabled():
+        cursor = db._get_db().revoked_sessions.find({"_id": {"$in": jtis}}, {"_id": 1})
+        return {d["_id"] async for d in cursor}
+    return {j for j in jtis if j in _mem_revoked}
+
+
 def csrf_for(jti: str) -> str:
     return hmac.new(get_settings().secret_key.encode(), f"csrf:{jti}".encode(), hashlib.sha256).hexdigest()
 

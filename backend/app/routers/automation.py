@@ -17,7 +17,10 @@ Engines:
               own accounts (PLAN.md Phase 3) only platform owners can use it.
   simulation  a scripted step log, labelled as such — nothing is sent.
 
-A real auto_apply spends one bid credit on approval, refunded if it fails.
+A real auto_apply uses one of the user's daily bid slots and spends one bid credit on approval; both come back if
+it fails. Given a bidId (app/bids.py), the job sends that radar bid: the bid's listing is the job's link, the user's
+bid rules apply, the bid is sent at most once, and a completed real send marks it Applied. A simulated run never
+changes the bid.
 """
 import asyncio
 import logging
@@ -29,7 +32,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .. import repo, urlsafety
+from .. import bids, repo, urlsafety
 from ..auth import current_user, is_owner
 from ..config import get_settings
 
@@ -121,6 +124,8 @@ async def _recover_stuck(uid: str) -> int:
             recovered += 1
             if j.get("creditCharged"):
                 await repo.refund_credit(uid, "bid")
+            if j.get("slotDay"):
+                await bids.release_daily_slot(uid, j["slotDay"])
     return recovered
 
 
@@ -170,6 +175,7 @@ class JobBody(BaseModel):
     url: str = Field("", max_length=2048)
     instructions: str = Field("", max_length=16000)
     fields: dict = Field(default_factory=dict)
+    bidId: str | None = Field(None, max_length=64)
 
     @field_validator("kind")
     @classmethod
@@ -243,6 +249,21 @@ def _targets_upwork(body: "JobBody") -> bool:
     return "upwork" in body.platform.lower() or host == "upwork.com" or host.endswith(".upwork.com")
 
 
+async def _bid_for_job(body: "JobBody", user: dict) -> dict:
+    """The radar bid this job will send, after checking the job may send it."""
+    if body.kind != "auto_apply":
+        raise HTTPException(422, "Only an auto_apply job can send a bid.")
+    bid = await bids.get(user["id"], body.bidId)
+    bids.check_sendable(bid, "automation", user)
+    listing_url = (bid.get("listing") or {}).get("url", "")
+    if body.url and body.url.rstrip("/") != listing_url.rstrip("/"):
+        raise HTTPException(422, "The job's link isn't the listing this bid tracks.")
+    open_job = await repo.get("automation_jobs", user["id"], bid["automation_job_id"]) if bid.get("automation_job_id") else None
+    if open_job and open_job.get("status") in ("running", "needs_approval"):
+        raise HTTPException(409, "This bid already has an automation job open. Approve or cancel it first.")
+    return bid
+
+
 @router.post("/automation/jobs")
 async def create_job(body: JobBody, user: dict = Depends(current_user)):
     # Upwork is human-in-the-loop only: drafts are copied and submitted by the
@@ -251,25 +272,29 @@ async def create_job(body: JobBody, user: dict = Depends(current_user)):
         raise HTTPException(422, "Automation is not available for Upwork. Copy the proposal and submit it "
                                  "yourself on upwork.com.")
     await _recover_stuck(user["id"])
+    bid = await _bid_for_job(body, user) if body.bidId else None
+    target = body.url or (bid["listing"].get("url", "") if bid else "")
     url = _worker_for(user)
     # Only a real worker ever visits the URL; simulation never touches the network.
-    err = await asyncio.to_thread(urlsafety.resolve_problem, body.url) if (url and body.url) else None
+    err = await asyncio.to_thread(urlsafety.resolve_problem, target) if (url and target) else None
     if err:
         raise HTTPException(422, err)
     title = body.title or body.kind
     job = await repo.add("automation_jobs", user["id"], {
         "kind": body.kind, "platform": body.platform, "title": title,
-        "url": body.url, "instructions": body.instructions, "fields": body.fields,
+        "url": target, "instructions": body.instructions, "fields": body.fields,
         "status": "running", "steps": [], "engine": "worker" if url else "simulation",
-        "createdAt": _now(), "updatedAt": _now(),
+        "createdAt": _now(), "updatedAt": _now(), **({"bidId": bid["id"]} if bid else {}),
     })
     # Admission control without a race: insert first, then count. Concurrent requests may both be turned away,
     # but never both admitted over the limit.
     if await _open_count(user["id"]) > MAX_OPEN_JOBS:
         await repo.delete("automation_jobs", user["id"], job["id"])
         raise HTTPException(429, f"You already have {MAX_OPEN_JOBS} jobs open. Approve or cancel some first.")
+    if bid:
+        await bids.change(user["id"], bid["id"], {"automation_job_id": job["id"]})
     payload = {"job_id": job["id"], "kind": body.kind, "platform": body.platform,
-               "url": body.url, "instructions": body.instructions, "fields": body.fields, "dry_run": True}
+               "url": target, "instructions": body.instructions, "fields": body.fields, "dry_run": True}
     result = (await _call_worker(url, payload) or _WORKER_DOWN) if url else _simulate(body.kind, dry_run=True)
     job = await repo.update("automation_jobs", user["id"], job["id"], {
         "steps": result.get("steps", []),
@@ -300,12 +325,27 @@ async def approve_job(job_id: str, user: dict = Depends(current_user)):
             await repo.update("automation_jobs", uid, job_id, {"status": "needs_approval", "updatedAt": _now()})
             raise HTTPException(422, err)
     charged = False
+    day = None
+    bid_id = job.get("bidId")
+    claimed = False
     if url and job["kind"] == "auto_apply":
-        if await repo.spend_credit(uid, "bid") is None:
+        try:
+            if bid_id:
+                bid = await bids.claim_send(user, bid_id, "automation")
+                claimed = True
+                await bids.check_rules(uid, bid["listing"].get("matchScore"), bid.get("bid_amount"))
+            day = await bids.reserve_daily_slot(uid)
+            if await repo.spend_credit(uid, "bid") is None:
+                raise HTTPException(402, "No bid credits left — top up to send this application.")
+        except HTTPException:
+            if day:
+                await bids.release_daily_slot(uid, day)
+            if claimed:
+                await bids.release_send(uid, bid_id)
             await repo.update("automation_jobs", uid, job_id, {"status": "needs_approval", "updatedAt": _now()})
-            raise HTTPException(402, "No bid credits left — top up to send this application.")
+            raise
         charged = True
-        await repo.update("automation_jobs", uid, job_id, {"creditCharged": True})
+        await repo.update("automation_jobs", uid, job_id, {"creditCharged": True, "slotDay": day})
 
     payload = {"job_id": job_id, "kind": job["kind"], "platform": job["platform"],
                "url": job["url"], "instructions": job["instructions"], "fields": job["fields"], "dry_run": False}
@@ -313,7 +353,13 @@ async def approve_job(job_id: str, user: dict = Depends(current_user)):
     status = result.get("status", "completed")
     if charged and status != "completed":
         await repo.refund_credit(uid, "bid")
-        await repo.update("automation_jobs", uid, job_id, {"creditCharged": False})
+        await bids.release_daily_slot(uid, day)
+        await repo.update("automation_jobs", uid, job_id, {"creditCharged": False, "slotDay": None})
+    if claimed:
+        if status == "completed":
+            await bids.mark_sent(uid, bid_id, "automation")
+        else:
+            await bids.release_send(uid, bid_id)
     job = await repo.update("automation_jobs", uid, job_id, {
         "steps": result.get("steps", []), "status": status, "updatedAt": _now(),
     })

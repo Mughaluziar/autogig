@@ -13,6 +13,7 @@ PUBLIC = {
     ("GET", "/api/plans"), ("GET", "/api/legal/versions"), ("GET", "/api/token/transparency"), ("GET", "/api/auth/providers"),
     ("POST", "/api/auth/signup"), ("POST", "/api/auth/forgot-password"), ("POST", "/api/auth/reset-password"),
     ("POST", "/api/auth/logout"),
+    ("POST", "/api/auth/login/two-step"),                                          # signed sign-in challenge in the body
     ("GET", "/api/auth/oauth/{provider}/start"), ("GET", "/api/auth/oauth/{provider}/callback"),
     ("POST", "/api/auth/oauth/{provider}/callback"), ("POST", "/api/auth/oauth/exchange"),
     ("POST", "/api/beta-testers"), ("POST", "/api/waitlist"),

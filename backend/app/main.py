@@ -39,6 +39,10 @@ from .pool import store as pool_store
 from .routers import api_keys as api_keys_router, team as team_router
 from .routers import fleet as fleet_router
 from .routers import messages as messages_router, pool_messages
+from .routers import accounts as accounts_router
+from .routers import account_settings as account_settings_router
+from .account_settings import devices as account_devices
+from .routers import bids as bids_router
 from .routers import assistant as assistant_router
 from . import assistant
 from . import session as session_store
@@ -150,6 +154,7 @@ async def startup() -> None:
             await subscriptions_store.ensure_indexes()
             await oauth.ensure_indexes()
             await session_store.ensure_indexes()
+            await account_devices.ensure_indexes()
             await pool_store.ensure_indexes()
             await pool.recover_pending()
             await access_store.ensure_indexes()
@@ -167,11 +172,14 @@ async def startup() -> None:
     if settings.credit_jobs_runner and settings.environment != "test":
         from .credit import service as credit_service
         app.state.credit_jobs = asyncio.create_task(credit_service.scheduler_loop())
+    if settings.fleet_runner and settings.environment != "test":
+        from .fleet import service as fleet_service
+        app.state.fleet = asyncio.create_task(fleet_service.scheduler_loop())
 
 
 @app.on_event("shutdown")
 async def shutdown() -> None:
-    tasks = [task for name in ("housekeeping", "credit_jobs")
+    tasks = [task for name in ("housekeeping", "credit_jobs", "fleet")
              if (task := getattr(app.state, name, None)) is not None]
     for task in tasks:
         task.cancel()
@@ -265,7 +273,7 @@ app.include_router(pool.router, prefix=settings.api_prefix, dependencies=[Depend
 app.include_router(pool_messages.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # One list and unread count over those threads and the agency's marketplace inbox (Messages tab, floating popup).
 app.include_router(messages_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
-# Agent Fleet Copilot: interprets free-form commands; the browser runs them.
+# Agent Fleet Copilot and Writer drafts. The fleet itself (agents, runs, approvals) is agency-only, below.
 app.include_router(fleet_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Team & invites and personal API keys: the invite preview is public (the
 # link token authorises it); everything else needs a session.
@@ -273,11 +281,12 @@ app.include_router(team_router.public_router, prefix=settings.api_prefix)
 app.include_router(team_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(me.public_router, prefix=settings.api_prefix)
 app.include_router(me.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(account_settings_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(api_keys_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 
 # Agency dashboard — admin accounts only.
 for r in (studio.router, growth.router, freelancer.router, upwork.router,
-          automation.router):
+          automation.router, bids_router.router, fleet_router.admin_router, accounts_router.router):
     app.include_router(r, prefix=settings.api_prefix, dependencies=[Depends(require_roles("admin"))])
 
 # Demo-data features (agents, arbitrage, QA, contracts, portals…) read one

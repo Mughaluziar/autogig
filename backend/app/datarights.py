@@ -31,7 +31,8 @@ log = logging.getLogger("autopilot.datarights")
 
 # Fields that never leave the server, in any collection.
 NEVER_EXPORT = frozenset({"_id", "password_hash", "salt", "token_hash", "key_hash", "inbound_token_hash",
-                          "reset", "verify", "email_change", "session_version", "totp_secret"})
+                          "reset", "verify", "email_change", "session_version", "totp_secret", "totp_pending",
+                          "totp_recovery", "totp_last_step"})
 NAME_KEYS = ("name", "display_name", "freelancer_name", "owner_name", "invited_by_name", "client_name", "holder",
              "nickname", "legal_name")
 
@@ -105,6 +106,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("deleted_accounts", (("id", "id"),), "keep", "Tombstones: id and deletion date only.", False),
     Coll("oauth_identities", (("email", "email"),), "delete", "Links a Google/GitHub/... login to the account.", True,
          lambda: db._mem_identities),
+    Coll("user_sessions", _uid(), "delete", "Where the account is signed in: device label, shortened network address "
+         "and times of each session (never the session token).", True, lambda: _rec("user_sessions")),
     Coll("api_keys", _uid(), "delete", "Personal API keys (the export lists names and prefixes, never the key).", True,
          lambda: access_store._mem["keys"]),
     # --- the user's own working data (deleted) --------------------------------------------------------------
@@ -119,6 +122,18 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("messages", _uid(), "delete", "Forwarded alert emails and conversation messages (may name third parties).",
          True, lambda: repo._mem_lists["messages"]),
     Coll("proposals", _uid(), "delete", "Drafted proposals.", True, lambda: repo._mem_lists["proposals"]),
+    Coll("radar_bids", _uid(), "delete", "Job Radar and Gigs pipeline: the listings the user tracks, their bids and "
+         "proposals, and how each was sent.", True, lambda: _rec("radar_bids")),
+    Coll("marketplace_accounts", _uid(), "delete", "Marketplace profiles the user added (platform and username) and "
+         "how each was verified (masked address, dates).", True, lambda: _rec("marketplace_accounts")),
+    Coll("account_proofs", _uid(), "delete", "Keyed fingerprints of the evidence that verified the user's marketplace "
+         "profiles, so one proof can't verify two accounts.", True, lambda: _rec("account_proofs")),
+    Coll("fleet_states", _uid(), "delete", "Agent Fleet: the user's agents, guardrails, chat with the copilot and "
+         "listings found for drafting.", True, lambda: _rec("fleet_states")),
+    Coll("fleet_runs", _uid(), "delete", "Agent Fleet run history: what each agent did and when.", True,
+         lambda: _rec("fleet_runs")),
+    Coll("fleet_approvals", _uid(), "delete", "Agent Fleet drafts waiting for the user, and the ones they approved or "
+         "rejected (client messages may name third parties).", True, lambda: _rec("fleet_approvals")),
     Coll("upwork_leads", _uid(), "delete", "Leads parsed from forwarded Upwork alert emails.", True,
          lambda: repo._mem_lists["upwork_leads"]),
     Coll("orders", _uid(), "delete", "Marketplace orders the user tracks (client names are third-party data).", True,

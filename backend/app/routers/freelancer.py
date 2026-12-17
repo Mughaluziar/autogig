@@ -17,7 +17,8 @@ Endpoints
   GET  /api/freelancer/status                 -> connected? live or sandbox?
   GET  /api/freelancer/projects?q=&limit=      -> active projects (official or sandbox)
   POST /api/freelancer/bid/prepare             -> AI-drafted bid proposal (no submit)
-  POST /api/freelancer/bid/place               -> place a bid (requires approved=true)
+  POST /api/freelancer/bid/place               -> place a bid (requires approved=true); with bidId, the radar
+                                                 bid it sends (app/bids.py): sent once, then marked Applied
 """
 import logging
 import time
@@ -26,7 +27,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import llm, repo, seed
+from .. import bids, llm, repo, seed
 from ..auth import current_user, is_owner
 from ..config import get_settings
 
@@ -202,6 +203,7 @@ class BidPlaceBody(BaseModel):
     approved: bool = False   # must be explicitly true — human-in-the-loop gate
     matchScore: int = 0
     proposalId: str | None = Field(default=None, max_length=100)
+    bidId: str | None = Field(default=None, max_length=64)
 
 
 class BidRulesBody(BaseModel):
@@ -250,64 +252,77 @@ async def bid_place(body: BidPlaceBody, user: dict = Depends(current_user)):
         raise HTTPException(422, "Bid not approved — human approval required before placing.")
     if not body.proposal or len(body.proposal) < 30:
         raise HTTPException(422, "Proposal too short.")
-    settings = await repo.get_settings_doc(user["id"], seed.SETTINGS)
-    rules = settings.get("bidRules", {"minimumMatchScore": 0, "minimumBudget": 0, "dailyBidCap": 5})
-    if body.matchScore < int(rules.get("minimumMatchScore", 0)):
-        raise HTTPException(422, "This job is below your minimum match score.")
-    if body.amount < float(rules.get("minimumBudget", 0)):
-        raise HTTPException(422, "This bid is below your minimum budget rule.")
-    today = time.strftime("%Y-%m-%d", time.gmtime())
+    bid = await bids.get(user["id"], body.bidId) if body.bidId else None
+    if bid:
+        bids.check_sendable(bid, "freelancer_api", user)
+        if bids.freelancer_project_number(bid["listing_id"]) != bids.freelancer_project_number(body.projectId):
+            raise HTTPException(422, "This project isn't the listing the bid tracks.")
+    match_score = (bid["listing"].get("matchScore") if bid else None)
+    await bids.check_rules(user["id"], body.matchScore if match_score is None else match_score, body.amount)
     token, base, _ = _cfg()
     if token and not get_settings().freelancer_sandbox and not get_settings().freelancer_api_approved:
         raise HTTPException(503, "Freelancer.com written API permission is required before production access.")
     if token and not is_owner(user):
         raise HTTPException(403, "Real bidding needs your own connected Freelancer.com account — coming soon.")
-    cap = int(rules.get("dailyBidCap", 5))
-    if not await repo.reserve_daily_bid_slot(user["id"], today, cap):
-        raise HTTPException(429, "Your daily bid cap has been reached.")
-    if not token:
-        # Demo/sandbox: record the intent so the pipeline is exercisable.
-        await repo.add("bids", user["id"], {"platform": "Freelancer.com", "projectId": body.projectId,
-                                             "amount": body.amount, "status": "sandbox", "matchScore": body.matchScore})
-        if body.proposalId:
-            await repo.update("proposals", user["id"], body.proposalId,
-                              {"status": "sandbox", "amount": body.amount})
-        await repo.log_activity(user["id"], "Freelancer Connector", f"[sandbox] Bid recorded on {body.projectId} — ${body.amount} (not sent)")
-        return {"ok": True, "live": False, "bidId": f"sb-bid-{int(time.time())}", "message": "Recorded in sandbox — connect a token to place real bids."}
-    if await repo.spend_credit(user["id"], "bid") is None:
-        await repo.release_daily_bid_slot(user["id"], today)
-        raise HTTPException(402, "No bid credits left — top up to place this bid.")
+    project = bids.freelancer_project_number(body.projectId)
+    if token and project is None:
+        raise HTTPException(422, "This isn't a Freelancer.com project.")
+    if bid:
+        await bids.claim_send(user, bid["id"], "freelancer_api")
+    sent = None
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            r = await client.post(
-                f"{base}/projects/0.1/bids/",
-                headers={"freelancer-oauth-v1": token},
-                json={
-                    "project_id": int(body.projectId.replace("fl-", "")),
-                    "amount": body.amount,
-                    "period": body.periodDays,
-                    "milestone_percentage": 100,
-                    "description": body.proposal,
-                },
-            )
-            data = r.json()
-    except Exception as exc:
-        await repo.refund_credit(user["id"], "bid")
-        await repo.release_daily_bid_slot(user["id"], today)
-        log.warning("Freelancer.com bid place failed: %s", exc)
-        await repo.log_activity(user["id"], "Freelancer Connector", f"Bid on {body.projectId} failed — nothing was placed", "error")
-        raise HTTPException(502, f"Freelancer API error: {exc}")
-    ok = r.status_code < 300 and data.get("status") != "error"
-    if not ok:
-        await repo.refund_credit(user["id"], "bid")
-        await repo.release_daily_bid_slot(user["id"], today)
-    await repo.log_activity(user["id"], "Freelancer Connector",
-                            f"Placed real bid on {body.projectId} — ${body.amount}" if ok else f"Bid on {body.projectId} rejected by Freelancer.com",
-                            "success" if ok else "warning")
-    if ok:
-        await repo.add("bids", user["id"], {"platform": "Freelancer.com", "projectId": body.projectId,
-                                             "amount": body.amount, "status": "placed", "matchScore": body.matchScore})
-        if body.proposalId:
-            await repo.update("proposals", user["id"], body.proposalId,
-                              {"status": "submitted", "amount": body.amount})
-    return {"ok": ok, "live": True, "response": data}
+        today = await bids.reserve_daily_slot(user["id"])
+        if not token:
+            # Demo/sandbox: record the intent so the pipeline is exercisable. (A radar bid never gets here:
+            # check_sendable refuses it without a token.)
+            await repo.add("bids", user["id"], {"platform": "Freelancer.com", "projectId": body.projectId,
+                                                 "amount": body.amount, "status": "sandbox", "matchScore": body.matchScore})
+            if body.proposalId:
+                await repo.update("proposals", user["id"], body.proposalId,
+                                  {"status": "sandbox", "amount": body.amount})
+            await repo.log_activity(user["id"], "Freelancer Connector", f"[sandbox] Bid recorded on {body.projectId} — ${body.amount} (not sent)")
+            return {"ok": True, "live": False, "bidId": f"sb-bid-{int(time.time())}", "message": "Recorded in sandbox — connect a token to place real bids."}
+        if await repo.spend_credit(user["id"], "bid") is None:
+            await bids.release_daily_slot(user["id"], today)
+            raise HTTPException(402, "No bid credits left — top up to place this bid.")
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                r = await client.post(
+                    f"{base}/projects/0.1/bids/",
+                    headers={"freelancer-oauth-v1": token},
+                    json={
+                        "project_id": project,
+                        "amount": body.amount,
+                        "period": body.periodDays,
+                        "milestone_percentage": 100,
+                        "description": body.proposal,
+                    },
+                )
+                data = r.json()
+        except Exception as exc:
+            await repo.refund_credit(user["id"], "bid")
+            await bids.release_daily_slot(user["id"], today)
+            log.warning("Freelancer.com bid place failed: %s", exc)
+            await repo.log_activity(user["id"], "Freelancer Connector", f"Bid on {body.projectId} failed — nothing was placed", "error")
+            raise HTTPException(502, f"Freelancer API error: {exc}")
+        ok = r.status_code < 300 and data.get("status") != "error"
+        if not ok:
+            await repo.refund_credit(user["id"], "bid")
+            await bids.release_daily_slot(user["id"], today)
+        await repo.log_activity(user["id"], "Freelancer Connector",
+                                f"Placed real bid on {body.projectId} — ${body.amount}" if ok else f"Bid on {body.projectId} rejected by Freelancer.com",
+                                "success" if ok else "warning")
+        if ok:
+            await repo.add("bids", user["id"], {"platform": "Freelancer.com", "projectId": body.projectId,
+                                                 "amount": body.amount, "status": "placed", "matchScore": body.matchScore})
+            if body.proposalId:
+                await repo.update("proposals", user["id"], body.proposalId,
+                                  {"status": "submitted", "amount": body.amount})
+            if bid:
+                external = ((data.get("result") or {}).get("id") if isinstance(data, dict) else None)
+                sent = await bids.mark_sent(user["id"], bid["id"], "freelancer_api",
+                                            external_id=str(external) if external is not None else None)
+        return {"ok": ok, "live": True, "response": data, "bid": bids.bid_out(sent, user) if sent else None}
+    finally:
+        if bid and sent is None:
+            await bids.release_send(user["id"], bid["id"])
