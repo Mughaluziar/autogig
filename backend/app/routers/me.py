@@ -50,7 +50,8 @@ def _reauth(doc: dict, password: str | None, request: Request) -> None:
         if not password or not auth.verify_password(doc, password):
             raise HTTPException(403, "Enter your current password to continue.")
         return
-    issued = (getattr(request.state, "claims", None) or {}).get("iat", 0)
+    claims = getattr(request.state, "claims", None) or {}
+    issued = claims.get("auth_time") or claims.get("iat", 0)    # a re-issued token keeps the real sign-in time
     if time.time() - issued > FRESH_LOGIN_SECONDS:
         raise HTTPException(403, "Sign in again to continue: this action needs a sign-in from the last 10 minutes.")
 
@@ -375,5 +376,5 @@ async def confirm_email_change(body: EmailConfirmBody, request: Request, respons
         subject, html = mail.email_change_notice_email(doc.get("name", ""), new, changed=True)
         await mail.send_email(old, subject, html)
     public = db._public_user(moved)
-    token = auth.create_access_token(public, session_version=moved["session_version"])
+    token = auth.create_access_token(public, session_version=moved["session_version"], **auth.carried(request))
     return sessions.issue(request, response, {"ok": True, "token": token, "user": {**public, "owner": auth.is_owner(public)}})

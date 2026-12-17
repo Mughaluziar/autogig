@@ -31,11 +31,12 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .. import db, email as mail, oauth, ratelimit, repo, session as sessions, terms
+from ..account_settings import two_step
 from ..modules_gate import allowed as simulated_allowed, protection_state
 from ..compliance import permissions as compliance_permissions
 from ..auth import (
     MIN_PASSWORD_LENGTH, RETIRED_ROLES, SIGNUP_ROLES, check_login_allowed, clear_login_failures,
-    _token_from, create_access_token, current_user, hash_password, is_owner, needs_rehash,
+    _token_from, carried, create_access_token, current_user, hash_password, is_owner, needs_rehash,
     record_login_failure, verify_password,
 )
 from ..config import get_settings
@@ -111,12 +112,15 @@ async def _notify_password_changed(doc: dict) -> None:
         await mail.send_email(doc["email"], *mail.password_changed_email(doc.get("name", "")))
 
 
-def _session(doc: dict, **extra) -> dict:
+def _session(doc: dict, *, method: str = "", auth_time: int | None = None, **extra) -> dict:
+    """A new session for `doc`. `method` and `auth_time` say how and when the person signed in (auth.carried(request)
+    keeps them for a token re-issued inside a session)."""
     user = db._public_user(doc)
     pending = _needs_verification(doc)
     return {
         "ok": True,
-        "token": create_access_token(user, email_verified=not pending, session_version=doc.get("session_version", 0)),
+        "token": create_access_token(user, email_verified=not pending, session_version=doc.get("session_version", 0),
+                                     method=method, auth_time=auth_time),
         "user": {**user, "owner": is_owner(user), "verificationRequired": pending,
                  "needsTermsAcceptance": terms.needs_acceptance(doc),
                  "modules": {"simulated": simulated_allowed(doc, user),
@@ -326,7 +330,7 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
         verification = {"required": False}
         if db.is_email_verified(doc):
             _send_welcome(doc)
-    return sessions.issue(request, response, _session(doc, verification=verification))
+    return sessions.issue(request, response, _session(doc, method="password", verification=verification))
 
 
 @router.post("/login")
@@ -355,8 +359,61 @@ async def login(body: LoginBody, request: Request, response: Response):
                                              {"password_hash": upgraded}, unset=("salt",))
         except Exception:
             pass  # the old hash still works; the upgrade retries on the next login
+    if two_step.enabled(doc):
+        return _two_step_needed(doc, "password")
     await repo.log_activity(doc["id"], "Operator", f"Signed in as {doc['role']}")
-    return sessions.issue(request, response, _session(doc))
+    return sessions.issue(request, response, _session(doc, method="password"))
+
+
+def _two_step_needed(doc: dict, method: str, **extra) -> dict:
+    """The first step passed and two-step sign-in is on: a challenge for POST /auth/login/two-step, not a session."""
+    challenge, lifetime = two_step.challenge_for(doc, method=method, extra={k: v for k, v in extra.items() if v})
+    return {"ok": True, "twoStepRequired": True, "challenge": challenge, "expiresInSeconds": lifetime,
+            "methods": ["app", "recovery"]}
+
+
+class TwoStepLoginBody(BaseModel):
+    challenge: str = Field(max_length=2000)
+    code: str = Field(default="", max_length=20)
+    recoveryCode: str = Field(default="", max_length=40)
+
+
+@router.post("/login/two-step")
+async def login_two_step(body: TwoStepLoginBody, request: Request, response: Response):
+    """The second sign-in step: the challenge from /auth/login or /auth/oauth/exchange, and an authenticator code or a
+    recovery code. Wrong codes count toward a 15-minute lockout. The challenge works once."""
+    expired = HTTPException(400, "This sign-in step expired. Sign in again.")
+    try:
+        claims = two_step.read_challenge(body.challenge)
+    except two_step.ChallengeExpired:
+        raise expired from None
+    if await sessions.is_revoked(claims["jti"]):
+        raise expired
+    try:
+        doc = await db.find_user(str(claims.get("email") or ""))
+    except Exception:
+        raise _db_unavailable()
+    if (doc is None or doc["id"] != claims["sub"] or doc.get("session_version", 0) != claims.get("sv", 0)
+            or not two_step.enabled(doc) or doc["role"] in RETIRED_ROLES):
+        raise expired
+    doc, kind = await two_step.consume(doc, body.code, body.recoveryCode)
+    await sessions.revoke_jti(claims["jti"], int(claims["exp"]))
+    first = str(claims.get("amr") or "password")
+    name = oauth.PROVIDERS[first].name if first in oauth.PROVIDERS else "password"
+    await repo.log_activity(doc["id"], "Operator", f"Signed in with {name} and "
+                                                    f"{'a recovery code' if kind == 'recovery' else 'an authenticator code'}")
+    extra: dict = {}
+    if claims.get("next"):
+        extra["next"] = claims["next"]
+    if claims.get("newAccount"):
+        extra["newAccount"] = True
+    if kind == "recovery":
+        left = len(doc.get("totp_recovery") or [])
+        extra["recoveryCodesLeft"] = left
+        if mail.enabled() and db.is_email_verified(doc):
+            await mail.send_email(doc["email"], *mail.security_change_email(
+                doc.get("name", ""), f"A recovery code was used to sign in. {left} recovery codes are left."))
+    return sessions.issue(request, response, _session(doc, method=f"{first}+{kind}", **extra))
 
 
 async def _session_doc(session: dict) -> dict:
@@ -387,7 +444,8 @@ async def me(request: Request, response: Response, session: dict = Depends(curre
     if getattr(request.state, "token_pending", False) and not pending:
         # Verified since this token was issued (e.g. the code was entered on
         # another device): without a fresh token every other route would 403.
-        out["token"] = create_access_token(user, email_verified=True, session_version=doc.get("session_version", 0))
+        out["token"] = create_access_token(user, email_verified=True, session_version=doc.get("session_version", 0),
+                                           **carried(request))
     return sessions.issue(request, response, out)
 
 
@@ -399,7 +457,7 @@ class VerifyBody(BaseModel):
 async def verify_email(body: VerifyBody, request: Request, response: Response, session: dict = Depends(current_user)):
     doc = await _session_doc(session)
     if db.is_email_verified(doc):
-        return sessions.issue(request, response, _session(doc, alreadyVerified=True))
+        return sessions.issue(request, response, _session(doc, alreadyVerified=True, **carried(request)))
     pending = doc.get("verify") or {}
     code = re.sub(r"\D", "", body.code)
     if not pending.get("code_hash"):
@@ -423,7 +481,7 @@ async def verify_email(body: VerifyBody, request: Request, response: Response, s
         raise HTTPException(409, "Verification changed. Try again.")
     await repo.log_activity(doc["id"], "Operator", "Email address verified")
     _send_welcome(doc)
-    return sessions.issue(request, response, _session(doc))
+    return sessions.issue(request, response, _session(doc, **carried(request)))
 
 
 @router.post("/resend-verification")
@@ -482,7 +540,7 @@ async def change_password(body: ChangePasswordBody, request: Request, response: 
     await repo.log_activity(doc["id"], "Operator", "Password changed")
     await _notify_password_changed(doc)
     fresh = create_access_token(db._public_user(doc), email_verified=not _needs_verification(doc),
-                                session_version=doc.get("session_version", 0))
+                                session_version=doc.get("session_version", 0), method=carried(request)["method"])
     return sessions.issue(request, response, {"ok": True, "token": fresh})
 
 
@@ -677,18 +735,25 @@ async def _account_for(ident: oauth.Identity, provider: str, role: str, login_on
     if doc is None:
         doc = await db.find_user(ident.email)
         if doc is not None:
+            # Removed in Settings: it must not link itself again through the matching email address.
+            if f"{provider}:{ident.subject}" in (doc.get("unlinked_identities") or []):
+                raise oauth.OAuthError("unlinked")
             # Only an email the provider vouches for may join an existing account.
             if not ident.email_verified:
                 raise oauth.OAuthError("email_conflict")
             if doc["role"] in RETIRED_ROLES:
                 raise oauth.OAuthError("retired")
-            await db.link_identity(provider, ident.subject, doc["email"])
+            await db.link_identity(provider, ident.subject, doc["email"], provider_email=ident.email)
             if not db.is_email_verified(doc):
-                # Whoever set this password never proved the address, the provider just did: drop the password and
-                # every session, so someone who registered another person's address keeps no way in.
+                # Whoever set this password never proved the address, the provider just did: drop the password, every
+                # session, every other sign-in method and the two-step setup, so someone who registered another
+                # person's address keeps no way in and can't lock the owner out.
+                for other in await db.list_identities(doc["email"]):
+                    if (other.get("provider"), other.get("subject")) != (provider, ident.subject):
+                        await db.unlink_identity(other["provider"], other["subject"], doc["email"])
                 doc = await db.update_user(
                     doc["email"], {"email_verified": True, "session_version": doc.get("session_version", 0) + 1},
-                    unset=("verify", "password_hash", "salt")) or doc
+                    unset=("verify", "password_hash", "salt", "unlinked_identities", *two_step.FIELDS)) or doc
             return doc, False
         if login_only:
             raise oauth.OAuthError("no_account")
@@ -698,7 +763,7 @@ async def _account_for(ident: oauth.Identity, provider: str, role: str, login_on
         })
         if created is None:  # a concurrent signup took the email
             raise oauth.OAuthError("email_conflict")
-        await db.link_identity(provider, ident.subject, ident.email)
+        await db.link_identity(provider, ident.subject, ident.email, provider_email=ident.email)
         doc = await db.find_user(ident.email) or {}
         await repo.log_activity(doc["id"], "Operator", f"Account created with {oauth.PROVIDERS[provider].name} ({role})")
         return doc, True
@@ -713,21 +778,35 @@ async def _finish(provider: str, state: str, code: str, error: str, apple_user: 
     pending = await oauth.take_state(state or "")
     if not pending or pending.get("provider") != provider:
         return _fail("expired")
+    linking = bool(pending.get("link_user_id"))
+    if linking:
+        # Linking from Settings: a failure goes back to the page that asked, not to the sign-in page.
+        def fail(reason: str) -> RedirectResponse:
+            return _to_app(pending.get("next") or LINK_DONE, {"link_error": reason})
+    else:
+        fail = _fail
     if error:
-        return _fail("denied" if error in ("access_denied", "user_cancelled_authorize") else "provider_error")
+        return fail("denied" if error in ("access_denied", "user_cancelled_authorize") else "provider_error")
     if not code or len(code) > 2000:
-        return _fail("provider_error")
+        return fail("provider_error")
     if not oauth.configured(provider):
-        return _fail("not_configured")
+        return fail("not_configured")
     try:
         ident = await oauth.identify(provider, code, verifier=pending.get("verifier"), nonce=pending.get("nonce"),
                                      apple_user=apple_user)
+        if linking:
+            # Nothing changes until the browser that started the link trades the code (exchange).
+            handoff = await oauth.create_handoff({
+                "link": True, "user_id": pending["link_user_id"], "sv": pending.get("link_sv", 0),
+                "provider": provider, "subject": ident.subject, "provider_email": ident.email,
+                "next": pending.get("next", ""), "browser": pending.get("browser", "")})
+            return _to_app("/auth/callback", {"code": handoff})
         doc, created = await _account_for(ident, provider, pending["role"], bool(pending.get("login_only")))
     except oauth.OAuthError as e:
-        return _fail(e.reason)
+        return fail(e.reason)
     except Exception:
         log.exception("social sign-in failed", extra={"provider": provider})
-        return _fail("server_error")
+        return fail("server_error")
     if created and _needs_verification(doc):
         await _issue_code(doc, [])
     elif created:
@@ -735,7 +814,7 @@ async def _finish(provider: str, state: str, code: str, error: str, apple_user: 
     if not created:
         await repo.log_activity(doc["id"], "Operator", f"Signed in with {oauth.PROVIDERS[provider].name}")
     handoff = await oauth.create_handoff({"email": doc["email"], "created": created, "next": pending.get("next", ""),
-                                          "browser": pending.get("browser", "")})
+                                          "browser": pending.get("browser", ""), "provider": provider})
     return _to_app("/auth/callback", {"code": handoff})
 
 
@@ -763,7 +842,71 @@ async def oauth_exchange(body: ExchangeBody, request: Request, response: Respons
     browser = oauth.browser_fingerprint(request.cookies.get(OAUTH_COOKIE, ""))
     if not handoff or not browser or not hmac.compare_digest(str(handoff.get("browser") or ""), browser):
         raise HTTPException(400, "This sign-in link has expired. Sign in again.")
+    if handoff.get("link"):
+        return await _finish_link(handoff)
     doc = await db.find_user(handoff["email"])
     if doc is None:
         raise HTTPException(400, "This sign-in link has expired. Sign in again.")
-    return sessions.issue(request, response, _session(doc, newAccount=bool(handoff.get("created")), next=handoff.get("next") or ""))
+    provider = str(handoff.get("provider") or "")
+    if two_step.enabled(doc):
+        return _two_step_needed(doc, provider, next=handoff.get("next") or "", newAccount=bool(handoff.get("created")))
+    return sessions.issue(request, response, _session(doc, method=provider, newAccount=bool(handoff.get("created")),
+                                                      next=handoff.get("next") or ""))
+
+
+# --------------------------------------------------------------------------- #
+# Linking a sign-in method from Settings (routers/account_settings.py starts it)
+# --------------------------------------------------------------------------- #
+LINK_DONE = "/dashboard/security"
+
+
+async def begin_link(request: Request, response: Response, provider: str, doc: dict, next_path: str = "") -> str:
+    """Start linking `provider` to the signed-in account `doc`: the same state, PKCE and browser binding as a sign-in,
+    plus who asked. Returns the provider URL to send the browser to. The browser comes back to `next_path` (a relative
+    path; LINK_DONE otherwise)."""
+    state = secrets.token_urlsafe(32)
+    verifier, challenge = oauth.pkce_pair() if oauth.PROVIDERS[provider].pkce else (None, None)
+    nonce = secrets.token_urlsafe(24) if provider == "apple" else None
+    browser = secrets.token_urlsafe(32)
+    await oauth.save_state(state, {
+        "provider": provider, "role": doc["role"], "next": next_path if _NEXT_RE.match(next_path or "") else LINK_DONE,
+        "verifier": verifier, "nonce": nonce,
+        "login_only": True, "browser": oauth.browser_fingerprint(browser),
+        "link_user_id": doc["id"], "link_sv": doc.get("session_version", 0),
+    })
+    response.set_cookie(OAUTH_COOKIE, browser, max_age=int((oauth.STATE_TTL + oauth.HANDOFF_TTL).total_seconds()),
+                        httponly=True, secure=sessions._secure(request), samesite="lax",
+                        path=f"{get_settings().api_prefix}/auth/oauth")
+    return oauth.authorize_url(provider, state, challenge=challenge, nonce=nonce)
+
+
+async def _finish_link(handoff: dict) -> dict:
+    """The exchange of a link started in Settings: link the identity, or say why not. Never a session."""
+    provider = str(handoff.get("provider") or "")
+    name = oauth.PROVIDERS[provider].name if provider in oauth.PROVIDERS else "That"
+    doc = await db.find_user_by_id(str(handoff.get("user_id") or ""))
+    if (doc is None or doc.get("session_version", 0) != handoff.get("sv", 0) or doc["role"] in RETIRED_ROLES
+            or provider not in oauth.PROVIDERS):
+        raise HTTPException(400, "This link request expired. Start again from Settings.")
+    subject = str(handoff.get("subject") or "")
+    linked = await db.find_identity(provider, subject)
+    if linked and linked.get("email") != doc["email"]:
+        raise HTTPException(409, f"This {name} account already signs in to another AutoGig account.")
+    if not linked:
+        if any(i.get("provider") == provider for i in await db.list_identities(doc["email"])):
+            raise HTTPException(409, f"A {name} account is already linked. Remove it first, then link another one.")
+        provider_email = str(handoff.get("provider_email") or "").strip().lower()
+        other = await db.find_user(provider_email) if provider_email else None
+        if other is not None and other["id"] != doc["id"]:
+            raise HTTPException(409, f"This {name} account's email address belongs to another AutoGig account. "
+                                     "Sign in to that account to use it.")
+        await db.link_identity(provider, subject, doc["email"], provider_email=provider_email)
+        key = f"{provider}:{subject}"
+        if key in (doc.get("unlinked_identities") or []):
+            await db.update_user(doc["email"], {"unlinked_identities": [
+                k for k in doc["unlinked_identities"] if k != key]})
+        await repo.log_activity(doc["id"], "Security", f"{name} sign-in linked")
+        if mail.enabled() and db.is_email_verified(doc):
+            await mail.send_email(doc["email"], *mail.security_change_email(
+                doc.get("name", ""), f"{name} sign-in was added to your account."))
+    return {"ok": True, "linked": provider, "next": handoff.get("next") or LINK_DONE}

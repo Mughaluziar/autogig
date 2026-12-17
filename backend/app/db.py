@@ -246,10 +246,13 @@ async def find_identity(provider: str, subject: str) -> dict | None:
     return await _get_db().oauth_identities.find_one({"_id": key})
 
 
-async def link_identity(provider: str, subject: str, email: str) -> None:
-    """Remember that this provider account signs in to `email`. Idempotent."""
+async def link_identity(provider: str, subject: str, email: str, provider_email: str = "") -> None:
+    """Remember that this provider account signs in to `email`. Idempotent. `provider_email` is the address the
+    provider reported, shown in Settings so the person can tell which of their accounts is linked."""
     key = _identity_key(provider, subject)
     doc = {"_id": key, "provider": provider, "subject": subject, "email": email.strip().lower(), "created_at": _now()}
+    if provider_email:
+        doc["provider_email"] = provider_email.strip().lower()[:254]
     if not enabled():
         _mem_identities.setdefault(key, doc)
         return
@@ -257,6 +260,27 @@ async def link_identity(provider: str, subject: str, email: str) -> None:
         await _get_db().oauth_identities.insert_one(doc)
     except DuplicateKeyError:
         pass
+
+
+async def list_identities(email: str) -> list[dict]:
+    """The social sign-in identities that sign in to this account, oldest first."""
+    email = email.strip().lower()
+    if not enabled():
+        rows = [dict(d) for d in _mem_identities.values() if d.get("email") == email]
+    else:
+        rows = [d async for d in _get_db().oauth_identities.find({"email": email}).limit(50)]
+    return sorted(rows, key=lambda d: str(d.get("created_at") or ""))
+
+
+async def unlink_identity(provider: str, subject: str, email: str) -> bool:
+    """Stop this provider account signing in to `email`. True when a link was removed."""
+    key, email = _identity_key(provider, subject), email.strip().lower()
+    if not enabled():
+        if (_mem_identities.get(key) or {}).get("email") != email:
+            return False
+        _mem_identities.pop(key, None)
+        return True
+    return (await _get_db().oauth_identities.delete_one({"_id": key, "email": email})).deleted_count == 1
 
 
 def is_email_verified(doc: dict) -> bool:
@@ -281,6 +305,9 @@ def _public_user(doc: dict) -> dict:
         "hasPassword": bool(doc.get("password_hash")),
         "profile": doc.get("profile") or {},
         "deletionScheduledFor": _iso(doc.get("deletion_scheduled_for")),
+        "preferences": {"timeZone": (doc.get("preferences") or {}).get("timeZone") or "UTC",
+                        "currency": (doc.get("preferences") or {}).get("currency") or "USD"},
+        "twoStepEnabled": bool(doc.get("totp_secret")),
     }
 
 
