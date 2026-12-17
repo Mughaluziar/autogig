@@ -95,8 +95,8 @@ class ServerDeps:
             pass
 
     async def accounts(self) -> list[dict]:
-        state = (await repo.get_workspace(self.user["id"])).get("state") or {}
-        return [a for a in state.get("accounts") or [] if isinstance(a, dict)]
+        from ..accounts import service as accounts
+        return await accounts.keeper_view(self.user["id"])
 
     async def inbox_status(self) -> dict | None:
         from ..routers import inbox

@@ -383,12 +383,14 @@ async def run_keeper(ctx: Ctx) -> Outcome:
     accounts = await deps.accounts()
     if not accounts:
         issues += 1
-        await step("No platform accounts linked yet. Link them in Accounts & Gigs so agents know where you work.", "warn")
+        await step("No marketplace accounts added yet. Add them in Accounts & Gigs so agents know where you work.",
+                   "warn")
     else:
-        bad = [a for a in accounts if not re.search(r"connected|active", str(a.get("status") or ""), re.I)]
-        issues += len(bad)
-        await step(f"{plural(len(bad), 'account')} need attention: {', '.join(str(a.get('platform')) for a in bad)}"
-                   if bad else f"{plural(len(accounts), 'linked account')}, all healthy", "warn" if bad else "ok")
+        unverified = [a for a in accounts if a.get("level") == "self_declared"]
+        issues += len(unverified)
+        await step(f"{plural(len(unverified), 'account')} not verified yet: "
+                   f"{', '.join(str(a.get('platform')) for a in unverified)}. Verify them in Accounts & Gigs."
+                   if unverified else f"{plural(len(accounts), 'account')}, all verified", "warn" if unverified else "ok")
     await step("Upwork: forward your job-alert emails to AutoGig to get jobs in Gigs. You submit proposals yourself.")
     inbox = await deps.inbox_status()
     if inbox:
