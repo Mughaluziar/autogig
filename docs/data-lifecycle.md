@@ -60,6 +60,9 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `messages` | yes | **Deleted** | Forwarded alert emails and conversation messages (may name third parties). |
 | `proposals` | yes | **Deleted** | Drafted proposals. |
 | `radar_bids` | yes | **Deleted** | Job Radar and Gigs pipeline: the listings the user tracks, their bids and proposals, and how each was sent. |
+| `fleet_states` | yes | **Deleted** | Agent Fleet: the user's agents, guardrails, chat with the copilot and listings found for drafting. |
+| `fleet_runs` | yes | **Deleted** | Agent Fleet run history: what each agent did and when. |
+| `fleet_approvals` | yes | **Deleted** | Agent Fleet drafts waiting for the user, and the ones they approved or rejected (client messages may name third parties). |
 | `upwork_leads` | yes | **Deleted** | Leads parsed from forwarded Upwork alert emails. |
 | `orders` | yes | **Deleted** | Marketplace orders the user tracks (client names are third-party data). |
 | `order_accounts` | yes | **Deleted** | Connected marketplace accounts (inbound-address hash is not exported). |

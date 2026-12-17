@@ -15,16 +15,21 @@ Nothing in this route touches a marketplace, sends a message or spends money.
 /fleet/draft is the Writer agent's proposal draft: the same as Job Radar's
 /radar/proposal, plus the user's own prompt and rules for that agent. Drafts
 are saved to the same "proposals" collection, so Job Radar lists them too.
+
+admin_router (agency accounts only) is the fleet itself, kept and run on the
+server (app/fleet): agents, guardrails, runs, approvals and the scheduler. The
+contract for the page is docs/agent-fleet-server.md.
 """
 import json
 import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
 
-from .. import llm, repo
+from .. import llm, ratelimit
 from ..auth import current_user
+from ..fleet import drafts, importer, model, service, store
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
@@ -182,42 +187,182 @@ class DraftBody(BaseModel):
     instructions: str = Field(default="", max_length=1500)
 
 
-def _template_proposal(body: DraftBody) -> str:
-    skills = body.skills or "this kind of work"
-    return (
-        f"Hi, your posting for \"{body.jobTitle}\" lines up closely with my work in {skills}. "
-        "I've delivered similar projects recently and can start right away. "
-        "My plan: (1) a quick call to confirm scope and success criteria, (2) a working first version fast, "
-        "(3) revisions until you're happy. What's your ideal timeline?"
-    )
-
-
 @router.post("/draft")
 async def draft(body: DraftBody, user: dict = Depends(current_user)):
-    rules = body.instructions.strip()
-    system = (
-        "You write winning freelance proposals. 120-160 words, first person, "
-        f"{body.tone} tone. Open with a specific hook about THIS job, show relevant "
-        "experience, give a concrete 2-3 step plan, end with one question. "
-        "No greetings like 'Dear', no placeholders, no invented facts about the freelancer, plain text."
-    )
-    if rules:
-        system += f"\nThe freelancer's own rules for every proposal (follow them unless they conflict with honesty):\n{rules}"
-    generated = await llm.achat(
-        [
-            {"role": "system", "content": system},
-            {"role": "user", "content": (
-                f"Freelancer: {body.userName or 'a specialist'}. Skills: {body.skills or 'not specified'}.\n"
-                f"Job title: {body.jobTitle}\nPlatform: {body.platform or 'unknown'}\n"
-                f"Job description: {body.jobDescription[:1500]}\n\nWrite the proposal to submit."
-            )},
-        ],
-        max_tokens=500,
-    )
-    text = (generated or "").strip() or _template_proposal(body)
-    saved = await repo.add("proposals", user["id"], {
-        "jobId": body.jobId, "jobTitle": body.jobTitle, "jobUrl": body.jobUrl,
-        "platform": body.platform, "matchScore": body.matchScore, "body": text,
-        "status": "draft", "aiGenerated": bool(generated), "source": "Agent Fleet",
-    })
-    return {"ok": True, "proposal": text, "proposalId": saved["id"], "aiGenerated": bool(generated)}
+    res = await drafts.write_proposal(
+        user, job_id=body.jobId, title=body.jobTitle, description=body.jobDescription, url=body.jobUrl,
+        platform=body.platform, match_score=body.matchScore, skills=body.skills, user_name=body.userName,
+        tone=body.tone, instructions=body.instructions)
+    return {"ok": True, **res}
+
+
+# --------------------------------------------------------------------------- #
+# The fleet on the server (agency accounts only)
+# --------------------------------------------------------------------------- #
+admin_router = APIRouter(prefix="/fleet", tags=["fleet"])
+
+RUNS_PER_MINUTE = 20
+
+
+class FleetPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    setupDismissed: bool | None = None
+
+
+class RunBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dryRun: bool = False
+    trigger: Literal["manual", "copilot"] = "manual"
+    query: str | None = Field(default=None, max_length=120)
+
+
+class AgentStateBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] | Literal["all"] = Field(max_length=model.MAX_AGENTS)
+    state: model.AgentStateValue
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class ApprovalBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["approved", "rejected"]
+    body: str | None = Field(default=None, max_length=8000)
+
+
+class ChatBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    sender: Literal["user", "copilot"] = Field(alias="from")
+    text: str = Field(min_length=1, max_length=4000)
+    runId: str | None = Field(default=None, max_length=64)
+
+
+class ImportBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fleet: dict
+
+
+async def _fleet(user: dict) -> dict:
+    """The fleet as the page shows it: state, approvals (newest first) and runs (newest first)."""
+    state = await store.load(user["id"])
+    if any(not model.is_running(state, aid) for aid in state.get("running") or {}):
+        await service.recover_stale(user["id"])
+        state = await store.load(user["id"])
+    return {"fleet": store.state_out(state),
+            "approvals": [store.approval_out(a) for a in await store.list_approvals(user["id"])],
+            "runs": [store.run_out(r) for r in await store.list_runs(user["id"])]}
+
+
+@admin_router.get("")
+async def get_fleet(user: dict = Depends(current_user)):
+    return await _fleet(user)
+
+
+@admin_router.patch("")
+async def patch_fleet(body: FleetPatch, user: dict = Depends(current_user)):
+    changes = body.model_dump(exclude_none=True)
+    state = await store.mutate(user["id"], lambda s: changes or None)
+    return {"fleet": store.state_out(state)}
+
+
+@admin_router.post("/visit")
+async def visit(user: dict = Depends(current_user)):
+    previous = await service.visit(user)
+    return {"prevVisitAt": previous, "fleet": store.state_out(await store.load(user["id"]))}
+
+
+@admin_router.post("/reset")
+async def reset(user: dict = Depends(current_user)):
+    await service.reset(user)
+    return await _fleet(user)
+
+
+@admin_router.post("/import")
+async def import_fleet(body: ImportBody, response: Response, user: dict = Depends(current_user)):
+    res = await importer.import_slice(user["id"], body.fleet)
+    response.status_code = 201
+    return {"imported": {k: res[k] for k in ("agents", "approvals", "runs")}, **await _fleet(user)}
+
+
+@admin_router.patch("/guardrails")
+async def patch_guardrails(body: model.GuardrailsPatch, user: dict = Depends(current_user)):
+    changes = body.model_dump(exclude_none=True)
+    state = await service.patch_guardrails(user, changes) if changes else await store.load(user["id"])
+    return {"fleet": store.state_out(state)}
+
+
+@admin_router.post("/agents", status_code=201)
+async def add_agent(body: model.AgentIn, user: dict = Depends(current_user)):
+    agent = await service.add_agent(user, body.model_dump(exclude_none=True))
+    return {"agent": agent}
+
+
+@admin_router.patch("/agents/{agent_id}")
+async def patch_agent(agent_id: str, body: model.AgentPatch, user: dict = Depends(current_user)):
+    return {"agent": await service.patch_agent(user, agent_id[:60], body.model_dump(exclude_unset=True))}
+
+
+@admin_router.delete("/agents/{agent_id}")
+async def remove_agent(agent_id: str, user: dict = Depends(current_user)):
+    await service.remove_agent(user, agent_id[:60])
+    return {"ok": True}
+
+
+@admin_router.post("/agents/{agent_id}/duplicate", status_code=201)
+async def duplicate_agent(agent_id: str, user: dict = Depends(current_user)):
+    return {"agent": await service.duplicate_agent(user, agent_id[:60])}
+
+
+@admin_router.post("/agents/state")
+async def set_agent_state(body: AgentStateBody, user: dict = Depends(current_user)):
+    state = await service.set_agent_state(user, body.ids, body.state, body.reason)
+    return {"fleet": store.state_out(state)}
+
+
+@admin_router.post("/agents/{agent_id}/run", status_code=202)
+async def run_agent(agent_id: str, body: RunBody | None = None, user: dict = Depends(current_user)):
+    body = body or RunBody()
+    ok, wait = await ratelimit.allow("general", f"fleet-runs:{user['id']}", RUNS_PER_MINUTE)
+    if not ok:
+        raise HTTPException(429, "You're starting runs too quickly. Wait a moment and try again.",
+                            headers={"Retry-After": str(wait)})
+    run = await service.start_run(user, agent_id[:60], trigger=body.trigger, dry_run=body.dryRun, query=body.query)
+    latest = await store.runs.get(run["id"], user_id=user["id"]) or run
+    return {"run": store.run_out(latest), "fleet": store.state_out(await store.load(user["id"]))}
+
+
+@admin_router.get("/runs")
+async def list_runs(agentId: str | None = Query(default=None, max_length=60),
+                    limit: int = Query(default=model.MAX_RUNS, ge=1, le=model.MAX_RUNS),
+                    user: dict = Depends(current_user)):
+    return {"runs": [store.run_out(r) for r in await store.list_runs(user["id"], agent_id=agentId, limit=limit)]}
+
+
+@admin_router.get("/runs/{run_id}")
+async def get_run(run_id: str, user: dict = Depends(current_user)):
+    run = await store.runs.get(run_id[:64], user_id=user["id"])
+    if run is None:
+        raise HTTPException(404, "Run not found")
+    return {"run": store.run_out(run)}
+
+
+@admin_router.delete("/runs")
+async def clear_runs(user: dict = Depends(current_user)):
+    return {"removed": await service.clear_runs(user)}
+
+
+@admin_router.get("/approvals")
+async def list_approvals(status: Literal["pending", "approved", "rejected"] | None = None,
+                         user: dict = Depends(current_user)):
+    rows = await store.list_approvals(user["id"])
+    return {"approvals": [store.approval_out(a) for a in rows if status is None or a["status"] == status]}
+
+
+@admin_router.post("/approvals/{approval_id}")
+async def resolve_approval(approval_id: str, body: ApprovalBody, user: dict = Depends(current_user)):
+    row = await service.resolve_approval(user, approval_id, body.status, body.body)
+    return {"approval": store.approval_out(row)}
+
+
+@admin_router.post("/chat", status_code=201)
+async def add_chat(body: ChatBody, user: dict = Depends(current_user)):
+    return {"message": await service.add_chat(user, body.sender, body.text, body.runId)}

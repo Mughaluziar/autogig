@@ -168,11 +168,14 @@ async def startup() -> None:
     if settings.credit_jobs_runner and settings.environment != "test":
         from .credit import service as credit_service
         app.state.credit_jobs = asyncio.create_task(credit_service.scheduler_loop())
+    if settings.fleet_runner and settings.environment != "test":
+        from .fleet import service as fleet_service
+        app.state.fleet = asyncio.create_task(fleet_service.scheduler_loop())
 
 
 @app.on_event("shutdown")
 async def shutdown() -> None:
-    tasks = [task for name in ("housekeeping", "credit_jobs")
+    tasks = [task for name in ("housekeeping", "credit_jobs", "fleet")
              if (task := getattr(app.state, name, None)) is not None]
     for task in tasks:
         task.cancel()
@@ -266,7 +269,7 @@ app.include_router(pool.router, prefix=settings.api_prefix, dependencies=[Depend
 app.include_router(pool_messages.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # One list and unread count over those threads and the agency's marketplace inbox (Messages tab, floating popup).
 app.include_router(messages_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
-# Agent Fleet Copilot: interprets free-form commands; the browser runs them.
+# Agent Fleet Copilot and Writer drafts. The fleet itself (agents, runs, approvals) is agency-only, below.
 app.include_router(fleet_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Team & invites and personal API keys: the invite preview is public (the
 # link token authorises it); everything else needs a session.
@@ -278,7 +281,7 @@ app.include_router(api_keys_router.router, prefix=settings.api_prefix, dependenc
 
 # Agency dashboard — admin accounts only.
 for r in (studio.router, growth.router, freelancer.router, upwork.router,
-          automation.router, bids_router.router):
+          automation.router, bids_router.router, fleet_router.admin_router):
     app.include_router(r, prefix=settings.api_prefix, dependencies=[Depends(require_roles("admin"))])
 
 # Demo-data features (agents, arbitrage, QA, contracts, portals…) read one

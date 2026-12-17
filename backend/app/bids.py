@@ -325,6 +325,19 @@ async def create(user_id: str, listing_id: str, kind: str, listing: dict, change
     return bid
 
 
+async def track(user_id: str, listing_id: str, kind: str, listing: dict, changes: dict) -> tuple[dict, bool]:
+    """Create the bid for a listing, or apply `changes` to the one already tracking it: (bid, created)."""
+    existing = await for_listing(user_id, listing_id)
+    if existing is None:
+        try:
+            return await create(user_id, listing_id, kind, listing, changes), True
+        except records.Conflict:
+            existing = await for_listing(user_id, listing_id)   # a parallel request tracked it first
+            if existing is None:
+                raise HTTPException(409, "This bid changed while saving. Reload it and try again.")
+    return await change(user_id, existing["id"], changes), False
+
+
 async def remove(user_id: str, bid_id: str) -> None:
     bid = await get(user_id, bid_id)
     if _lock_held(bid):

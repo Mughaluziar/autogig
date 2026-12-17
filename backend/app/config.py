@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     deletion_runner: bool = True
     # Hourly late/default/expiry pass for the simulated credit prototype (idempotent, safe on several instances).
     credit_jobs_runner: bool = True
+    # Agent Fleet scheduler (app/fleet/service.py): every minute, starts the agents whose schedule is due, inside
+    # each user's guardrails. Safe with several instances (an agent is claimed by compare-and-set). Off in tests.
+    fleet_runner: bool = True
     # Who may open the simulated money modules (Banking, Marketplace, Capital, Token): "off" = owners only,
     # "invited" = owners and accounts an owner granted access to, "all" = every signed-in user. Production
     # refuses "all" unless ALLOW_PUBLIC_SIMULATED_MODULES=true.

@@ -117,22 +117,17 @@ async def get_bid(bid_id: str, user: dict = Depends(current_user)):
 async def track(body: TrackBody, response: Response, user: dict = Depends(current_user)):
     """Track a listing (201), or update the bid that already tracks it (200)."""
     uid = user["id"]
-    changes = _stored(body)
-    existing = await bids.for_listing(uid, body.listingId)
-    if existing is None:
+    row = {}
+    if await bids.for_listing(uid, body.listingId) is None:
         server_row, _, _ = await radar.find_listing(uid, body.listingId)
         row = server_row or (body.listing.model_dump() if body.listing else None)
         if row is None:
             raise HTTPException(422, "This listing isn't in your recent scans any more. Send the listing with the bid.")
-        kind = row.get("kind") if row.get("kind") in ("job", "gig") else "job"
-        try:
-            return bids.bid_out(await bids.create(uid, body.listingId, kind, row, changes), user)
-        except records.Conflict:
-            existing = await bids.for_listing(uid, body.listingId)   # a parallel request tracked it first
-            if existing is None:
-                raise HTTPException(409, "This bid changed while saving. Reload it and try again.")
-    response.status_code = 200
-    return bids.bid_out(await bids.change(uid, existing["id"], changes), user)
+    kind = row.get("kind") if row.get("kind") in ("job", "gig") else "job"
+    bid, created = await bids.track(uid, body.listingId, kind, row, _stored(body))
+    if not created:
+        response.status_code = 200
+    return bids.bid_out(bid, user)
 
 
 @router.patch("/bids/{bid_id}")

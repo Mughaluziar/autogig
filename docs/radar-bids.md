@@ -240,20 +240,16 @@ Then `usePipeline()` (`components/radar/use-radar.tsx`) reads `GET /bids` instea
 
 ### Agent Fleet
 
-The Agent Fleet uses the same workspace rows today:
+The Agent Fleet now runs on the server and uses these bids directly (`docs/agent-fleet-server.md`):
 
-- `components/agents/fleet-provider.tsx`: `applications()`, `track`, and `radarTrackJob` when a proposal approval is
-  accepted;
-- `lib/fleet-engine.ts` `runApplier`: times follow-ups from `appliedAt`.
+- the Writer puts each draft on the listing's bid at Drafted;
+- approving a proposal moves the bid to Applied with the approved text;
+- the Applier times follow-ups from `submittedAt`.
 
-Until the fleet moves to the server (the next backend item), point these at the bids API:
-
-- `applications()` returns `GET /bids`;
-- `track` calls `POST /bids`;
-- the Applier uses `submittedAt` for follow-up timing.
+A bid that is already sent never changes. Remove the browser's `radarTrackJob` call when a proposal approval is
+accepted.
 
 ## Not in this change
 
-- Agent Fleet runs on the server.
 - Moving an Upwork alert lead's own status when its bid moves.
 - Verified marketplace accounts.
