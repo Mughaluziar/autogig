@@ -13,7 +13,8 @@ from typing import Callable
 
 from fastapi import HTTPException
 
-from .. import records
+from .. import db, records
+from ..account_settings import preferences
 from ..records import Unique
 from . import model
 
@@ -45,8 +46,14 @@ async def load(user_id: str) -> dict:
     doc = await find(user_id)
     if doc is not None:
         return doc
+    state = model.default_state()
     try:
-        return await states.insert({"user_id": user_id, **model.default_state(), "next_due_at": None})
+        # A new fleet keeps its schedule in the time zone the person chose in Settings.
+        state["guardrails"]["timezone"] = preferences.of(await db.find_user_by_id(user_id))["timeZone"]
+    except Exception:
+        pass
+    try:
+        return await states.insert({"user_id": user_id, **state, "next_due_at": None})
     except records.Conflict:
         return await find(user_id)
 

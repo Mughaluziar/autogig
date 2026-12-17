@@ -40,6 +40,8 @@ from .routers import api_keys as api_keys_router, team as team_router
 from .routers import fleet as fleet_router
 from .routers import messages as messages_router, pool_messages
 from .routers import accounts as accounts_router
+from .routers import account_settings as account_settings_router
+from .account_settings import devices as account_devices
 from .routers import bids as bids_router
 from .routers import assistant as assistant_router
 from . import assistant
@@ -152,6 +154,7 @@ async def startup() -> None:
             await subscriptions_store.ensure_indexes()
             await oauth.ensure_indexes()
             await session_store.ensure_indexes()
+            await account_devices.ensure_indexes()
             await pool_store.ensure_indexes()
             await pool.recover_pending()
             await access_store.ensure_indexes()
@@ -278,6 +281,7 @@ app.include_router(team_router.public_router, prefix=settings.api_prefix)
 app.include_router(team_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(me.public_router, prefix=settings.api_prefix)
 app.include_router(me.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(account_settings_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(api_keys_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 
 # Agency dashboard — admin accounts only.

@@ -31,7 +31,8 @@ log = logging.getLogger("autopilot.datarights")
 
 # Fields that never leave the server, in any collection.
 NEVER_EXPORT = frozenset({"_id", "password_hash", "salt", "token_hash", "key_hash", "inbound_token_hash",
-                          "reset", "verify", "email_change", "session_version", "totp_secret"})
+                          "reset", "verify", "email_change", "session_version", "totp_secret", "totp_pending",
+                          "totp_recovery", "totp_last_step"})
 NAME_KEYS = ("name", "display_name", "freelancer_name", "owner_name", "invited_by_name", "client_name", "holder",
              "nickname", "legal_name")
 
@@ -105,6 +106,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("deleted_accounts", (("id", "id"),), "keep", "Tombstones: id and deletion date only.", False),
     Coll("oauth_identities", (("email", "email"),), "delete", "Links a Google/GitHub/... login to the account.", True,
          lambda: db._mem_identities),
+    Coll("user_sessions", _uid(), "delete", "Where the account is signed in: device label, shortened network address "
+         "and times of each session (never the session token).", True, lambda: _rec("user_sessions")),
     Coll("api_keys", _uid(), "delete", "Personal API keys (the export lists names and prefixes, never the key).", True,
          lambda: access_store._mem["keys"]),
     # --- the user's own working data (deleted) --------------------------------------------------------------

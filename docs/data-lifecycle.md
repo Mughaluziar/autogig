@@ -49,6 +49,7 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `users` | yes | **Deleted** | The account. Replaced by a tombstone (id and deletion time only) so the id is never reused; the email can sign up again. |
 | `deleted_accounts` | no | Kept as is | Tombstones: id and deletion date only. |
 | `oauth_identities` | yes | **Deleted** | Links a Google/GitHub/... login to the account. |
+| `user_sessions` | yes | **Deleted** | Where the account is signed in: device label, shortened network address and times of each session (never the session token). |
 | `api_keys` | yes | **Deleted** | Personal API keys (the export lists names and prefixes, never the key). |
 | `workspaces` | yes | **Deleted** | Dashboard state: accounts, gigs, radar, growth. |
 | `settings` | yes | **Deleted** | Preferences. |

@@ -74,7 +74,11 @@ def needs_rehash(user_doc: dict) -> bool:
 # --------------------------------------------------------------------------- #
 # Tokens
 # --------------------------------------------------------------------------- #
-def create_access_token(user: dict, *, email_verified: bool = True, session_version: int = 0) -> str:
+def create_access_token(user: dict, *, email_verified: bool = True, session_version: int = 0,
+                        method: str = "", auth_time: int | None = None) -> str:
+    """`method` says how this session signed in ("password", "google", "password+totp", ...; shown in the sessions
+    list). `auth_time` is when the person last proved who they are: a token re-issued inside a session (a refresh,
+    "sign out other sessions") keeps the old value, so re-issuing never counts as signing in again."""
     settings = get_settings()
     now = int(time.time())
     claims = {
@@ -85,10 +89,19 @@ def create_access_token(user: dict, *, email_verified: bool = True, session_vers
         "sv": session_version,        # account-wide revocation (password change/reset)
         "iat": now,
         "exp": now + settings.access_token_expire_minutes * 60,
+        "auth_time": int(auth_time) if auth_time else now,
     }
+    if method:
+        claims["amr"] = method[:40]
     if not email_verified:
         claims["ev"] = False
     return jwt.encode(claims, settings.secret_key, algorithm=_ALGORITHM)
+
+
+def carried(request: Request) -> dict:
+    """The sign-in method and time of the session making this request, for a token re-issued inside it."""
+    claims = getattr(request.state, "claims", None) or {}
+    return {"method": str(claims.get("amr") or ""), "auth_time": claims.get("auth_time") or claims.get("iat")}
 
 
 # What a session that still has to confirm its email may call.
@@ -182,6 +195,9 @@ async def current_user(request: Request) -> dict:
     # A pending-verification token (ev: false) can outlive the pending state:
     # the code may be confirmed from another device. /auth/me swaps it.
     request.state.token_pending = claims.get("ev") is False
+    if not getattr(request.state, "api_key_id", None):
+        from .account_settings import devices      # (imported here: it imports modules that import this one)
+        await devices.touch(request, claims)
     return user
 
 
