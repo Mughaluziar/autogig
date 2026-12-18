@@ -47,3 +47,4 @@ all pages/
 # browser-test artefacts
 .playwright-mcp/
 /*.png
+/qa-artifacts/

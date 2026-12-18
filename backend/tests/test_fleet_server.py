@@ -315,6 +315,22 @@ def test_the_scheduler_starts_due_agents_and_waits_out_quiet_hours(client, feed,
     assert held.astimezone(model.zone("Asia/Dhaka")).strftime("%H:%M") == "23:59"
 
 
+def test_freelancer_schedule_runs_without_browser_and_stays_in_its_account(client, feed, alice):
+    freelancer_email = "fleet-freelancer-schedule@example.com"
+    freelancer = bearer(signup(client, email=freelancer_email, role="freelancer")["token"])
+    ready(client, freelancer)
+    assert client.post("/api/fleet/agents/state", headers=freelancer,
+                       json={"ids": ["scout"], "state": "running"}).status_code == 200
+
+    # The scheduler uses stored account state. No browser request starts this run.
+    assert run(client, service.scheduled_pass)["started"] >= 1
+    own_runs = fleet(client, freelancer)["runs"]
+    assert any(r["kind"] == "scout" and r["trigger"] == "schedule" for r in own_runs)
+    assert fleet(client, alice)["runs"] == []
+    freelancer_id = uid(client, freelancer_email)
+    assert all(r["user_id"] == freelancer_id for r in run(client, store.list_runs, freelancer_id))
+
+
 def test_the_scheduler_leaves_accounts_that_cannot_use_the_fleet(client, alice):
     user_id = uid(client)
     ready(client, alice)
