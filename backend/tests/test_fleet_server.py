@@ -76,7 +76,7 @@ def start(client, who, agent_id, **body):
 # --------------------------------------------------------------------------- #
 # The fleet and who may use it
 # --------------------------------------------------------------------------- #
-def test_an_agency_gets_the_default_fleet_and_other_accounts_are_refused(client):
+def test_agency_and_freelancer_fleets_are_isolated_and_unauthenticated_accounts_are_refused(client):
     alice = bearer(signup(client, email="fleet-alice@example.com")["token"])
     first = fleet(client, alice)
     assert [a["id"] for a in first["fleet"]["agents"]] == ["scout", "writer", "applier", "closer", "keeper"]
@@ -85,8 +85,12 @@ def test_an_agency_gets_the_default_fleet_and_other_accounts_are_refused(client)
     assert fleet(client, alice)["fleet"]["agents"] == first["fleet"]["agents"]   # created once
 
     freelancer = bearer(signup(client, email="fleet-free@example.com", role="freelancer")["token"])
-    assert client.get("/api/fleet", headers=freelancer).status_code == 403
-    assert start(client, freelancer, "scout").status_code == 403
+    assert fleet(client, freelancer)["fleet"]["agents"] == first["fleet"]["agents"]
+    assert client.patch("/api/fleet/agents/scout", headers=freelancer, json={"query": "design"}).status_code == 200
+    assert agent(fleet(client, freelancer), "scout")["query"] == "design"
+    assert agent(fleet(client, alice), "scout")["query"] == ""
+    assert client.patch("/api/fleet/agents/scout", headers=alice, json={"query": "python"}).status_code == 200
+    assert agent(fleet(client, freelancer), "scout")["query"] == "design"
     assert client.get("/api/fleet").status_code == 401
 
 
@@ -161,6 +165,21 @@ def test_an_agent_runs_once_at_a_time_and_only_when_its_guardrails_allow(client,
     busy = start(client, alice, "scout")
     assert (busy.status_code, busy.json()["detail"]) == (409, "Scout is already running.")
     assert fleet(client, alice)["fleet"]["running"] == ["scout"]
+
+
+def test_stop_and_kill_switch_request_cancellation_of_an_active_run(client, alice):
+    user_id = uid(client)
+    fleet(client, alice)
+    claim = {"scout": {"runId": "run-active", "at": model.iso()}}
+    run(client, lambda: store.mutate(user_id, lambda s: {"running": claim}))
+    stopped = client.post("/api/fleet/agents/state", headers=alice,
+                          json={"ids": ["scout"], "state": "stopped"})
+    assert stopped.status_code == 200
+    assert run(client, store.load, user_id)["running"]["scout"]["stopRequested"] is True
+    run(client, lambda: store.mutate(user_id, lambda s: {"running": claim}))
+    killed = client.patch("/api/fleet/guardrails", headers=alice, json={"killSwitch": True})
+    assert killed.status_code == 200
+    assert run(client, store.load, user_id)["running"]["scout"]["stopRequested"] is True
 
 
 def test_the_daily_cap_stops_drafting(client, feed, alice):

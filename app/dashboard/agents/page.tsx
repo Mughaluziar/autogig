@@ -109,7 +109,7 @@ export default function AgentFleetPage() {
           </div>
           <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-success/30 bg-success/10 pl-3 pr-1 text-sm sm:flex-none">
             <span className={cn("size-2 rounded-full", runningCount && !fleet.guardrails.killSwitch ? "animate-pulse bg-success" : "bg-muted-foreground")} />
-            <span className="flex-1 truncate whitespace-nowrap font-medium">{plural(runningCount, "agent")} running</span>
+            <span className="flex-1 truncate whitespace-nowrap font-medium">{plural(runningCount, "agent")} enabled</span>
             {runningCount > 0 ? (
               <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5" onClick={() => { setAgentState("all", "paused", "Paused by you."); toast({ title: "All agents paused" }); }}>Pause all</Button>
             ) : (

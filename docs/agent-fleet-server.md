@@ -24,7 +24,7 @@ The fleet now lives on the server:
 The agents do the same work as before. Nothing is submitted on a marketplace. Approving a proposal means "I am
 sending this myself": the page copies the text and opens the listing, as it does today.
 
-Every path below is under `/api`, needs a session, and is for agency accounts (`admin` role). Freelancers and
+Every path below is under `/api` and needs a session. Agency and freelancer accounts have independent fleets;
 investors get 403.
 
 **Demo mode** (`DEMO_MODE`, or no `API_URL`) has no server. Keep the browser engine there, unchanged.

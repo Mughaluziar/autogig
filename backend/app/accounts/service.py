@@ -278,6 +278,12 @@ async def check_email(user: dict, account_id: str, raw: bytes) -> dict:
         proof = await asyncio.to_thread(email_proof.check, raw, platform, acc["handle"])
     except email_proof.ProofError as exc:
         raise HTTPException(422, str(exc)) from None
+    # A platform-signed generic notification proves mailbox access, not ownership
+    # of the particular marketplace handle entered above.
+    if not proof.handle_seen:
+        raise HTTPException(422, "The signed platform email must identify this profile handle.")
+    if not proof.recipient or proof.recipient != user["email"].lower():
+        raise HTTPException(422, "The platform email must be addressed to your AutoGig sign-in email and have a signed To header.")
     claims = [(_proof_key("email-signature", proof.signature_key), "email",
                "This email was already used to verify another account. Use a different email.")]
     if proof.recipient:

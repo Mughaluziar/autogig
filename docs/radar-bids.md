@@ -14,7 +14,7 @@ The pipeline (Saved, Drafted, Bid sent, and so on) used to live only in the brow
 - an AutoGig send (automation worker or Freelancer.com API) is tied to the bid. It happens at most once, and the
   user's bid rules and daily cap are checked before a credit is spent.
 
-Every path below is under `/api`, needs a session, and is for agency accounts (`admin` role). Freelancers and
+Every path below is under `/api` and needs a session. Agencies and freelancers have separate bid records;
 investors get 403.
 
 ## Stages

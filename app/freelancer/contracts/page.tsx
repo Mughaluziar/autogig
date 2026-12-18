@@ -19,12 +19,16 @@ import { API_URL } from "@/lib/api";
 import { poolAction, usePool, type PoolContract } from "@/lib/pool";
 import { ContractFunding } from "@/components/dashboard/next-steps";
 import { formatCurrency } from "@/lib/utils";
+import OpenSpecsPage from "@/app/freelancer/specs/page";
+import MyBidsPage from "@/app/freelancer/bids/page";
 
 /** The frontend-only demo has no milestones: its sample rows are shown read-only. */
 const demoRows = (demoContracts as any[]).map((c) => ({ id: c.id, title: c.title, value: c.value, status: "active",
   milestonesDone: c.milestonesDone, milestonesTotal: c.milestonesTotal, milestones: [] })) as unknown as PoolContract[];
 
 export default function FreelancerContractsPage() {
+  const [tab, setTab] = React.useState("contracts");
+  React.useEffect(() => { setTab(new URLSearchParams(window.location.search).get("tab") ?? "contracts"); }, []);
   const { toast } = useToast();
   const router = useRouter();
   const pool = usePool<PoolContract[]>("/api/pool/my-contracts", demoRows);
@@ -46,6 +50,13 @@ export default function FreelancerContractsPage() {
   const active = contracts.filter((c) => c.status === "active");
   return (
     <>
+      <nav aria-label="Contracts sections" className="mb-5 flex flex-wrap gap-2 border-b pb-3 text-sm">
+        {([ ["contracts", "My Contracts"], ["specs", "Open Specs"], ["bids", "My Bids"] ] as const).map(([id, label]) =>
+          <Link key={id} href={id === "contracts" ? "/freelancer/contracts" : `/freelancer/contracts?tab=${id}`}
+            onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined}
+            className={`rounded-md px-3 py-2 ${tab === id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{label}</Link>)}
+      </nav>
+      {tab === "specs" ? <OpenSpecsPage /> : tab === "bids" ? <MyBidsPage /> : <>
       <PageHeader title="My Contracts" description="Contracts awarded to you through the blind-auction process. Deliver each milestone; your agency reviews it." />
       <SummaryBar items={[
         { label: "Contract value", value: formatCurrency(contracts.reduce((a, c) => a + (c.value || 0), 0)), hint: `${active.length} active`, href: "/freelancer/earnings" },
@@ -106,6 +117,7 @@ export default function FreelancerContractsPage() {
       </div>
       <StartConversationDialog target={ask} onClose={() => setAsk(null)}
         onStarted={(id) => { setAsk(null); router.push(`/freelancer/messages?thread=${encodeURIComponent(id)}`); }} />
+      </>}
     </>
   );
 }

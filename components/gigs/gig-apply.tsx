@@ -274,15 +274,15 @@ export function GigApply({ id }: { id: string }) {
               </button>
               <p className="text-[11px] text-muted-foreground">{manualOnly
                 ? "Sending it yourself is always free and uses no AutoGig credit. Upwork Connects are spent on Upwork."
-                : "Sending it yourself is always free. A credit is spent only when auto-apply actually submits the bid for you."}</p>
+                : "You submit on the source yourself. Existing legacy tasks can still be reviewed below."}</p>
             </section>
 
-            {manualOnly ? (
+            {manualOnly || !auto.job ? (
               <ManualSubmitNotice url={listing.url} />
             ) : (
               <AutoApplyPanel job={auto.job} busy={auto.busy} onPrepare={prepareAuto} onApprove={() => void auto.approve()}
                 onCancel={() => void auto.cancel()} disabled={!proposal.text.trim()}
-                note="AutoGig fills the bid form for you and stops before submitting. Without a connected browser worker it runs as a labelled simulation and sends nothing." />
+                note="This is a legacy task. New scheduled work is managed in Agent Fleet." />
             )}
           </div>
         </aside>

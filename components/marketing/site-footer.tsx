@@ -4,12 +4,9 @@ const columns = [
   {
     title: "Platform",
     links: [
-      { href: "/#auto-find", label: "Auto-find jobs & gigs" },
-      { href: "/#insurance", label: "Freelancer protection" },
-      { href: "/#get-paid", label: "Invoices & milestones" },
-      { href: "/#cards", label: "Debit & credit cards" },
-      { href: "/#funding", label: "Business funding" },
-      { href: "/#invest", label: "Investment marketplace" },
+      { href: "/#how-it-works", label: "Agent Fleet" },
+      { href: "/#how-it-works", label: "Job Radar" },
+      { href: "/#how-it-works", label: "Gig Radar" },
       { href: "/services", label: "Toolkit" },
       { href: "/pricing", label: "Pricing" },
     ],
@@ -58,7 +55,7 @@ export function SiteFooter() {
               <span className="text-[17px] font-bold">AutoGig</span>
             </Link>
             <p className="mt-3 text-sm text-muted-foreground">
-              Every platform. Every payment. One AutoGig for freelancers and agencies.
+              Find matching work, prepare bids and track progress in one workspace.
             </p>
           </div>
           {columns.map((c: any) => (
@@ -78,13 +75,10 @@ export function SiteFooter() {
         </div>
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-6 text-sm text-muted-foreground sm:flex-row">
           <p>&copy; {new Date().getFullYear()} AutoGig Agency. All rights reserved.</p>
-          <p>Built with Next.js · Deployed on Vercel</p>
+          <p>Agent Fleet · Job Radar · Gig Radar</p>
         </div>
         <p className="mt-6 text-[11px] leading-relaxed text-muted-foreground">
-          AutoGig is not a bank. Cards and financing are not yet available; when they launch they will be provided by licensed partners,
-          subject to approval. Order protection is backed by the AutoGig protection fund, not a licensed insurer. Investment features are for
-          accredited or professional investors only, carry risk including loss of principal, and use simulated settlement during beta.
-          Nothing on this site is an offer to sell securities.
+          AutoGig does not currently provide banking, insurance, investing or real-money transfers. Product demonstrations are simulated.
         </p>
       </div>
     </footer>

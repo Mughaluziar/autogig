@@ -117,7 +117,7 @@ def test_stages_record_the_first_send_and_feed_the_summary(client, feed, people)
     assert client.patch(f"/api/bids/{job['id']}", headers=alice, json={"stage": "Sent"}).status_code == 422
 
 
-def test_bids_are_private_and_for_agency_accounts(client, feed, people):
+def test_bids_are_private_to_each_agency_or_freelancer(client, feed, people):
     alice, bob = people["alice"], people["bob"]
     scan(client, alice)
     bid = track(client, alice, "rok-1").json()
@@ -127,7 +127,8 @@ def test_bids_are_private_and_for_agency_accounts(client, feed, people):
     assert client.delete(f"/api/bids/{bid['id']}", headers=bob).status_code == 404
     assert client.get("/api/bids", headers=bob).json()["bids"] == []
     freelancer = bearer(signup(client, email="bids-fl@example.com", role="freelancer")["token"])
-    assert client.get("/api/bids", headers=freelancer).status_code == 403
+    assert client.get("/api/bids", headers=freelancer).json()["bids"] == []
+    assert client.get(f"/api/bids/{bid['id']}", headers=freelancer).status_code == 404
     assert client.get("/api/bids").status_code == 401
 
 

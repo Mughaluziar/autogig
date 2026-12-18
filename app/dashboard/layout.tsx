@@ -8,9 +8,9 @@ import { FleetProvider } from "@/components/agents/fleet-provider";
 export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <RequireVerifiedEmail>
-      {/* Agency-only URLs show an access-denied page to other roles; nothing below mounts for them. */}
+      {/* Agency URLs show an access-denied page to other roles. */}
       <RoleGate>
-        {/* The agent fleet's scheduler runs on every dashboard page, not just Agent Fleet. */}
+        {/* The provider shows server fleet state throughout the dashboard. */}
         <FleetProvider>
           <DashboardShell nav={adminNav} roleLabel="Administrator">
             {children}

@@ -8,12 +8,12 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { RUNS_WHILE, actionsToday, defaultFleet, inQuietHours, splitList } from "@/lib/fleet";
+import { RUNS_WHILE, actionsToday, inQuietHours, splitList } from "@/lib/fleet";
 import { useFleet } from "@/components/agents/fleet-provider";
 import { SourcePicker } from "@/components/agents/source-picker";
 
 export default function GuardrailsPage() {
-  const { fleet, ready, updateGuardrails, update } = useFleet();
+  const { fleet, ready, updateGuardrails, clearRuns, resetFleet } = useFleet();
   const { toast } = useToast();
   const g = fleet.guardrails;
   const [blocked, setBlocked] = React.useState(g.blockKeywords.join(", "));
@@ -66,7 +66,7 @@ export default function GuardrailsPage() {
             <h2 className="flex items-center gap-2 font-semibold"><MoonStar className="size-4 text-primary" /> Quiet hours</h2>
             <Switch checked={g.quietHours.enabled} onCheckedChange={(v) => updateGuardrails({ quietHours: { ...g.quietHours, enabled: v } })} />
           </div>
-          <p className="text-sm text-muted-foreground">No scheduled runs in this window (your device&apos;s time). You can still run agents yourself.</p>
+          <p className="text-sm text-muted-foreground">No scheduled runs in this window (your account time zone). You can still run agents yourself.</p>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="qh-start">From</Label>
@@ -78,6 +78,13 @@ export default function GuardrailsPage() {
             </div>
           </div>
           {inQuietHours(g) && <p className="text-xs text-primary">Quiet hours are on right now.</p>}
+          <div className="space-y-1.5 border-t pt-3">
+            <Label htmlFor="fleet-timezone">Schedule time zone</Label>
+            <Input id="fleet-timezone" defaultValue={g.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}
+              onBlur={(e) => { const zone = e.target.value.trim(); if (zone && zone !== g.timezone) updateGuardrails({ timezone: zone }); }}
+              placeholder="Asia/Karachi" />
+            <p className="text-xs text-muted-foreground">Use an IANA time zone such as Asia/Karachi. Quiet hours and daily limits follow this zone.</p>
+          </div>
         </section>
 
         <section className="panel space-y-3 p-5">
@@ -114,7 +121,7 @@ export default function GuardrailsPage() {
         <section className="panel space-y-3 p-5">
           <h2 className="flex items-center gap-2 font-semibold"><MonitorSmartphone className="size-4 text-primary" /> Where agents run</h2>
           <p className="text-sm text-muted-foreground">
-            Scheduled runs happen {RUNS_WHILE}. Close it and nothing runs; open it again and overdue agents catch up within a minute.
+            Scheduled runs happen {RUNS_WHILE}. Refresh this page to see the latest history.
             Job Radar&apos;s saved-search alerts keep working on the server either way.
           </p>
         </section>
@@ -124,12 +131,12 @@ export default function GuardrailsPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => {
               if (!window.confirm("Clear all run history? Agents and approvals stay.")) return;
-              update((f) => ({ ...f, runs: f.runs.filter((r) => r.status === "running") }));
+              clearRuns();
               toast({ title: "Run history cleared" });
             }}><Trash2 /> Clear run history</Button>
             <Button variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => {
               if (!window.confirm("Reset the fleet? Your agents go back to the five defaults (paused), and runs, approvals and the match queue are cleared. Your Job Radar pipeline isn't touched.")) return;
-              update((f) => ({ ...defaultFleet(), streak: f.streak, lastVisitAt: f.lastVisitAt }));
+              resetFleet();
               toast({ title: "Fleet reset" });
             }}><RotateCcw /> Reset fleet</Button>
           </div>

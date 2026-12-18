@@ -108,12 +108,13 @@ def test_an_added_profile_is_only_self_declared(client, people):
     assert by_name.status_code == 201 and by_name.json()["platform"] == "freelancer"
 
 
-def test_accounts_are_private_and_for_agency_accounts(client, people):
+def test_accounts_are_private_to_each_agency_or_freelancer(client, people):
     acc = add(client, people["alice"]).json()
     assert client.get("/api/marketplace-accounts", headers=people["bob"]).json()["accounts"] == []
     assert client.delete(f"/api/marketplace-accounts/{acc['id']}", headers=people["bob"]).status_code == 404
     freelancer = bearer(signup(client, email="accounts-free@example.com", role="freelancer")["token"])
-    assert client.get("/api/marketplace-accounts", headers=freelancer).status_code == 403
+    assert client.get("/api/marketplace-accounts", headers=freelancer).json()["accounts"] == []
+    assert client.delete(f"/api/marketplace-accounts/{acc['id']}", headers=freelancer).status_code == 404
     assert client.get("/api/marketplace-accounts").status_code == 401
 
 
@@ -199,15 +200,27 @@ def test_one_email_and_one_mailbox_verify_one_profile(client, people):
     bob_acc = add(client, people["bob"], handle="bob-dev").json()
     replay = verify_email(client, people["bob"], bob_acc["id"], raw)
     assert (replay.status_code, replay.json()["detail"]) == (
-        409, "This email was already used to verify another account. Use a different email.")
+        422, "The signed platform email must identify this profile handle.")
     same_mailbox = verify_email(client, people["bob"], bob_acc["id"], eml(subject="Weekly summary", body="Hello"))
-    assert same_mailbox.status_code == 409 and same_mailbox.json()["detail"].startswith(
-        "Emails to this address already verified a different Upwork profile.")
+    assert same_mailbox.status_code == 422 and same_mailbox.json()["detail"] == (
+        "The signed platform email must identify this profile handle.")
+    same_mailbox = verify_email(client, people["bob"], bob_acc["id"], eml(subject="Weekly summary", body="Hi bob-dev"))
+    assert same_mailbox.status_code == 422 and "addressed to your AutoGig sign-in email" in same_mailbox.json()["detail"]
     own = verify_email(client, people["bob"], bob_acc["id"], eml(to=BOB, body="Hi bob-dev"))
     assert own.status_code == 200 and own.json()["verification"]["evidence"]["recipientIsYourEmail"] is True
     # The refused attempts recorded nothing for Bob.
     bob_id = run(client, db.find_user, BOB)["id"]
     assert run(client, store.proofs.count, {"user_id": bob_id}) == 2
+
+
+def test_unsigned_subject_cannot_supply_profile_handle_and_unsigned_recipient_cannot_prove_mailbox(client, people):
+    acc = add(client, people["alice"]).json()
+    unsigned_subject = eml(subject="alice-dev", body="A generic account notification", signed=(b"from", b"to", b"date"))
+    res = verify_email(client, people["alice"], acc["id"], unsigned_subject)
+    assert res.status_code == 422 and "identify this profile handle" in res.json()["detail"]
+    unsigned_to = eml(signed=(b"from", b"subject", b"date"))
+    res = verify_email(client, people["alice"], acc["id"], unsigned_to)
+    assert res.status_code == 422 and "signed To header" in res.json()["detail"]
 
 
 def test_a_new_handle_needs_verifying_again_and_frees_its_proofs(client, people):
@@ -219,10 +232,10 @@ def test_a_new_handle_needs_verifying_again_and_frees_its_proofs(client, people)
     link = client.patch(f"/api/marketplace-accounts/{acc['id']}", headers=people["alice"],
                         json={"profileUrl": "https://www.upwork.com/freelancers/~01abc"})
     assert link.json()["profileUrl"] == "https://www.upwork.com/freelancers/~01abc"
-    # The old profile's proofs were released with it, so the same email can verify another profile now.
+    # Releasing a profile does not let another user adopt an email addressed to Alice.
     bob_acc = add(client, people["bob"], handle="bob-dev").json()
     reused = verify_email(client, people["bob"], bob_acc["id"], raw)
-    assert reused.status_code == 200 and reused.json()["verification"]["evidence"]["recipientIsYourEmail"] is False
+    assert reused.status_code == 422
 
 
 def test_large_or_garbled_uploads_are_refused(client, people):

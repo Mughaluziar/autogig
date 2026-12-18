@@ -41,6 +41,8 @@ type FleetContextValue = {
   ask: (text: string) => Promise<void>;
   explain: (id: string) => string;
   update: (fn: (f: FleetState) => FleetState) => void;
+  clearRuns: () => void;
+  resetFleet: () => void;
 };
 
 const FleetContext = React.createContext<FleetContextValue | null>(null);
@@ -58,6 +60,10 @@ const inFuture = (ms: number) => {
 };
 
 export function FleetProvider({ children }: { children: React.ReactNode }) {
+  return HAS_BACKEND ? <ServerFleetProvider>{children}</ServerFleetProvider> : <BrowserFleetProvider>{children}</BrowserFleetProvider>;
+}
+
+function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
   const demo = useDemoStore();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -448,6 +454,152 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const value: FleetContextValue = {
     fleet, ready, live, prevVisitAt, startRun, setAgentState, updateAgent, addAgent, duplicateAgent, removeAgent,
     updateGuardrails, resolveApproval, ask, explain, update,
+    clearRuns: () => update((f) => ({ ...f, runs: f.runs.filter((r) => r.status === "running") })),
+    resetFleet: () => update((f) => ({ ...DEFAULT_FLEET, streak: f.streak, lastVisitAt: f.lastVisitAt })),
+  };
+  return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
+}
+
+type ServerFleetResponse = { fleet: FleetState & { running?: string[] }; runs: FleetRun[]; approvals: Approval[] };
+
+function ServerFleetProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { toast } = useToast();
+  const [oldFleet, , oldReady] = useWorkspaceSlice<FleetState>("fleet", DEFAULT_FLEET);
+  const [fleet, setFleet] = React.useState<FleetState>(DEFAULT_FLEET);
+  const [ready, setReady] = React.useState(false);
+  const [prevVisitAt, setPrevVisitAt] = React.useState("");
+  const [live, setLive] = React.useState<Record<string, LiveRun>>({});
+  const pending = React.useRef(new Set<string>());
+  const visited = React.useRef(false);
+  const fleetRef = React.useRef(fleet);
+  fleetRef.current = fleet;
+
+  const accept = React.useCallback((data: ServerFleetResponse) => {
+    const next = normalizeFleet({ ...data.fleet, runs: data.runs, approvals: data.approvals });
+    setFleet(next);
+    const active: Record<string, LiveRun> = {};
+    for (const run of data.runs) if (run.status === "running") {
+      active[run.agentId] = { runId: run.id, agentId: run.agentId, steps: run.steps ?? [], startedAt: run.startedAt, dryRun: run.dryRun };
+    }
+    setLive(active);
+    setReady(true);
+  }, []);
+
+  const refresh = React.useCallback(async () => {
+    const data = await apiGet<ServerFleetResponse>("/api/fleet");
+    if (data) accept(data);
+  }, [accept]);
+
+  React.useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 5000);
+    const visible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+  }, [refresh]);
+
+  React.useEffect(() => {
+    if (!oldReady) return;
+    const old = normalizeFleet(oldFleet);
+    const changed = old.runs.length || old.approvals.length || old.queue.length || old.chat.length
+      || JSON.stringify(old.agents) !== JSON.stringify(DEFAULT_FLEET.agents)
+      || JSON.stringify(old.guardrails) !== JSON.stringify(DEFAULT_FLEET.guardrails);
+    if (!changed) return;
+    void apiCall("/api/fleet/import", { fleet: oldFleet }).then((res) => {
+      if (res && res.status === 201) void refresh();
+    });
+  // Imported server fleets reject repeat imports. Only check once when the old slice becomes ready.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oldReady]);
+
+  React.useEffect(() => {
+    if (!ready || visited.current || !pathname.startsWith("/dashboard/agents") && !pathname.startsWith("/freelancer/agents")) return;
+    visited.current = true;
+    void apiCall<{ prevVisitAt: string }>("/api/fleet/visit", {}).then((res) => {
+      if (res && res.status < 400) setPrevVisitAt(res.data.prevVisitAt);
+    });
+  }, [ready, pathname]);
+
+  const fail = React.useCallback((name: string, result: { status: number; data: { detail?: string } } | null) => {
+    toast({ title: `${name} failed`, description: result?.data?.detail ?? "Could not reach the server. Try again." });
+  }, [toast]);
+
+  const change = React.useCallback(async (name: string, path: string, body: unknown, method: "POST" | "PATCH" | "DELETE" = "POST") => {
+    const result = await apiCall<{ detail?: string }>(path, body, method);
+    if (!result || result.status >= 400) fail(name, result);
+    await refresh();
+    return result;
+  }, [fail, refresh]);
+
+  const startRun: FleetContextValue["startRun"] = (id, opts = {}) => {
+    const agent = fleetRef.current.agents.find((a) => a.id === id);
+    if (!agent) return { blocked: "That agent doesn't exist." };
+    if (!ready) return { blocked: "Your fleet is still loading." };
+    if (pending.current.has(id) || live[id]) return { blocked: `${agent.name} is already running.` };
+    pending.current.add(id);
+    const requestId = newId("pending");
+    setLive((current) => ({ ...current, [id]: { runId: requestId, agentId: id, steps: [], startedAt: new Date().toISOString(), dryRun: !!opts.dryRun } }));
+    void change("Run", `/api/fleet/agents/${encodeURIComponent(id)}/run`, {
+      dryRun: !!opts.dryRun, trigger: opts.trigger === "copilot" ? "copilot" : "manual", query: opts.query,
+    }).finally(() => { pending.current.delete(id); });
+    return { runId: requestId };
+  };
+
+  const setAgentState: FleetContextValue["setAgentState"] = (ids, state, reason) => {
+    void change("Agent state", "/api/fleet/agents/state", { ids, state, reason });
+  };
+  const updateAgent: FleetContextValue["updateAgent"] = (id, patch) => {
+    void change("Agent update", `/api/fleet/agents/${encodeURIComponent(id)}`, patch, "PATCH");
+  };
+  const addAgent: FleetContextValue["addAgent"] = (agent) => { void change("Deploy agent", "/api/fleet/agents", agent); };
+  const duplicateAgent: FleetContextValue["duplicateAgent"] = (id) => {
+    const agent = fleetRef.current.agents.find((a) => a.id === id);
+    if (!agent) return null;
+    void change("Duplicate agent", `/api/fleet/agents/${encodeURIComponent(id)}/duplicate`, {});
+    return { ...agent, id: newId("pending"), name: `${agent.name} copy`, state: "paused" };
+  };
+  const removeAgent: FleetContextValue["removeAgent"] = (id) => { void change("Remove agent", `/api/fleet/agents/${encodeURIComponent(id)}`, {}, "DELETE"); };
+  const updateGuardrails: FleetContextValue["updateGuardrails"] = (patch) => { void change("Guardrails", "/api/fleet/guardrails", patch, "PATCH"); };
+  const resolveApproval: FleetContextValue["resolveApproval"] = (id, status, body) => {
+    const approval = fleetRef.current.approvals.find((a) => a.id === id);
+    if (!approval) return;
+    const text = body ?? approval.body;
+    if (status === "approved") {
+      void navigator.clipboard?.writeText(text).catch(() => {});
+      if (approval.url) window.open(approval.url, "_blank", "noopener,noreferrer");
+    }
+    void change("Approval", `/api/fleet/approvals/${encodeURIComponent(id)}`, { status, body: text });
+  };
+  const update: FleetContextValue["update"] = (fn) => {
+    const next = fn(fleetRef.current);
+    if (next.setupDismissed !== fleetRef.current.setupDismissed) void change("Fleet", "/api/fleet", { setupDismissed: next.setupDismissed }, "PATCH");
+  };
+  const explain = (id: string) => {
+    const agent = fleetRef.current.agents.find((a) => a.id === id);
+    if (!agent) return "I can't find that agent.";
+    return `${agent.name} is ${live[id] ? "working" : agent.state}. ${agent.lastError || agent.lastSummary || "No previous run."}`;
+  };
+  const ask = async (message: string) => {
+    const action = parseCommand(message, fleetRef.current.agents);
+    await change("Copilot message", "/api/fleet/chat", { from: "user", text: message });
+    let reply = COPILOT_HELP;
+    if (action?.type === "run") { startRun(action.id, action); reply = `Started ${action.id}.`; }
+    else if (action?.type === "pause" || action?.type === "resume" || action?.type === "stop") {
+      setAgentState(action.ids, action.type === "resume" ? "running" : action.type === "stop" ? "stopped" : "paused");
+      reply = `Updated agent state.`;
+    } else if (action?.type === "kill") { updateGuardrails({ killSwitch: action.on }); reply = `Kill switch ${action.on ? "on" : "off"}.`; }
+    else {
+      const result = await apiCall<{ reply?: string }>("/api/fleet/copilot", { message, context: { agents: fleetRef.current.agents } });
+      reply = result?.data?.reply || COPILOT_HELP;
+    }
+    await change("Copilot reply", "/api/fleet/chat", { from: "copilot", text: reply });
+  };
+
+  const value: FleetContextValue = { fleet, ready, live, prevVisitAt, startRun, setAgentState, updateAgent, addAgent,
+    duplicateAgent, removeAgent, updateGuardrails, resolveApproval, ask, explain, update,
+    clearRuns: () => { void change("Clear history", "/api/fleet/runs", {}, "DELETE"); },
+    resetFleet: () => { void change("Reset fleet", "/api/fleet/reset", {}); },
   };
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
 }

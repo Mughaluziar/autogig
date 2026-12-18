@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, FileText, Landmark, Link2,
-  Loader2, Plus, Rocket, Target, TrendingDown, TrendingUp, Wallet, Zap,
+  Loader2, Plus, ShieldCheck, Target, TrendingDown, TrendingUp, Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -53,7 +53,7 @@ export default function MoneyOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <VerifyNudge text="Verify your identity so invoices you send can be paid out and you can borrow against projects." />
+      <VerifyNudge text="Verify your identity to complete your account profile. Recorded invoices and payments stay visible in Money." />
       {/* ---------- Hero ---------- */}
       <section className="relative overflow-hidden rounded-xl border bg-card p-5 sm:p-7">
         <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-end">
@@ -230,13 +230,13 @@ export default function MoneyOverviewPage() {
         </Card>
       </div>
 
-      {/* ---------- Grow your cash ---------- */}
+      {/* ---------- Related financial records ---------- */}
       <section aria-labelledby="grow-cash">
-        <p id="grow-cash" className="mb-3 text-sm font-semibold">Make your money work harder</p>
+        <p id="grow-cash" className="mb-3 text-sm font-semibold">More in your financial workspace</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <GrowCard href="/dashboard/capital" icon={Zap} title="Get paid early" body="Turn a confirmed order into cash today instead of waiting for the marketplace to clear it." />
-          <GrowCard href="/dashboard/banking" icon={Landmark} title="Cash out to your bank" body="Move what you've earned to your bank account or crypto wallet." />
-          <GrowCard href="/dashboard/marketplace" icon={Rocket} title="Fund your growth" body="Raise money to hire, buy equipment or take on bigger projects." />
+          <GrowCard href="/dashboard/money/invoices" icon={FileText} title="Invoices" body="Review invoices and the payments you recorded for them." />
+          <GrowCard href="/dashboard/banking" icon={Landmark} title="Banking demo" body="Explore simulated banking records. Real transfers are unavailable." />
+          <GrowCard href="/dashboard/insurance" icon={ShieldCheck} title="Insurance" body="See the current availability and coverage status." />
         </div>
       </section>
 

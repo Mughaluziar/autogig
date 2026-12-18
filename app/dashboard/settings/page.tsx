@@ -25,7 +25,6 @@ export default function SettingsPage() {
   const [budgetFloor, setBudgetFloor] = React.useState("500");
   const [appsPerDay, setAppsPerDay] = React.useState("10");
   const [autoBid, setAutoBid] = React.useState(true);
-  const [autoPayout, setAutoPayout] = React.useState(false);
   const [selfHeal, setSelfHeal] = React.useState(true);
 
   // Notifications
@@ -47,7 +46,7 @@ export default function SettingsPage() {
       matchThreshold: Number(matchThreshold),
       budgetFloor: Number(budgetFloor),
       appsPerDay: Number(appsPerDay),
-      autoBid, autoPayout, selfHeal,
+      autoBid, selfHeal,
       notifications: { ...notif, digest },
       salesWebhook,
     });
@@ -125,7 +124,6 @@ export default function SettingsPage() {
             <CardContent className="space-y-3">
               {[
                 { label: "Auto-draft qualifying jobs", desc: "Prepare a personalized proposal for review; submission still needs explicit approval", v: autoBid, set: setAutoBid },
-                { label: "Auto-approve payouts", desc: "Release escrow on milestone approval", v: autoPayout, set: setAutoPayout },
                 { label: "Self-healing scrapers", desc: "Auto-patch selectors on DOM drift", v: selfHeal, set: setSelfHeal },
               ].map((f: any) => (
                 <div key={f.label} className="flex items-center justify-between rounded-lg border p-4">

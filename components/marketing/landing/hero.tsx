@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown, CreditCard, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bot, Briefcase, CheckCircle2, ChevronDown, Radar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PERSONA_COPY } from "@/lib/landing";
 import { EmailCapture } from "./email-capture";
@@ -51,14 +51,15 @@ export function Hero() {
         </div>
 
         {!investor && (
-          <div className="mt-8 grid grid-cols-1 gap-2 text-left sm:grid-cols-2 lg:max-w-xl">
-            <Link href="#insurance" data-cta="hero-insurance-chip" className="group flex items-center gap-3 rounded-xl border bg-card/80 p-3 text-sm shadow-sm backdrop-blur transition hover:border-primary/50">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-500 text-white"><ShieldCheck className="size-4" /></span>
-              <span className="min-w-0"><span className="block font-semibold">Protect new orders</span><span className="block text-xs text-muted-foreground">Simulated beta · up to 80%</span></span>
+          <div className="mt-8 grid grid-cols-1 gap-2 text-left sm:grid-cols-3 lg:max-w-xl">
+            <Link href="#auto-find" className="group rounded-xl border bg-card/80 p-3 text-sm transition hover:border-primary/50">
+              <Bot className="mb-2 size-5 text-primary" /><span className="block font-semibold">Agent Fleet</span><span className="block text-xs text-muted-foreground">Scheduled work on the server</span>
             </Link>
-            <Link href="#cards" data-cta="hero-cards-chip" className="group flex items-center gap-3 rounded-xl border bg-card/80 p-3 text-sm shadow-sm backdrop-blur transition hover:border-primary/50">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-fuchsia-500 to-primary text-white"><CreditCard className="size-4" /></span>
-              <span className="min-w-0"><span className="block font-semibold">Debit &amp; credit cards</span><span className="block text-xs text-muted-foreground">Planned · join the waitlist</span></span>
+            <Link href="#auto-find" className="group rounded-xl border bg-card/80 p-3 text-sm transition hover:border-primary/50">
+              <Radar className="mb-2 size-5 text-cyan-500" /><span className="block font-semibold">Job Radar</span><span className="block text-xs text-muted-foreground">Find matching roles</span>
+            </Link>
+            <Link href="#auto-find" className="group rounded-xl border bg-card/80 p-3 text-sm transition hover:border-primary/50">
+              <Briefcase className="mb-2 size-5 text-fuchsia-500" /><span className="block font-semibold">Gig Radar</span><span className="block text-xs text-muted-foreground">Find matching projects</span>
             </Link>
           </div>
         )}

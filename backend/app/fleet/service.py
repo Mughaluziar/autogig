@@ -161,7 +161,7 @@ async def _account(user_id: str) -> dict | None:
         return None
     user = {"id": doc["id"], "email": doc["email"], "role": doc.get("role", ""),
             "emailVerified": db.is_email_verified(doc)}
-    return user if user["role"] == "admin" or is_owner(user) else None
+    return user if user["role"] in ("admin", "freelancer") or is_owner(user) else None
 
 
 async def _user_name(user: dict) -> str:
@@ -218,6 +218,10 @@ async def _execute(user: dict, agent: dict, run: dict, dry_run: bool, trigger: s
     live: list[dict] = []
 
     async def on_step(entry: dict) -> None:
+        current = await store.load(user["id"])
+        claim = (current.get("running") or {}).get(agent["id"]) or {}
+        if claim.get("runId") == run["id"] and claim.get("stopRequested"):
+            raise asyncio.CancelledError()
         live.append(entry)
         holder["run"] = await store.save_run(holder["run"], {"steps": list(live)})
 
@@ -226,6 +230,8 @@ async def _execute(user: dict, agent: dict, run: dict, dry_run: bool, trigger: s
         approvals = await store.list_approvals(user["id"])
         deps = ServerDeps(user, await _user_name(user), state)
         outcome, steps = await engine.execute_run(agent, state, approvals, deps, dry_run=dry_run, on_step=on_step)
+    except asyncio.CancelledError:
+        outcome, steps = engine.Outcome(status="skipped", summary="Stopped by you."), live
     except Exception:
         log.exception("fleet run %s failed", run["id"])
         outcome, steps = engine.Outcome(status="error", summary="The run stopped unexpectedly.",
@@ -240,6 +246,10 @@ async def finish(user: dict, agent: dict, run: dict, outcome: engine.Outcome, st
                  trigger: str) -> None:
     uid = user["id"]
     finished = model.iso()
+    current = await store.load(uid)
+    claim = (current.get("running") or {}).get(agent["id"]) or {}
+    if claim.get("runId") == run["id"] and claim.get("stopRequested"):
+        outcome = engine.Outcome(status="skipped", summary="Stopped by you.")
     await store.save_run(run, {"status": outcome.status, "summary": outcome.summary[:200], "metrics": outcome.metrics,
                                "steps": steps, "finishedAt": finished})
     if outcome.approvals:
@@ -431,8 +441,13 @@ async def patch_agent(user: dict, agent_id: str, patch: dict) -> dict:
 
 async def set_agent_state(user: dict, ids: list[str] | str, new_state: str, reason: str | None) -> dict:
     def edit(state: dict) -> dict:
-        return {"agents": [_with_state(a, new_state, reason) if ids == "all" or a["id"] in ids else a
-                           for a in state["agents"]]}
+        chosen = {a["id"] for a in state["agents"] if ids == "all" or a["id"] in ids}
+        changes = {"agents": [_with_state(a, new_state, reason) if a["id"] in chosen else a
+                              for a in state["agents"]]}
+        if new_state == "stopped":
+            changes["running"] = {aid: {**claim, "stopRequested": True} if aid in chosen else claim
+                                  for aid, claim in (state.get("running") or {}).items()}
+        return changes
     return await store.mutate(user["id"], edit)
 
 
@@ -467,7 +482,13 @@ async def remove_agent(user: dict, agent_id: str) -> None:
 
 
 async def patch_guardrails(user: dict, patch: dict) -> dict:
-    return await store.mutate(user["id"], lambda s: {"guardrails": {**s["guardrails"], **patch}})
+    def edit(state: dict) -> dict:
+        changes = {"guardrails": {**state["guardrails"], **patch}}
+        if patch.get("killSwitch") is True:
+            changes["running"] = {aid: {**claim, "stopRequested": True}
+                                  for aid, claim in (state.get("running") or {}).items()}
+        return changes
+    return await store.mutate(user["id"], edit)
 
 
 async def add_chat(user: dict, sender: str, text: str, run_id: str | None) -> dict:

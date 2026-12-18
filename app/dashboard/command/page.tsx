@@ -68,7 +68,7 @@ export default function CommandCenter() {
   const queue: QueueItem[] = [
     ...toReview.slice(0, 4).map(({ c, m }) => ({ id: `m${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · review ${formatCurrency(m.amount)}`, href: "/dashboard/pool", cta: "Review", tone: "bg-warning/15 text-warning" })),
     ...openSpecs.filter((s) => s.bidsIn > 0).slice(0, 3).map((s) => ({ id: `s${s.id}`, icon: Gavel, title: s.title, sub: `${s.bidsIn} bid${s.bidsIn === 1 ? "" : "s"} awaiting your decision`, href: "/dashboard/pool", cta: "Compare" })),
-    ...waiting.slice(0, 3).map((j) => ({ id: `j${j.id}`, icon: Zap, title: j.title || "Automation job", sub: `${j.platform} · needs approval`, href: "/dashboard/automation", cta: "Approve" })),
+    ...waiting.slice(0, 3).map((j) => ({ id: `j${j.id}`, icon: Zap, title: j.title || "Legacy automation job", sub: `${j.platform} · needs approval`, href: "/dashboard/automation/legacy", cta: "Review" })),
   ];
 
   return (
@@ -88,7 +88,7 @@ export default function CommandCenter() {
         { label: "Accounts & Gigs", sub: "", href: "/dashboard/gigs", icon: Mail, tone: "" },
         { label: "Onboard Client", sub: "", href: "/dashboard/onboarding", icon: Users, tone: "" },
         { label: "Freelancer pool", sub: "", href: "/dashboard/pool", icon: Gavel, tone: "" },
-        { label: "Automation", sub: "", href: "/dashboard/automation", icon: Workflow, tone: "" },
+        { label: "Agent Fleet", sub: "", href: "/dashboard/agents", icon: Workflow, tone: "" },
       ]}
       chart={<RevenueCard data={series} empty="No income recorded yet. Record a payment or send an invoice and your revenue and margin appear here." href="/dashboard/money" cta="Open Money" />}
       queue={queue}

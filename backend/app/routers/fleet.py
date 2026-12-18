@@ -16,7 +16,7 @@ Nothing in this route touches a marketplace, sends a message or spends money.
 /radar/proposal, plus the user's own prompt and rules for that agent. Drafts
 are saved to the same "proposals" collection, so Job Radar lists them too.
 
-admin_router (agency accounts only) is the fleet itself, kept and run on the
+admin_router (agency and freelancer accounts) is the fleet itself, kept and run on the
 server (app/fleet): agents, guardrails, runs, approvals and the scheduler. The
 contract for the page is docs/agent-fleet-server.md.
 """
@@ -197,7 +197,7 @@ async def draft(body: DraftBody, user: dict = Depends(current_user)):
 
 
 # --------------------------------------------------------------------------- #
-# The fleet on the server (agency accounts only)
+# The fleet on the server (agency and freelancer accounts)
 # --------------------------------------------------------------------------- #
 admin_router = APIRouter(prefix="/fleet", tags=["fleet"])
 

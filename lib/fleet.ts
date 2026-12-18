@@ -121,6 +121,7 @@ export type Guardrails = {
   /** Sources the whole fleet may use. Empty = all. */
   sources: string[];
   blockKeywords: string[];
+  timezone?: string;
 };
 
 export type ChatMessage = { id: string; from: "user" | "copilot"; text: string; at: string; runId?: string };
@@ -156,11 +157,9 @@ export const MAX_STEPS = 24;
 export const DESC_CHARS = 700;
 
 /**
- * Where scheduled runs happen. The scheduler lives in FleetProvider, mounted by
- * app/dashboard/agents/layout.tsx, so agents run while an Agent Fleet page is
- * open. Mount the provider higher up and update this sentence to match.
+ * Where scheduled runs happen for real accounts. Demo mode still uses its browser timer.
  */
-export const RUNS_WHILE = "while your AutoGig dashboard is open in a tab";
+export const RUNS_WHILE = "on the server, even when your browser is closed";
 
 export const SCHEDULE_MS: Partial<Record<Schedule, number>> = {
   "15m": 15 * 60_000,
@@ -222,7 +221,7 @@ export type Template = {
 };
 
 export const TEMPLATES: Template[] = [
-  { id: "gig-scout", kind: "scout", name: "Gig Scout", blurb: "Scans freelance feeds hourly, while your dashboard is open, for gigs that match your skills.", tags: ["Freelance", "Popular"], defaults: { scanKind: "gig", schedule: "1h", minMatch: 60 } },
+  { id: "gig-scout", kind: "scout", name: "Gig Scout", blurb: "Scans freelance feeds hourly for gigs that match your skills.", tags: ["Freelance", "Popular"], defaults: { scanKind: "gig", schedule: "1h", minMatch: 60 } },
   { id: "job-scout", kind: "scout", name: "Remote Job Scout", blurb: "Finds remote roles on public job boards and company career pages.", tags: ["Jobs"], defaults: { scanKind: "job", schedule: "3h", minMatch: 55 } },
   { id: "big-budget", kind: "scout", name: "High-budget Hunter", blurb: "Only surfaces listings at $1,000 or more, so you spend bids where they pay.", tags: ["Freelance", "Selective"], defaults: { scanKind: "gig", schedule: "1h", minMatch: 50, minBudget: 1000 } },
   { id: "writer", kind: "writer", name: "Proposal Writer", blurb: "Drafts a tailored proposal for every strong match the moment Scout finds it.", tags: ["Popular"], defaults: { schedule: "chain", perRunLimit: 3, tone: "professional" } },

@@ -154,7 +154,7 @@ export default function PaymentsPage() {
 
       {/* Next steps for the money */}
       <section className="grid gap-3 sm:grid-cols-2">
-        <NextCard href="/dashboard/banking" icon={Landmark} title="Cash out" body="Send what you've earned to your bank or crypto wallet from Banking." />
+        <NextCard href="/dashboard/banking" icon={Landmark} title="Banking demo" body="View simulated banking records. Transfers to a bank or wallet are unavailable." />
         <NextCard href="/dashboard/capital" icon={Zap} title="Don't wait to get paid" body="Get an early payment on a confirmed order and repay when the marketplace pays you." />
       </section>
     </div>

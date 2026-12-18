@@ -139,8 +139,11 @@ def check(raw: bytes, platform: Platform, handle: str, now: datetime | None = No
         addresses = [a for _, a in getaddresses([str(tos[0])]) if a]
         recipient = addresses[0].lower() if len(addresses) == 1 else None
     body = _text(msg)
+    # The body is always covered by DKIM. Subject may be changed after signing, so it
+    # only identifies a handle when this signature explicitly covers Subject.
+    identity_text = body + (f"\n{msg.get('Subject', '')}" if b"subject" in signed else "")
     handle_seen = bool(handle) and re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(handle)}(?![A-Za-z0-9_-])",
-                                             f"{msg.get('Subject', '')}\n{body}", re.I) is not None
+                                             identity_text, re.I) is not None
     return EmailProof(
         signing_domain=sig[b"d"].decode("ascii", "replace").lower(), sent_at=sent.astimezone(timezone.utc),
         recipient=recipient, handle_seen=handle_seen,

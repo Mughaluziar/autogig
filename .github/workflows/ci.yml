@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main, master]
+    branches: [main, master, integration/dec17-client-phase]
 
 # Least privilege: the jobs only read the repository and need no secrets (tests use throw-away services).
 permissions:
@@ -49,11 +49,7 @@ jobs:
       - run: pytest
 
   backend-mongo:
-    # The same suite against a real MongoDB (persistence, unique indexes, TTL indexes). It drops the database before every
-    # test and took about 45 minutes locally, so it runs on pushes to main (and manual runs), not on every pull request:
-    # on a private repository that would use up the free Actions minutes quickly. Run it locally before merging
-    # (TEST_MONGODB_URI=mongodb://localhost:27017 pytest).
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Run the database-dependent suite on PRs and integration pushes too; storage behavior is part of the merge gate.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services:

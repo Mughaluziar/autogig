@@ -8,11 +8,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { href: "/#auto-find", label: "Find work" },
-  { href: "/#insurance", label: "Protection" },
-  { href: "/#cards", label: "Cards", badge: "Soon" },
-  { href: "/#funding", label: "Funding" },
-  { href: "/#invest", label: "Invest" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/services", label: "Features" },
+  { href: "/transparency", label: "Trust" },
   { href: "/pricing", label: "Pricing" },
 ];
 

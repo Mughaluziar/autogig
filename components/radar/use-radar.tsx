@@ -162,10 +162,12 @@ export function sentThisWeek(apps: Application[], kind?: Kind): number {
 }
 
 export function usePipeline() {
+  const server = useServerPipeline();
   const demo = useDemoStore();
   const radar = demo?.state.radar;
   const apps = React.useMemo(() => (radar?.applications ?? []) as Application[], [radar?.applications]);
   const tracked = React.useCallback((jobId: string) => apps.find((a) => a.jobId === jobId), [apps]);
+  if (API_URL) return server;
   return {
     /** False until the workspace has loaded — don't prefill forms from `apps` before then. */
     hydrated: demo?.hydrated ?? false,
@@ -184,6 +186,93 @@ export function usePipeline() {
     dismiss: (jobId: string) => demo?.radarDismiss(jobId),
     dismissed: radar?.dismissed ?? [],
   };
+}
+
+type ServerBid = Application & { listingId: string; trackedAt: string; listing?: Record<string, unknown> };
+
+function bidToApplication(bid: ServerBid): Application {
+  return { ...bid, jobId: bid.listingId, appliedAt: bid.trackedAt,
+    rateType: bid.rateType ?? (bid.listing?.rateType as Application["rateType"]),
+  };
+}
+
+/** Real accounts share the bid API with Fleet and the send safeguards. */
+function useServerPipeline() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [apps, setApps] = React.useState<Application[]>([]);
+  const [loaded, setLoaded] = React.useState(false);
+  const [dismissed, setDismissed] = React.useState<string[]>([]);
+  const [goal, setGoal] = React.useState(10);
+  const inflight = React.useRef<Record<string, Promise<unknown>>>({});
+  const pendingListings = React.useRef<Record<string, Listing>>({});
+  const owner = user?.id ?? "";
+
+  const reload = React.useCallback(async () => {
+    if (!API_URL || !owner) return;
+    const data = await apiGet<{ bids: ServerBid[] }>("/api/bids?limit=1000");
+    if (data) { setApps(data.bids.map(bidToApplication)); setLoaded(true); }
+  }, [owner]);
+  React.useEffect(() => {
+    setApps([]); setLoaded(false); setDismissed([]); inflight.current = {}; pendingListings.current = {};
+    void reload();
+    const timer = window.setInterval(() => { if (!document.hidden) void reload(); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+
+  const submit = React.useCallback((listingId: string, body: object, id?: string) => {
+    const prior = inflight.current[listingId] ?? Promise.resolve();
+    const job = prior.catch(() => {}).then(async () => {
+      const res = await apiCall<ServerBid & { detail?: string }>(id && !id.startsWith("pending:")
+        ? `/api/bids/${encodeURIComponent(id)}` : "/api/bids", body, id && !id.startsWith("pending:") ? "PATCH" : "POST");
+      if (!res || res.status >= 400) {
+        toast({ title: "Couldn't update bid", description: res?.data?.detail ?? "Check your connection and try again." });
+      } else {
+        await reload();
+      }
+    });
+    inflight.current[listingId] = job;
+  }, [reload, toast]);
+
+  const track = React.useCallback((listing: Listing, stage: Application["stage"] = "Saved", proposal = "") => {
+    const old = apps.find((a) => a.jobId === listing.id);
+    pendingListings.current[listing.id] = listing;
+    const optimistic: Application = old ?? { id: `pending:${listing.id}`, jobId: listing.id, kind: kindOf(listing),
+      title: listing.title, company: listing.company, url: listing.url, source: listing.source,
+      budget: listing.budget, currency: listing.currency, tags: listing.tags, matchScore: listing.matchScore,
+      postedAt: listing.postedAt, description: listing.description, stage, proposal, appliedAt: new Date().toISOString(), notes: "" };
+    setApps((current) => current.some((a) => a.jobId === listing.id)
+      ? current.map((a) => a.jobId === listing.id ? { ...a, stage, proposal } : a)
+      : [optimistic, ...current]);
+    submit(listing.id, old && !old.id.startsWith("pending:") ? { stage, proposal } : { listingId: listing.id, listing: { ...listing, kind: kindOf(listing) }, stage, proposal }, old?.id);
+    return optimistic;
+  }, [apps, submit]);
+
+  const patch = React.useCallback((id: string, fields: Partial<Application>) => {
+    const old = apps.find((a) => a.id === id || id === `pending:${a.jobId}`);
+    const listingId = old?.jobId ?? (id.startsWith("pending:") ? id.slice(8) : "");
+    if (!listingId) return;
+    const { jobId: _jobId, appliedAt: _appliedAt, submittedAt: _submittedAt, stageChangedAt: _stageChangedAt, ...body } = fields;
+    setApps((current) => current.map((a) => a.jobId === listingId ? { ...a, ...fields } : a));
+    const listing = pendingListings.current[listingId];
+    submit(listingId, id.startsWith("pending:") ? { listingId, listing: listing ? { ...listing, kind: kindOf(listing) } : undefined, ...body } : body, id);
+  }, [apps, submit]);
+
+  const remove = React.useCallback((id: string) => {
+    const old = apps.find((a) => a.id === id);
+    if (!old) return;
+    setApps((current) => current.filter((a) => a.id !== id));
+    const prior = inflight.current[old.jobId] ?? Promise.resolve();
+    inflight.current[old.jobId] = prior.catch(() => {}).then(async () => {
+      const res = await apiCall<{ detail?: string }>(`/api/bids/${encodeURIComponent(id)}`, {}, "DELETE");
+      if (!res || res.status >= 400) toast({ title: "Couldn't remove bid", description: res?.data?.detail ?? "Try again." });
+      await reload();
+    });
+  }, [apps, reload, toast]);
+
+  return { hydrated: loaded, apps, tracked: (jobId: string) => apps.find((a) => a.jobId === jobId),
+    weekly: (kind?: Kind) => sentThisWeek(apps, kind), goal, streak: 0, lastScanDate: "", track, patch,
+    remove, setGoal, dismiss: (jobId: string) => setDismissed((current) => [...current, jobId]), dismissed };
 }
 
 // ---------------------------------------------------------------- feed ----

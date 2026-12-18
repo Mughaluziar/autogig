@@ -89,12 +89,13 @@ export const adminNav: NavSection[] = [
     title: "Workspace",
     items: [
       { href: "/dashboard/command", label: "Dashboard", icon: Command },
+      { href: "/dashboard/agents", label: "Agent Fleet", icon: Bot },
       { href: "/dashboard/job-radar", label: "Job Radar", icon: Radar },
-      { href: "/dashboard/gigs", label: "Gigs", icon: Briefcase },
+      { href: "/dashboard/gigs", label: "Gig Radar", icon: Briefcase },
       { href: "/dashboard/orders", label: "Orders", icon: PackageCheck },
+      { href: "/dashboard/pool?tab=contracts", label: "Contracts", icon: FolderKanban },
       { href: "/dashboard/pool", label: "Freelancer Pool", icon: Users, live: "messages" },
-      { href: "/dashboard/automation", label: "Automation", icon: Zap },
-      { href: "/dashboard/accounts", label: "Accounts & Gigs", icon: Plug },
+      { href: "/dashboard/connected-accounts", label: "Connected Accounts", icon: Plug },
     ],
   },
   {
@@ -102,6 +103,7 @@ export const adminNav: NavSection[] = [
     items: [
       { href: "/dashboard/money", label: "Money", icon: DollarSign },
       { href: "/dashboard/banking", label: "Banking", icon: Wallet, simulated: true },
+      { href: "/dashboard/insurance", label: "Insurance", icon: ShieldCheck, simulated: true },
       { href: "/dashboard/marketplace", label: "Marketplace", icon: Coins, simulated: true },
       { href: "/dashboard/capital", label: "Capital", icon: Landmark, simulated: true },
       { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
@@ -124,6 +126,7 @@ export const adminNav: NavSection[] = [
     items: [
       { href: "/dashboard/profile", label: "My Profile", icon: User },
       { href: "/dashboard/settings", label: "Settings", icon: Settings },
+      { href: "/dashboard/account-settings", label: "Account settings", icon: UserCog },
       { href: "/dashboard/users", label: "Team & Invites", icon: UserCog },
       { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
       { href: "/dashboard/security", label: "Security & API", icon: ShieldCheck },
@@ -132,14 +135,7 @@ export const adminNav: NavSection[] = [
       { href: "/dashboard/audit-log", label: "Audit Log", icon: ScrollText },
     ],
   },
-  {
-    title: "Roadmap",
-    collapsible: true,
-    items: [
-      { href: "/dashboard/agents", label: "Agent Fleet", icon: Bot },
-      { href: "/dashboard/calendar", label: "Calendar", icon: CalendarDays },
-    ],
-  },
+  { title: "Roadmap", collapsible: true, items: [{ href: "/dashboard/calendar", label: "Calendar", icon: CalendarDays }] },
 ];
 
 export const freelancerNav: NavSection[] = [
@@ -147,8 +143,9 @@ export const freelancerNav: NavSection[] = [
     title: "Work",
     items: [
       { href: "/freelancer", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/freelancer/specs", label: "Open Specs", icon: Gavel },
-      { href: "/freelancer/bids", label: "My Bids", icon: FileText },
+      { href: "/freelancer/agents", label: "Agent Fleet", icon: Bot },
+      { href: "/freelancer/job-radar", label: "Job Radar", icon: Radar },
+      { href: "/freelancer/gig-radar", label: "Gig Radar", icon: Briefcase },
       { href: "/freelancer/contracts", label: "My Contracts", icon: FolderKanban },
       { href: "/freelancer/messages", label: "Messages", icon: MessagesSquare, live: "messages" },
     ],
@@ -156,10 +153,14 @@ export const freelancerNav: NavSection[] = [
   {
     title: "Account",
     items: [
-      { href: "/freelancer/earnings", label: "Earnings", icon: Wallet },
+      { href: "/freelancer/earnings", label: "Money & Earnings", icon: Wallet },
+      { href: "/freelancer/banking", label: "Banking", icon: Landmark, simulated: true },
+      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true },
       { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
       { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/freelancer/profile", label: "My Profile", icon: User },
+      { href: "/freelancer/connected-accounts", label: "Connected Accounts", icon: Plug },
+      { href: "/freelancer/settings", label: "Settings", icon: Settings },
       { href: "/freelancer/your-data", label: "Account & data", icon: ShieldCheck },
     ],
   },

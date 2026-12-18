@@ -273,7 +273,7 @@ app.include_router(pool.router, prefix=settings.api_prefix, dependencies=[Depend
 app.include_router(pool_messages.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # One list and unread count over those threads and the agency's marketplace inbox (Messages tab, floating popup).
 app.include_router(messages_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
-# Agent Fleet Copilot and Writer drafts. The fleet itself (agents, runs, approvals) is agency-only, below.
+# Agent Fleet Copilot and Writer drafts. Fleet records are scoped to the signed-in account.
 app.include_router(fleet_router.router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 # Team & invites and personal API keys: the invite preview is public (the
 # link token authorises it); everything else needs a session.
@@ -286,8 +286,14 @@ app.include_router(api_keys_router.router, prefix=settings.api_prefix, dependenc
 
 # Agency dashboard — admin accounts only.
 for r in (studio.router, growth.router, freelancer.router, upwork.router,
-          automation.router, bids_router.router, fleet_router.admin_router, accounts_router.router):
+          automation.router):
     app.include_router(r, prefix=settings.api_prefix, dependencies=[Depends(require_roles("admin"))])
+app.include_router(bids_router.router, prefix=settings.api_prefix,
+                   dependencies=[Depends(require_roles("admin", "freelancer"))])
+app.include_router(accounts_router.router, prefix=settings.api_prefix,
+                   dependencies=[Depends(require_roles("admin", "freelancer"))])
+app.include_router(fleet_router.admin_router, prefix=settings.api_prefix,
+                   dependencies=[Depends(require_roles("admin", "freelancer"))])
 
 # Demo-data features (agents, arbitrage, QA, contracts, portals…) read one
 # shared in-memory store, so they're only served when SEED_DEMO_DATA=true —

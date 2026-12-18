@@ -239,9 +239,10 @@ export function JobApply({ id }: { id: string }) {
               )}
             </section>
 
-            <AutoApplyPanel job={auto.job} busy={auto.busy} onPrepare={() => void auto.prepare()}
+            {auto.job ? <AutoApplyPanel job={auto.job} busy={auto.busy} onPrepare={() => {}}
               onApprove={() => void auto.approve()} onCancel={() => void auto.cancel()} disabled={!proposal.text.trim()}
-              note="The automation engine prepares every step and pauses before submitting. On accounts without a connected browser worker it runs as a labelled simulation and sends nothing." />
+              note="This is a legacy task. New scheduled work is managed in Agent Fleet." />
+              : <p className="panel p-4 text-sm text-muted-foreground">Want help finding and drafting for future roles? <Link href="/dashboard/agents" className="font-medium text-primary underline">Open Agent Fleet</Link>.</p>}
             <PaywallDialog open={auto.outOfCredits} onOpenChange={auto.setOutOfCredits} kind="bids" />
           </div>
         </aside>
