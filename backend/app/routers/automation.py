@@ -25,6 +25,7 @@ changes the bid.
 import asyncio
 import logging
 import time
+from weakref import WeakValueDictionary
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -38,6 +39,15 @@ from ..config import get_settings
 
 log = logging.getLogger("autopilot.automation")
 router = APIRouter(tags=["automation"])
+_create_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+
+def _create_lock(user_id: str) -> asyncio.Lock:
+    lock = _create_locks.get(user_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _create_locks[user_id] = lock
+    return lock
 
 _PLANS = {
     "auto_apply": ["Open the job posting", "Read the application form", "Fill your details",
@@ -266,6 +276,14 @@ async def _bid_for_job(body: "JobBody", user: dict) -> dict:
 
 @router.post("/automation/jobs")
 async def create_job(body: JobBody, user: dict = Depends(current_user)):
+    # Admit one job at a time for this account in this process, so a burst
+    # cannot make every request reject itself. The count below still bounds
+    # open jobs when separate server processes race.
+    async with _create_lock(user["id"]):
+        return await _create_job_locked(body, user)
+
+
+async def _create_job_locked(body: JobBody, user: dict):
     # Upwork is human-in-the-loop only: drafts are copied and submitted by the
     # user themselves. No browser automation is ever pointed at Upwork.
     if _targets_upwork(body):
