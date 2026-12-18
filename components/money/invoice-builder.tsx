@@ -364,8 +364,8 @@ export function InvoiceBuilder({ editId, fromId }: { editId?: string; fromId?: s
               })}
             </div>
             {err.methods && <p role="alert" className="mt-2 text-xs text-destructive">{err.methods}</p>}
-            <p className="mt-2 text-[11px] text-muted-foreground">Clients pay from your pay link on Stripe&apos;s secure checkout, no account needed. Each paid milestone lands in Money automatically.</p>
-            {!canLink && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />Pay links need the server, so they&apos;re off in this demo. You can still create the invoice and mark payments by hand.</p>}
+            {canLink && <p className="mt-2 text-[11px] text-muted-foreground">Online payment methods appear on your invoice link when enabled by your account.</p>}
+            {!canLink && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />Online payments are unavailable. You can still create an invoice and record payments by hand.</p>}
             {canLink && payStatus && !payStatus.live && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-warning"><AlertCircle className="mt-px size-3.5 shrink-0" />Online payment isn&apos;t switched on yet: your client will see the invoice but can&apos;t pay online until Stripe is connected.</p>}
           </Section>
 

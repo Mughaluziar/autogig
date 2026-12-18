@@ -56,7 +56,7 @@ export default function TransactionsPage() {
         <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
           <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10"><Wallet className="size-7 text-primary" /></span>
           <p className="text-lg font-semibold">No transactions yet</p>
-          <p className="max-w-sm text-sm text-muted-foreground">Payments through your pay links are added automatically. Record other income and your business expenses to see your real profit.</p>
+          <p className="max-w-sm text-sm text-muted-foreground">Record received income and business expenses to keep your financial history up to date.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="gradient" onClick={() => openTxn("income")}><ArrowDownLeft className="size-4" /> Record income</Button>
             <Button variant="outline" onClick={() => openTxn("expense")}><ArrowUpRight className="size-4" /> Record expense</Button>

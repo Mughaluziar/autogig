@@ -120,7 +120,7 @@ export default function InvoiceDetailPage(props: { params: Promise<{ id: string 
             </div>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
-            {st !== "Paid" && (
+            {canLink && st !== "Paid" && (
               <Button variant="gradient" disabled={linkBusy === i.id} onClick={() => share(i)}>
                 {linkBusy === i.id ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {i.payToken ? "Send pay link" : "Get pay link"}
               </Button>
@@ -196,7 +196,7 @@ export default function InvoiceDetailPage(props: { params: Promise<{ id: string 
             <CardContent className="p-4 sm:p-5">
               <p className="mb-1 flex items-center gap-2 font-semibold"><Link2 className="size-4 text-primary" /> Pay link</p>
               {!canLink ? (
-                <p className="text-sm text-muted-foreground">Pay links need the server, so they&apos;re off in this demo.</p>
+                <p className="text-sm text-muted-foreground">Online payments are unavailable. Record payments manually when received.</p>
               ) : i.payToken ? (
                 <>
                   <p className="text-sm text-muted-foreground">

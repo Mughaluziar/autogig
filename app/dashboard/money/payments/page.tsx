@@ -43,13 +43,13 @@ export default function PaymentsPage() {
             <div className="flex items-center gap-2">
               <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold", payStatus?.live ? "bg-success/15 text-success" : "bg-warning/15 text-warning")}>
                 <span className={cn("size-1.5 rounded-full", payStatus?.live ? "bg-success" : "bg-warning")} />
-                {!canLink ? "Demo mode" : payStatus === null ? "Checking…" : payStatus.live ? "Online payments on" : "Online payments off"}
+                {!canLink ? "Online payments off" : payStatus === null ? "Checking…" : payStatus.live ? "Online payments on" : "Online payments off"}
               </span>
             </div>
-            <h2 className="mt-2 text-xl font-bold tracking-tight">Get paid through AutoGig</h2>
+            <h2 className="mt-2 text-xl font-bold tracking-tight">Payment status</h2>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
               {!canLink
-                ? "Pay links need the server, so they're off in this demo. Invoices and manual payment tracking still work."
+                ? "Online payments are unavailable. Invoices and manual payment tracking still work."
                 : payStatus?.live
                   ? "Every invoice gets a secure pay link. Clients pay by card or crypto on Stripe's hosted checkout, and each payment lands in Money automatically."
                   : "Pay links already show clients the invoice and milestones. Card and crypto payment switch on once Stripe is connected; until then nothing is charged."}

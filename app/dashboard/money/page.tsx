@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { VerifyNudge } from "@/components/dashboard/next-steps";
 
 export default function MoneyOverviewPage() {
-  const { L, openTxn, openGoal, share, linkBusy } = useMoney();
+  const { L, canLink, openTxn, openGoal, share, linkBusy } = useMoney();
 
   const today = todayStr();
   const thisMonth = monthKey(today);
@@ -86,7 +86,7 @@ export default function MoneyOverviewPage() {
               <div className="flex h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/30 bg-background/30 px-6 text-center">
                 <Wallet className="size-8 text-primary/60" />
                 <p className="text-sm font-medium">Your first payment draws this chart</p>
-                <p className="max-w-xs text-xs text-muted-foreground">Send an invoice with a pay link. When your client pays by card or crypto, it shows up here on its own.</p>
+                <p className="max-w-xs text-xs text-muted-foreground">Record a payment when you receive it. Online payment links are currently unavailable.</p>
               </div>
             )}
           </div>
@@ -97,7 +97,7 @@ export default function MoneyOverviewPage() {
       {overdue.length > 0 && (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center">
           <AlertTriangle className="size-5 shrink-0 text-destructive" />
-          <p className="flex-1 text-sm"><span className="font-semibold">{overdue.length} invoice{overdue.length > 1 ? "s are" : " is"} overdue</span> ({money(overdueAmt)}). A friendly reminder with the pay link usually does it.</p>
+          <p className="flex-1 text-sm"><span className="font-semibold">{overdue.length} invoice{overdue.length > 1 ? "s are" : " is"} overdue</span> ({money(overdueAmt)}). Review the invoice and follow up with your client.</p>
           <Button size="sm" variant="outline" asChild><Link href="/dashboard/money/invoices?status=Overdue">Review overdue</Link></Button>
         </div>
       )}
@@ -197,9 +197,9 @@ export default function MoneyOverviewPage() {
                         </p>
                       </Link>
                       <p className="text-sm font-semibold">{money(m.amount)}</p>
-                      <Button size="icon" variant="ghost" className="size-8 shrink-0" aria-label={`Share pay link for ${i.number}`} disabled={linkBusy === i.id} onClick={() => share(i)}>
+                      {canLink && <Button size="icon" variant="ghost" className="size-8 shrink-0" aria-label={`Share pay link for ${i.number}`} disabled={linkBusy === i.id} onClick={() => share(i)}>
                         {linkBusy === i.id ? <Loader2 className="size-4 animate-spin" /> : <Link2 className="size-4" />}
-                      </Button>
+                      </Button>}
                     </li>
                   );
                 })}

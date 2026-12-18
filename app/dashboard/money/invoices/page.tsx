@@ -44,7 +44,7 @@ export default function InvoicesPage(props: { searchParams: Promise<{ status?: s
       </div>
 
       {!canLink ? (
-        <p className="flex items-start gap-2 rounded-xl border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />Pay links need the server, so they&apos;re off in this demo. You can still create invoices and milestones and mark payments by hand.</p>
+        <p className="flex items-start gap-2 rounded-xl border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />Online payments are unavailable. You can still create invoices and milestones and record payments by hand.</p>
       ) : payStatus && !payStatus.live ? (
         <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs"><AlertCircle className="mt-0.5 size-3.5 shrink-0 text-warning" />Online payment isn&apos;t switched on yet. Pay links show clients the invoice and milestones, but they can&apos;t pay online until Stripe is connected. Nothing is charged.</p>
       ) : null}
@@ -120,7 +120,7 @@ export default function InvoicesPage(props: { searchParams: Promise<{ status?: s
                           <p className="font-bold">{money(st === "Paid" ? i.amount : left || i.amount)}</p>
                           <p className="text-[11px] text-muted-foreground">{st === "Paid" ? "received" : partial ? `of ${money(i.amount)}` : "due"}</p>
                         </div>
-                        {st !== "Paid" ? (
+                        {canLink && st !== "Paid" ? (
                           <Button size="icon" variant="ghost" className="size-9 shrink-0" aria-label={`Share pay link for ${i.number}`} disabled={linkBusy === i.id} onClick={() => share(i)}>
                             {linkBusy === i.id ? <Loader2 className="size-4 animate-spin" /> : <Link2 className="size-4" />}
                           </Button>

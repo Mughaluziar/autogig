@@ -15,9 +15,10 @@ import {
   type Invoice, type Ledger, type PayLinkView,
 } from "@/lib/ledger";
 import { detailOf, methodsOf, money } from "./format";
+import { PAYMENTS_LIVE } from "@/lib/flags";
 
-/** Pay links live on the server: off in the frontend-only demo. */
-export const CAN_LINK = !DEMO_MODE && !!API_URL;
+/** Only expose pay links after payment services have been explicitly enabled. */
+export const CAN_LINK = !DEMO_MODE && !!API_URL && PAYMENTS_LIVE;
 
 type PayStatus = { live: boolean; cryptoLive: boolean };
 
@@ -119,7 +120,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
 
   const ensureLink = React.useCallback(async (i: Invoice): Promise<string | null> => {
     if (!CAN_LINK) {
-      toastRef.current({ title: "Pay links need the server", description: "They're off in this demo. You can still track the invoice and mark payments by hand." });
+      toastRef.current({ title: "Online payments are unavailable", description: "You can still track the invoice and record payments by hand." });
       return null;
     }
     setLinkBusy(i.id);
@@ -298,7 +299,7 @@ function TxnDialog({ type, onClose, L }: { type: "income" | "expense" | null; on
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogHeader>
         <DialogTitle>{type === "income" ? "Record income" : "Record expense"}</DialogTitle>
-        <DialogDescription>{type === "income" ? "Money you received outside a pay link (pay-link payments are added for you)." : "Something you spent on the business, so your profit stays accurate."}</DialogDescription>
+        <DialogDescription>{type === "income" ? "Money you received and want to record in your account." : "Something you spent on the business, so your records stay accurate."}</DialogDescription>
       </DialogHeader>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div className="grid grid-cols-2 gap-3">
