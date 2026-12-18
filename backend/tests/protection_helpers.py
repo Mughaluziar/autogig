@@ -28,7 +28,11 @@ def owner_headers(client) -> dict:
 def member(client, email="fl@example.com", role="freelancer", *, level: int = 0) -> dict:
     headers = bearer(signup(client, email=email, role=role)["token"])
     if level >= 1:
-        doc_number = "X" + str(int(uuid4().hex[:8], 16)).zfill(8)[:8]       # one identity document per account
+        # The simulated provider reserves 0000 and 1111 for failure/review cases.
+        # Keep this shared success fixture unique without randomly selecting either case.
+        doc_number = "X" + str(int(uuid4().hex[:8], 16)).zfill(8)[:8]
+        while doc_number.endswith(("0000", "1111")):
+            doc_number = "X" + str(int(uuid4().hex[:8], 16)).zfill(8)[:8]
         res = client.post("/api/verification/identity", headers=headers, json={**IDENTITY, "idNumber": doc_number})
         assert res.status_code == 200 and res.json()["status"] == "passed", res.text
     if level >= 2:
