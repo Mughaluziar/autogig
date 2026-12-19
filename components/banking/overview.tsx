@@ -2,14 +2,14 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, CreditCard, Download, Landmark, Plus, Send, TrendingUp, Users, Wallet,
+  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, CreditCard, Download, Landmark, Loader2, Plus, Send, TrendingUp, Users, Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usd } from "@/lib/capital";
 import { TRANSFER_DIRECTION, TRANSFER_LABEL, USDC_KINDS, shortAddress, useBankingOverview, type Transfer } from "@/lib/banking";
 import { shortDate } from "@/lib/marketplace";
 import { cn } from "@/lib/utils";
-import { Figure, Frame, Loading, StatusPill } from "@/components/marketplace/common";
+import { Figure, Frame, Loading } from "@/components/marketplace/common";
 import { bankingLinks } from "./links";
 import { SummaryBar } from "@/components/shared/summary-bar";
 import { CardCountdown } from "./cards";
@@ -26,26 +26,57 @@ function counterparty(t: Transfer): string {
   return t.bankLabel ? ` · ${t.bankLabel}` : "";
 }
 
+/** How a transfer's settlement state reads in a row: in flight, failed (never left), or sent back by the bank. */
+function transferState(t: Transfer): { label: string; tone: "warning" | "destructive" | "secondary"; note: string } | null {
+  const bank = t.kind === "deposit" || t.kind === "withdraw";
+  if (t.status === "processing") {
+    return { label: "Processing", tone: "warning",
+      note: t.kind === "withdraw" ? "On its way to your bank; usually 1–3 business days." : bank ? "Arrives in your balance when your bank settles it." : "Settling." };
+  }
+  if (t.status === "failed") {
+    return { label: "Failed", tone: "destructive",
+      note: `${t.reason ? `${t.reason}. ` : ""}${t.kind === "withdraw" ? "The money is back in your balance." : "Nothing was taken."}` };
+  }
+  if (t.status === "returned") {
+    return { label: "Returned", tone: "destructive",
+      note: `${t.reason ? `${t.reason}. ` : ""}${t.kind === "withdraw" ? "Your bank sent it back; it's in your balance again." : "Your bank returned it, so it was taken back out of your balance."}` };
+  }
+  return null;
+}
+
+const STATE_TONE = {
+  warning: "bg-warning/15 text-warning", destructive: "bg-destructive/10 text-destructive", secondary: "bg-muted text-muted-foreground",
+} as const;
+
 export function TransferRow({ t }: { t: Transfer }) {
   const Icon = TRANSFER_ICON[t.kind] ?? Wallet;
   const direction = TRANSFER_DIRECTION[t.kind] ?? "move";
   const incoming = direction === "in";
   const outgoing = direction === "out";
+  const state = transferState(t);
+  const reversed = t.status === "failed" || t.status === "returned";
   return (
-    <li className="flex items-center gap-3 px-5 py-3">
-      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full",
+    <li className="flex items-start gap-3 px-5 py-3" data-status={t.status}>
+      <span className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full",
         incoming ? "bg-success/15 text-success" : outgoing ? "bg-muted text-foreground" : "bg-primary/10 text-primary")}><Icon className="size-4" /></span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{TRANSFER_LABEL[t.kind]}</p>
         <p className="truncate text-xs text-muted-foreground">
           {shortDate(t.createdAt)}{counterparty(t)}{t.note ? ` · “${t.note}”` : ""}
         </p>
+        {state && <p className={cn("mt-0.5 text-xs", state.tone === "warning" ? "text-muted-foreground" : "text-destructive")}>{state.note}</p>}
       </div>
       <div className="shrink-0 text-right">
-        <p className={cn("text-sm font-semibold tabular-nums", incoming && "text-success", t.status === "failed" && "text-muted-foreground line-through")}>
+        <p className={cn("text-sm font-semibold tabular-nums", incoming && !reversed && t.status !== "processing" && "text-success",
+          t.status === "processing" && "text-muted-foreground", reversed && "text-muted-foreground line-through")}>
           {incoming ? "+" : outgoing ? "−" : ""}{usd(t.amountCents)}{USDC_KINDS.includes(t.kind) ? " USDC" : ""}
         </p>
-        {t.status === "failed" && <StatusPill status="cancelled" />}
+        {state && (
+          <span className={cn("mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", STATE_TONE[state.tone])}>
+            {t.status === "processing" && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            {state.label}
+          </span>
+        )}
       </div>
     </li>
   );

@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { useVerificationGate } from "@/components/verification/verification-gate";
 import { API_URL, apiCall } from "@/lib/api";
 import { pct, useCapitalData, usd, type Advance } from "@/lib/capital";
 import { errorText, useMarketOverview, useMyListings } from "@/lib/marketplace";
@@ -116,6 +117,7 @@ function UsdcAdvance({
   capitalHref: string; onDone: () => void;
 }) {
   const { toast } = useToast();
+  const gate = useVerificationGate();
   const [orderId, setOrderId] = React.useState("");
   const [terms, setTerms] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -129,13 +131,16 @@ function UsdcAdvance({
     if (!res || res.status >= 400) throw new Error(errorText(res?.data));
   };
 
-  const take = async () => {
+  const take = async (): Promise<void> => {
     if (!row) return;
     setBusy("take");
     try {
       const quote = await apiCall<Advance>("/api/capital/advances/quote", { orderId: row.order.id, principalCents: row.underwriting.maxPrincipalCents });
+      // Verification refusal: the wizard opens on the missing step and the whole early payment runs again after it.
+      if (gate.intercept(quote, () => void take())) return;
       if (!quote || quote.status >= 400) throw new Error(errorText(quote?.data));
       const accepted = await apiCall<Advance>(`/api/capital/advances/${quote.data.id}/accept`, { acceptTerms: true });
+      if (gate.intercept(accepted, () => void take())) return;
       if (!accepted || accepted.status >= 400) throw new Error(errorText(accepted?.data));
       await payout(accepted.data.id);
       setDone(accepted.data.principalCents);

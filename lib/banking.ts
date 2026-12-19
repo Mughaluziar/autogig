@@ -15,10 +15,15 @@ export type BankAccount = {
 /** Kinds a user starts. "internal_receive" is the recipient's copy of another member's internal_send. */
 export type TransferKind = "deposit" | "withdraw" | "to_usdc" | "to_usd" | "crypto_send" | "crypto_receive" | "internal_send";
 export type TransferRecordKind = TransferKind | "internal_receive";
+/**
+ * Bank deposits and withdrawals are `processing` until the bank settles them; `failed` (never settled) and `returned`
+ * (settled, then sent back) are reversed in the ledger and the member is notified. Other kinds settle at once.
+ */
+export type TransferStatus = "processing" | "completed" | "failed" | "returned";
 export type Transfer = {
-  id: string; kind: TransferRecordKind; amountCents: number; status: "completed" | "failed"; bankAccountId: string | null;
+  id: string; kind: TransferRecordKind; amountCents: number; status: TransferStatus; bankAccountId: string | null;
   bankLabel: string | null; address: string | null; network: string | null; reason?: string; createdAt: string;
-  completedAt?: string; walletLabel?: string | null; counterpartyLabel?: string | null; note?: string | null;
+  completedAt?: string; failedAt?: string; returnedAt?: string; walletLabel?: string | null; counterpartyLabel?: string | null; note?: string | null;
 };
 
 /** One of the user's own wallets on Base, linked for USDC sends and receipts (public address only). */
