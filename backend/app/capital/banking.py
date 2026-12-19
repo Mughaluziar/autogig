@@ -23,7 +23,7 @@ from .. import db, repo
 from . import activity, ledger, limits as limits_store, market, store
 from .activity import CATEGORIES, category_of  # noqa: F401  (re-exported for callers)
 from .ledger import LedgerRejected, line
-from .service import CapitalError, _notify_operators, _update, get_profile, investor_position
+from .service import CapitalError, _notify_operators, _update, get_profile, investor_position, require_verified
 
 MAX_BANK_ACCOUNTS = 5
 MAX_VERIFY_ATTEMPTS = 5
@@ -114,9 +114,17 @@ async def verify_bank_account(user_id: str, account_id: str, amounts: list[int])
         account = await _update("bank_accounts", account, {"attempts": account["attempts"] + 1})
         left = MAX_VERIFY_ATTEMPTS - account["attempts"]
         raise CapitalError(f"Those amounts don't match. {left} attempt{'s' if left != 1 else ''} left.")
-    account = await _update("bank_accounts", account, {"status": "verified", "verified_at": store.now()})
+    account = await _update("bank_accounts", account, {"status": "verified", "verified_at": store.now(),
+                                                       "provider_ref": account.get("provider_ref") or simulated_account_ref(account)})
     await repo.notify(user_id, "Bank account verified", f"{account['nickname']} can now send and receive money.", "success")
     return account
+
+
+def simulated_account_ref(account: dict) -> str:
+    """The simulated partner's handle for a verified bank account. A real partner returns its own (for example a
+    Stripe Financial Connections account or a processor token) when it verifies the account."""
+    import hashlib
+    return "sim_ba_" + hashlib.sha256(f"{account['id']}:{account['routing']}:{account['last4']}".encode()).hexdigest()[:20]
 
 
 async def remove_bank_account(user_id: str, account_id: str) -> dict:
@@ -200,7 +208,8 @@ async def _recipient(sender_id: str, email: str | None) -> dict:
         raise CapitalError(RECIPIENT_REFUSED)
     if recipient["id"] == sender_id:
         raise CapitalError("You can't send money to yourself. Use Convert to move money between your balances.")
-    if ((await store.profile(recipient["id"]) or {}).get("kyc") or {}).get("status") != "verified":
+    from ..verification import gates
+    if not await gates.identity_verified(recipient["id"]):
         raise CapitalError(RECIPIENT_REFUSED)
     return recipient
 
@@ -250,6 +259,8 @@ async def transfer(user_id: str, *, kind: str, amount_cents: int, idem: str, ban
             raise CapitalError("Choose a linked bank account.", 404)
         if bank["status"] != "verified":
             raise CapitalError("Verify this bank account first.", 409)
+    if kind == "withdraw":
+        await require_verified(user_id, "bank_transfer")
     if kind in ("crypto_send", "crypto_receive") and crypto_address_id:
         linked = await store.get("crypto_addresses", crypto_address_id, user_id=user_id)
         if linked is None or not linked.get("live"):
@@ -261,8 +272,7 @@ async def transfer(user_id: str, *, kind: str, amount_cents: int, idem: str, ban
         address = _clean_address(address)
     note = " ".join((note or "").split())[:NOTE_MAX] or None
     if kind == "internal_send":
-        if ((await store.profile(user_id) or {}).get("kyc") or {}).get("status") != "verified":
-            raise CapitalError("Verify your identity (Capital, then Verification) before sending money to other members.", 403)
+        await require_verified(user_id, "internal_send")
         recipient = await _recipient(user_id, recipient_email)
         if not sender_label:
             # Name and email together: a display name alone could impersonate someone else.
@@ -270,7 +280,8 @@ async def transfer(user_id: str, *, kind: str, amount_cents: int, idem: str, ban
             name = " ".join((sender.get("name") or "").split())[:60]
             sender_label = f"{name} ({sender.get('email')})" if name else sender.get("email")
     limits = {"deposit": (DAILY_DEPOSIT_CENTS, "Deposits"), "crypto_receive": (DAILY_CRYPTO_RECEIVE_CENTS, "USDC receipts"),
-              "internal_send": (DAILY_INTERNAL_SEND_CENTS, "Transfers to other members")}
+              "internal_send": (DAILY_INTERNAL_SEND_CENTS, "Transfers to other members"),
+              "withdraw": (daily_withdrawal_cents(), "Withdrawals to your bank")}
     # The daily limit is reserved atomically before anything is recorded (capital/limits.py), keyed by the request's
     # idempotency key, so concurrent requests can't both slip under it and a retry isn't counted twice.
     reserved = None
@@ -291,11 +302,14 @@ async def transfer(user_id: str, *, kind: str, amount_cents: int, idem: str, ban
             "counterparty_label": recipient["email"] if recipient else None,
             "sender_label": (sender_label or "")[:120] or None if recipient else None,
             "note": note if kind == "internal_send" else None, "settlement": ledger.SETTLEMENT,
+            "limit_ref": reserved[0] if reserved else None, "limit_day": reserved[1] if reserved else None,
         })
     except store.Conflict:
         # The same request (same key) is being handled right now: answer with its record. Its reservation is that
         # request's, so nothing is released here.
         return (await store.find("bank_transfers", {"user_id": user_id, "idem": idem}, limit=1))[0]
+    if kind in BANK_KINDS:
+        return await _start_bank_transfer(record, bank)
     source = _source_account(kind, user_id)
     refs = {"user_id": user_id, "transfer_id": record["id"]}
     if recipient:
@@ -314,6 +328,102 @@ async def transfer(user_id: str, *, kind: str, amount_cents: int, idem: str, ban
     await _ensure_receipt(record)
     await repo.log_activity(user_id, "Banking", f"{_memo(kind, record)} (simulated)")
     return record
+
+
+# --------------------------------------------------------------------------- #
+# Bank transfers through the payment partner (providers/outbox.py)
+# --------------------------------------------------------------------------- #
+BANK_KINDS = ("deposit", "withdraw")
+BANK_PAYOUTS = "clearing:bank_payouts"      # a withdrawal held between the member's balance and the bank
+
+
+def daily_withdrawal_cents() -> int:
+    from ..config import get_settings
+    return max(0, int(get_settings().bank_daily_withdrawal_cents))
+
+
+def _bank_destination(bank: dict) -> dict:
+    return {"type": "bank_account", "bank_account_id": bank["id"], "last4": bank["last4"],
+            "provider_ref": bank.get("provider_ref")}
+
+
+async def _release_limit(record: dict) -> None:
+    if record.get("limit_ref") and record.get("limit_day"):
+        await limits_store.release(record["user_id"], record["kind"], record["amount_cents"], record["limit_ref"],
+                                   day=record["limit_day"])
+
+
+async def _start_bank_transfer(record: dict, bank: dict) -> dict:
+    """A withdrawal leaves the balance at once (held in clearing:bank_payouts); a deposit reaches it only when the
+    partner settles the collection. Either way the transfer is `processing` until the outbox operation (idempotency key
+    `bank:<transfer id>`) settles, fails or is returned (on_operation). The simulated rail settles immediately."""
+    from ..providers import outbox
+    amount, user_id = record["amount_cents"], record["user_id"]
+    seq = None
+    if record["kind"] == "withdraw":
+        try:
+            entry = await ledger.post("bank_withdraw_hold", [line(market.wallet(user_id), -amount), line(BANK_PAYOUTS, amount)],
+                                      memo=_memo("withdraw", record), refs={"user_id": user_id, "transfer_id": record["id"]},
+                                      idem=f"bank:{record['id']}", check=ledger.require_non_negative(market.wallet(user_id)))
+        except LedgerRejected:
+            await _release_limit(record)
+            await _update("bank_transfers", record, {"status": "failed", "reason": "Insufficient balance"})
+            raise CapitalError("Not enough balance for that transfer.", 409)
+        seq = entry["seq"]
+    record = await _update("bank_transfers", record, {"status": "processing", "seq": seq})
+    op = await outbox.enqueue("payout" if record["kind"] == "withdraw" else "collection", amount_cents=amount,
+                              subject_type="bank_transfer", subject_id=record["id"], user_id=user_id,
+                              destination=_bank_destination(bank), idem_key=f"bank:{record['id']}", ledger_seq=seq,
+                              memo=_memo(record["kind"], record))
+    await outbox.dispatch_one(op["idem_key"])
+    return await store.get("bank_transfers", record["id"]) or record
+
+
+async def on_operation(op: dict) -> None:
+    """Apply a bank transfer's outbox result to the member's balance. Idempotent: every posting has a fixed key and
+    every status change is checked first, so webhook repeats and the reconciliation pass change nothing twice."""
+    record = await store.get("bank_transfers", op["subject"]["id"])
+    if record is None or record["kind"] not in BANK_KINDS:
+        return
+    amount, user_id, kind = record["amount_cents"], record["user_id"], record["kind"]
+    wallet = market.wallet(user_id)
+    refs = {"user_id": user_id, "transfer_id": record["id"], "operation_id": op["id"]}
+    pretty = f"${amount / 100:,.2f}"
+    if op["status"] == "settled" and record["status"] == "processing":
+        lines = ([line(BANK_PAYOUTS, -amount), line("external:bank", amount)] if kind == "withdraw" else
+                 [line(wallet, amount), line("external:bank", -amount)])
+        entry = await ledger.post(f"bank_{kind}", lines, memo=_memo(kind, record), refs=refs, idem=f"bank:{record['id']}:settle")
+        record = await _update("bank_transfers", record, {"status": "completed", "settled_seq": entry["seq"],
+                                                          "seq": record.get("seq") or entry["seq"], "completed_at": store.now()})
+        await repo.log_activity(user_id, "Banking", f"{_memo(kind, record)} (simulated)")
+    elif op["status"] == "failed" and record["status"] == "processing":
+        if kind == "withdraw":
+            await ledger.post("bank_withdraw_reversal", [line(BANK_PAYOUTS, -amount), line(wallet, amount)],
+                              memo=f"Withdrawal of {pretty} failed: returned to your balance", refs=refs,
+                              idem=f"bank:{record['id']}:reverse")
+        await _release_limit(record)
+        await _update("bank_transfers", record, {"status": "failed", "reason": (op.get("last_error") or "Failed at the bank")[:200],
+                                                 "failed_at": store.now()})
+        await repo.notify(user_id, "Bank transfer failed",
+                          (f"Your withdrawal of {pretty} couldn't be sent; the money is back in your AutoGig balance."
+                           if kind == "withdraw" else f"Your deposit of {pretty} couldn't be collected from your bank.")
+                          + " Check the bank account details and try again.", "warning")
+    elif op["status"] == "returned" and record["status"] in ("completed", "processing"):
+        if record["status"] == "processing":          # settled and returned before we applied the settlement
+            await on_operation({**op, "status": "settled"})
+            record = await store.get("bank_transfers", record["id"])
+        lines = ([line("external:bank", -amount), line(wallet, amount)] if kind == "withdraw" else
+                 [line(wallet, -amount), line("external:bank", amount)])
+        await ledger.post(f"bank_{kind}_return", lines, refs=refs, idem=f"bank:{record['id']}:return",
+                          memo=(f"Withdrawal of {pretty} returned by the bank" if kind == "withdraw" else
+                                f"Deposit of {pretty} returned by the bank"))
+        await _update("bank_transfers", record, {"status": "returned", "returned_at": store.now(),
+                                                 "reason": (op.get("return_reason") or "Returned by the bank")[:200]})
+        await repo.notify(user_id, "Bank transfer returned",
+                          (f"Your bank returned the {pretty} withdrawal; the money is back in your AutoGig balance."
+                           if kind == "withdraw" else
+                           f"Your bank returned the {pretty} deposit, so it was taken back out of your balance."),
+                          "warning")
 
 
 def _memo(kind: str, record: dict) -> str:

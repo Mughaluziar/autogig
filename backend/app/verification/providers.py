@@ -76,7 +76,10 @@ class SimulatedVerificationProvider:
                 band = CREDIT_BANDS[int(hashlib.sha256(str(payload.get("subject", "")).encode()).hexdigest(), 16) % 3]
             return ProviderOutcome("passed", ref, [], {"band": band, "pull": "soft"})
         if check_type == "bank_account":
-            return ProviderOutcome("passed", ref, [], {"holder_name": payload.get("holder", ""), "ownership": "confirmed"})
+            account_ref = "sim_ba_" + hashlib.sha256(f"{payload.get('subject')}:{payload.get('routing')}:"
+                                                      f"{payload.get('last4')}".encode()).hexdigest()[:20]
+            return ProviderOutcome("passed", ref, [], {"holder_name": payload.get("holder", ""), "ownership": "confirmed",
+                                                       "account_reference": account_ref})
         if check_type == "income":
             declared = int(payload.get("declared_annual_cents") or 0)
             if declared > 250_000_00:

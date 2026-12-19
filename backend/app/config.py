@@ -225,6 +225,15 @@ class Settings(BaseSettings):
     # HMAC key for fingerprints of identity-document and bank-account numbers, used only to spot the same document or
     # account on two accounts (the numbers themselves are never stored). Blank derives a key from SECRET_KEY.
     verification_fingerprint_key: str | None = None
+    # Stripe Identity (VERIFICATION_PROVIDER=stripe_identity, still refused until FINANCE_PROVIDERS_APPROVED=true).
+    # Blank falls back to STRIPE_SECRET_KEY. Live keys (sk_live_/rk_live_) are refused in production for this release.
+    stripe_identity_secret_key: str | None = None
+    # Where Stripe sends the member after the hosted document + selfie capture (the verification dialog's URL).
+    stripe_identity_return_url: str = ""
+    # Years to keep verification and credit documents after a decision before they are purged (audit records stay).
+    verification_retention_years: int = 5
+    # A member's bank withdrawals per UTC day, in cents (reserved atomically with the request).
+    bank_daily_withdrawal_cents: int = 25_000_00
     # Token program: pool shares as a permissioned ERC-3643 token
     # (docs/token-program.md). Off by default. Only test networks are
     # allowed until every launch-gate item is recorded AND
@@ -379,6 +388,10 @@ class Settings(BaseSettings):
                             "ALLOW_PUBLIC_SIMULATED_MODULES=true after the owner has decided.")
         if (self.stripe_secret_key or "").strip().startswith(("sk_live_", "rk_live_")):
             problems.append("STRIPE_SECRET_KEY must remain unset or use Stripe test mode for this release.")
+        if (self.stripe_identity_secret_key or "").strip().startswith(("sk_live_", "rk_live_")):
+            problems.append("STRIPE_IDENTITY_SECRET_KEY must remain unset or use Stripe test mode for this release.")
+        if self.verification_retention_years < 1:
+            problems.append("VERIFICATION_RETENTION_YEARS must be at least 1.")
         if self.payments_crypto_enabled:
             problems.append("PAYMENTS_CRYPTO_ENABLED must remain false for this release.")
         if (self.circle_api_key or "").strip() and not (self.circle_api_key or "").strip().startswith("TEST_API_KEY:"):

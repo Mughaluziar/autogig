@@ -329,14 +329,24 @@ async def _mark_capital_kyc(check: dict) -> None:
 
 
 async def _mark_bank_verified(check: dict) -> None:
+    """Verify the bank account and keep the provider's handle for it (`provider_ref`), which payouts and collections
+    send to the payment partner instead of any account number."""
+    from ..capital.banking import simulated_account_ref
     account_id = check.get("bank_account_id")
+    result = check.get("result") or {}
     for _ in range(4):
         account = await capital_store.get("bank_accounts", account_id, user_id=check["user_id"])
-        if account is None or account["status"] in ("verified", "removed"):
+        if account is None or account["status"] == "removed":
             return
-        if await capital_store.update("bank_accounts", account_id, {"status": "verified", "verified_at": records.now(),
-                                                                    "verified_by_check": check["id"]},
-                                      expect_version=account["version"]):
+        ref = (result.get("account_reference") or account.get("provider_ref") or simulated_account_ref(account))
+        if account["status"] == "verified":
+            if account.get("provider_ref") == ref and account.get("verified_by_check"):
+                return
+            fields = {"provider_ref": ref, "verified_by_check": account.get("verified_by_check") or check["id"]}
+        else:
+            fields = {"status": "verified", "verified_at": records.now(), "verified_by_check": check["id"],
+                      "provider_ref": ref}
+        if await capital_store.update("bank_accounts", account_id, fields, expect_version=account["version"]):
             return
 
 
@@ -504,25 +514,89 @@ async def review(actor: dict, check_id: str, decision: str, note: str) -> dict:
     return await _apply(check, outcome, actor, override=status, note=note)
 
 
+EXPIRY_REMINDER_DAYS = 30
+
+
+async def expire_identity(user_id: str) -> bool:
+    """The member's identity no longer counts: mark the capital profile's KYC expired so every reader agrees.
+    Operator-reviewed KYC with no provider check behind it is left alone (it has no validity period). Idempotent."""
+    identity = await latest(user_id, "identity")
+    if identity is None or identity["status"] not in ("passed", "expired") or is_current_pass(identity):
+        return False
+    for _ in range(4):
+        profile = await capital_store.profile(user_id)
+        kyc = (profile or {}).get("kyc") or {}
+        if profile is None or kyc.get("status") != "verified":
+            return False
+        if await capital_store.update("capital_profiles", profile["id"], {
+                "kyc": {**kyc, "status": "expired", "expired_at": records.now(), "check_id": identity["id"]},
+                "updated_at": records.now()}, expect_version=profile["version"]):
+            await audit.record(SYSTEM, "verification.identity.kyc_expired", "capital_profile", profile["id"],
+                               user_id=user_id, detail={"check_id": identity["id"]})
+            return True
+    return False
+
+
+async def _remind_expiry(check: dict) -> bool:
+    """One reminder per check, EXPIRY_REMINDER_DAYS before it expires. Recorded with a compare-and-set first, so two
+    job runs never remind twice."""
+    if check.get("expiry_reminded_at"):
+        return False
+    try:
+        check = await _save(check, {"expiry_reminded_at": records.now()})
+    except VerificationError:
+        return False
+    label = check["type"].replace("_", " ")
+    when = records.aware(check["expires_at"])
+    await _notify(check["user_id"], f"Your {label} verification expires soon",
+                  f"It expires on {when:%b %d, %Y}. Verify again before then to keep early payment, credit and "
+                  "transfers available without interruption.", "warning")
+    await audit.record(SYSTEM, f"verification.{check['type']}.expiry_reminded", "verification_check", check["id"],
+                       user_id=check["user_id"], detail={"expires_at": when.isoformat()})
+    return True
+
+
 async def run_jobs() -> dict:
-    expired = 0
-    for check in await checks.find({"status": "passed", "expires_at": {"$lte": records.now()}}, limit=1000):
+    """Expire passed checks past their validity (identity expiry also expires the capital KYC), remind members once,
+    EXPIRY_REMINDER_DAYS ahead, and purge personal data past retention. Safe to run concurrently; schedule hourly."""
+    expired = reminded = 0
+    now = records.now()
+    for check in await checks.find({"status": "passed", "expires_at": {"$lte": now}}, limit=1000):
         try:
             await _save(check, {"status": "expired", "inflight": False})
             await audit.record(SYSTEM, f"verification.{check['type']}.expired", "verification_check", check["id"],
                                user_id=check["user_id"], detail={})
             expired += 1
         except VerificationError:
-            pass
-    return {"verificationsExpired": expired}
+            continue
+        if check["type"] == "identity":
+            await expire_identity(check["user_id"])
+            await _notify(check["user_id"], "Identity verification expired",
+                          "Verify your identity again to keep using early payment, credit, cards and transfers.",
+                          "warning")
+    soon = now + timedelta(days=EXPIRY_REMINDER_DAYS)
+    for check in await checks.find({"status": "passed", "expires_at": {"$lte": soon}}, limit=1000):
+        if check.get("expiry_reminded_at") or records.aware(check["expires_at"]) <= now:
+            continue
+        if await _remind_expiry(check):
+            reminded += 1
+    return {"verificationsExpired": expired, "expiryReminders": reminded}
 
 
 # ------------------------------------------------------------------------------------------------------------- levels
 async def state(user_id: str, *, with_bank_checks: bool = True) -> dict:
     latest_by_type = {t: await latest(user_id, t) for t in ("identity", "background", "credit", "income")}
     profile = await capital_store.profile(user_id)
-    legacy_identity = ((profile or {}).get("kyc") or {}).get("status") == "verified"
-    identity_ok = is_current_pass(latest_by_type["identity"]) or legacy_identity
+    kyc_status = ((profile or {}).get("kyc") or {}).get("status", "none")
+    identity = latest_by_type["identity"]
+    if identity and identity["status"] in ("passed", "expired"):
+        # A provider check is the basis: it counts only while it's valid, whatever the profile says (the expiry job
+        # may not have run yet).
+        legacy_identity = False
+        identity_ok = is_current_pass(identity)
+    else:
+        legacy_identity = kyc_status == "verified"      # operator-reviewed capital KYC
+        identity_ok = legacy_identity
     bank_accounts = [a for a in await capital_store.find("bank_accounts", {"user_id": user_id}, limit=20)
                      if a.get("status") != "removed"]
     bank_ok = any(a["status"] == "verified" for a in bank_accounts)
@@ -537,9 +611,9 @@ async def state(user_id: str, *, with_bank_checks: bool = True) -> dict:
                 level = 3
     bank_checks = {a["id"]: await latest(user_id, "bank_account", f"bank_account:{a['id']}")
                    for a in bank_accounts} if with_bank_checks else {}
-    return {"level": level, "identity_ok": identity_ok, "legacy_identity": legacy_identity and not is_current_pass(
-        latest_by_type["identity"]), "bank_ok": bank_ok, "income_ok": income_ok, "background_ok": background_ok,
-        "checks": latest_by_type, "bank_accounts": bank_accounts, "bank_checks": bank_checks}
+    return {"level": level, "identity_ok": identity_ok, "legacy_identity": legacy_identity, "kyc_status": kyc_status,
+            "bank_ok": bank_ok, "income_ok": income_ok, "background_ok": background_ok,
+            "checks": latest_by_type, "bank_accounts": bank_accounts, "bank_checks": bank_checks}
 
 
 async def level_for(user_id: str) -> int:

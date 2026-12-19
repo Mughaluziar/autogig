@@ -13,6 +13,12 @@ lease runs out (the adapter is idempotent on idem_key, so a re-send can't pay tw
   queued -> cancelled  (the money went elsewhere before dispatch, e.g. an early payment taken into the balance)
 
 Webhooks (webhooks.py) move submitted operations to settled / failed, and settled ones to returned (an ACH return).
+
+Final statuses have effects on the product record (on_final, retried by dispatch_due until done):
+  bank_transfer      capital/banking.on_operation: settle, reverse or return the member's deposit / withdrawal
+  advance, claim     a failed or returned payout is credited to the member's AutoGig balance and they're notified
+                     (clearing:payout_returns); a reversed payout can't be retried, so it can't be paid twice
+  coverage           premium collections activate or suspend cover (capital/service.py)
 """
 from datetime import timedelta
 
@@ -73,7 +79,12 @@ async def enqueue(kind: str, *, amount_cents: int, subject_type: str, subject_id
     return op
 
 
+EFFECT_STATUSES = ("settled", "failed", "returned")
+
+
 async def _move(op: dict, status: str, **fields) -> dict | None:
+    if status in EFFECT_STATUSES:
+        fields.setdefault("effects_pending", True)    # on_final() clears it once the product record caught up
     history = (op.get("history") or [])[-30:] + [{"status": status, "at": records.now(),
                                                   **({"error": fields["last_error"]} if fields.get("last_error") else {})}]
     return await operations.update(op["id"], {"status": status, "history": history, **fields},
@@ -111,6 +122,8 @@ async def _record(op: dict, result: RailResult) -> dict:
         if result.status == "settled" and op["kind"] == "collection" and op["subject"]["type"] == "coverage":
             from ..capital.service import activate_settled_cover
             await activate_settled_cover(op["subject"]["id"])
+        if result.status == "settled":
+            op = await on_final(op)
         return op
     attempts = op.get("attempts", 0)
     if result.retryable and attempts < MAX_ATTEMPTS:
@@ -123,7 +136,7 @@ async def _record(op: dict, result: RailResult) -> dict:
     await risk.raise_flag("provider.operation_failed", user_id=op.get("user_id"), subject_type="provider_operation",
                           subject_id=op["id"], detail={"kind": op["kind"], "amount_cents": op["amount_cents"],
                                                        "error": result.error})
-    return op
+    return await on_final(op)
 
 
 async def dispatch_due(limit: int = 50) -> dict:
@@ -134,6 +147,8 @@ async def dispatch_due(limit: int = 50) -> dict:
         await activate_settled_cover(settled["subject"]["id"])
     for returned in await operations.find({"status": "returned", "kind": "collection", "subject.type": "coverage"}, limit=limit):
         await suspend_returned_cover(returned["subject"]["id"])
+    for pending in await operations.find({"effects_pending": True}, limit=limit):
+        await on_final(pending)
     for stale in await operations.find({"status": "submitting", "lease_until": {"$lte": now}}, limit=limit):
         if await _move(stale, "queued", lease_until=None, next_attempt_at=now):
             counts["leasesRecovered"] += 1
@@ -179,8 +194,96 @@ async def apply_event(event_type: str, reference: str, data: dict, *, provider: 
         await risk.raise_flag("provider.operation_returned", user_id=op.get("user_id"), subject_type="provider_operation",
                               subject_id=op["id"], detail={"amount_cents": op["amount_cents"],
                                                            "reason": data.get("reason")})
-        return op
+        return await on_final(op)
     return op  # out-of-order or repeated: the operation is already past that state
+
+
+PAYOUT_RETURNS = "clearing:payout_returns"   # carries the other side of payouts credited back to a member's balance
+
+
+async def on_final(op: dict) -> dict:
+    """What a settled, failed or returned operation means for the product record and the member. Idempotent (fixed
+    ledger keys, checked statuses) and retried by dispatch_due until it succeeds (`effects_pending`)."""
+    if op.get("status") not in EFFECT_STATUSES or op.get("effects_pending") is False:
+        return op
+    subject = op.get("subject") or {}
+    try:
+        if subject.get("type") == "bank_transfer":
+            from ..capital import banking
+            await banking.on_operation(op)
+        elif op["kind"] == "payout" and op["status"] in ("failed", "returned") and subject.get("type") in REVERSIBLE:
+            op = await _reverse_payout(op)
+    except Exception as exc:  # the next dispatch pass retries; never lose the partner's answer
+        import logging
+        logging.getLogger("autopilot.outbox").error("outbox effects failed for %s (%s)", op["id"], type(exc).__name__)
+        return op
+    for _ in range(4):
+        current = await operations.get(op["id"])
+        if current is None or current.get("effects_pending") is not True:
+            return current or op
+        done = await operations.update(op["id"], {"effects_pending": False}, expect_version=current["version"])
+        if done:
+            return done
+    return op
+
+
+REVERSIBLE = ("advance", "claim")
+_SUBJECT_LABEL = {"advance": "early payment", "claim": "protection claim payout"}
+
+
+async def _reverse_payout(op: dict) -> dict:
+    """A payout to the member's bank failed or came back: the platform still owes them the money, so it's credited to
+    their AutoGig USD balance (from where they can withdraw to a corrected account) and they're told. Once reversed,
+    the operation can't be retried (retry() refuses), so the money can never be paid twice."""
+    from ..capital import ledger, market
+    from ..capital.ledger import line
+    user_id, amount = op.get("user_id"), op["amount_cents"]
+    if not user_id:
+        return op
+    label = _SUBJECT_LABEL.get(op["subject"]["type"], "payout")
+    entry = await ledger.post("payout_reversal", [line(PAYOUT_RETURNS, -amount), line(market.wallet(user_id), amount)],
+                              memo=f"Your {label} of ${amount / 100:,.2f} couldn't reach your bank: added to your balance",
+                              refs={"user_id": user_id, "operation_id": op["id"], op["subject"]["type"] + "_id": op["subject"]["id"]},
+                              idem=f"outbox:{op['id']}:reversal")
+    for _ in range(4):
+        current = await operations.get(op["id"])
+        if current.get("reversed_at"):
+            return current
+        moved = await operations.update(op["id"], {"reversed_at": records.now(), "reversal_seq": entry["seq"]},
+                                        expect_version=current["version"])
+        if moved:
+            await audit.record(SYSTEM, "provider.payout_reversed", "provider_operation", op["id"], user_id=user_id,
+                               detail={"amount_cents": amount, "ledger_seq": entry["seq"], "status": op["status"]})
+            try:
+                from .. import repo
+                await repo.notify(user_id, "Payout couldn't reach your bank",
+                                  f"Your {label} of ${amount / 100:,.2f} was {op['status']} by the bank, so we added it to "
+                                  "your AutoGig balance. Check your bank account details, then withdraw it. (Simulated.)",
+                                  "warning")
+            except Exception:  # pragma: no cover - notifications are best effort
+                pass
+            return moved
+    return op
+
+
+async def dispatch_one(idem_key: str) -> dict | None:
+    """Send one queued operation now (the request that created it waits for the answer, as with the simulated rail).
+    Leaves it queued for dispatch_due if no adapter is available or another worker has it."""
+    op = await operations.find_one({"idem_key": idem_key})
+    if op is None or op["status"] != "queued":
+        return op
+    try:
+        adapter = registry.rails()
+    except registry.ProviderUnavailable:
+        return op
+    claimed = await _claim(op)
+    if claimed is None:
+        return await operations.find_one({"idem_key": idem_key})
+    try:
+        result = await adapter.submit(claimed)
+    except Exception as exc:
+        result = RailResult("failed", error=f"{type(exc).__name__}: {exc}"[:300], retryable=True)
+    return await _record(claimed, result)
 
 
 async def has_returned_premium() -> bool:
@@ -194,6 +297,9 @@ async def retry(actor: dict, op_id: str) -> dict:
         raise OutboxError("Operation not found.", 404)
     if op["status"] != "failed":
         raise OutboxError(f"Only failed operations can be retried; this one is {op['status']}.")
+    if op.get("reversed_at"):
+        raise OutboxError("This payout was reversed: the money went back to the member's AutoGig balance, so it can't "
+                          "be sent again. The member can withdraw it to a corrected bank account.")
     moved = await _move(op, "queued", attempts=0, next_attempt_at=records.now(), last_error="")
     if moved is None:
         raise OutboxError("The operation changed meanwhile. Refresh and try again.")

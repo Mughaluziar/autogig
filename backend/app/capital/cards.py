@@ -76,10 +76,9 @@ async def _card(user_id: str, card_id: str) -> dict:
 
 
 async def issue(user_id: str) -> dict:
+    from .service import require_verified
+    await require_verified(user_id, "card")
     profile = await get_profile(user_id)
-    if profile["kyc"].get("status") != "verified":
-        raise CapitalError("Verify your identity first (Capital, then Verification). Cards are issued only to verified "
-                           "account holders.", 403)
     if await current(user_id):
         raise CapitalError("You already have a card. Cancel it to get a new one.", 409)
     now = store.now()
