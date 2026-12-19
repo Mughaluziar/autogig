@@ -591,22 +591,32 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     const approval = fleetRef.current.approvals.find((a) => a.id === id);
     if (!approval) return false;
     const text = body ?? approval.body;
-    // Approving is recorded on the server first, so an approval already handled in another tab (409) is never
-    // copied or opened twice. The clipboard may refuse after the await (no user activation left): the text stays
-    // on the approval, and the toast says so.
+    // Approving is recorded on the server first, so an approval already handled in another tab (409) never opens the
+    // listing. Browsers only allow a new tab and clipboard writes during the click itself, so both happen before the
+    // await: the text is copied (harmless, nothing is sent) and a blank tab is opened, then pointed at the listing
+    // once the server agrees, or closed if it refuses.
+    const approving = status === "approved";
+    if (approving) void navigator.clipboard?.writeText(text).catch(() => {});
+    const tab = approving && approval.url ? window.open("", "_blank") : null;
     const result = await apiCall<{ detail?: string }>(`/api/fleet/approvals/${encodeURIComponent(id)}`, { status, body: text });
-    await refresh();
     if (!result || result.status >= 400) {
+      tab?.close();
+      void refresh();
       toast({
         title: result?.status === 409 ? "Already handled" : "Approval failed",
         description: result?.data?.detail ?? "Could not reach the server. Try again.",
       });
       return false;
     }
-    if (status === "approved") {
-      void navigator.clipboard?.writeText(text).catch(() => {});
-      if (approval.url) window.open(approval.url, "_blank", "noopener,noreferrer");
+    if (approving && approval.url) {
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = approval.url;
+      } else {
+        window.open(approval.url, "_blank", "noopener,noreferrer");
+      }
     }
+    void refresh();
     return true;
   };
   const update: FleetContextValue["update"] = (fn) => {
