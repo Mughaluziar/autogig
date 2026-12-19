@@ -38,7 +38,7 @@ from .policy import (
 
 log = logging.getLogger("autopilot.capital")
 
-KYC_STATUSES = ("none", "pending", "verified", "rejected")
+KYC_STATUSES = ("none", "pending", "verified", "rejected", "expired")
 INVESTOR_BASES = ("income", "net_worth", "professional")
 OPEN_ADVANCE = ("disbursing", "active", "overdue", "defaulted")
 # Accepted, waiting for a reviewer: holds the order's one-open-advance slot and counts toward the freelancer's
@@ -57,10 +57,19 @@ DISPLAY_SHARE_UNITS = ledger.SHARE_SCALE * 100
 
 
 class CapitalError(Exception):
-    def __init__(self, message: str, status: int = 422, reasons: list[str] | None = None):
+    def __init__(self, message: str, status: int = 422, reasons: list[str] | None = None, extra: dict | None = None):
         super().__init__(message)
         self.status = status
         self.reasons = reasons or []
+        self.extra = extra or {}   # machine-readable additions, e.g. verification.gates.detail()
+
+
+async def require_verified(user_id: str, action: str) -> None:
+    """Refuse with the structured verification requirements (verification/gates.py) when `action` isn't allowed yet."""
+    from ..verification import gates
+    answer = await gates.check(user_id, action)
+    if not answer["ok"]:
+        raise CapitalError(answer["message"], 403, extra=gates.detail(answer))
 
 
 def to_cents(amount) -> int | None:
@@ -106,7 +115,14 @@ def _blank_profile(user_id: str) -> dict:
 
 
 async def get_profile(user_id: str) -> dict:
-    return await store.profile(user_id) or {**_blank_profile(user_id), "id": None, "version": 0}
+    """The member's capital profile. A KYC "verified" that rests on a provider identity check past its validity is
+    expired here (and stored so), so every gate that reads the profile honours verification expiry."""
+    profile = await store.profile(user_id)
+    if profile and (profile.get("kyc") or {}).get("status") == "verified":
+        from ..verification import service as verification
+        if await verification.expire_identity(user_id):
+            profile = await store.profile(user_id)
+    return profile or {**_blank_profile(user_id), "id": None, "version": 0}
 
 
 def investor_check(profile: dict) -> list[str]:
@@ -319,9 +335,7 @@ async def deposit(user_id: str, amount_cents: int, idem: str, source: str = "ext
 
 async def withdraw(user_id: str, amount_cents: int | None, idem: str, destination: str = "external") -> dict:
     """Redeem pool shares. `destination="wallet"` pays into the AutoGig USD balance."""
-    profile = await get_profile(user_id)
-    if profile["kyc"].get("status") != "verified":
-        raise CapitalError("Identity verification is required to withdraw.", 403)
+    await require_verified(user_id, "investor_withdraw")
     if destination not in FUNDING_SOURCES:
         raise CapitalError("Withdraw to your AutoGig balance or to outside.")
 
@@ -461,13 +475,18 @@ async def quote(user_id: str, order_id: str, principal_cents: int | None) -> dic
     order = await order_store.get_order(user_id, order_id)
     if order is None:
         raise CapitalError("Order not found.", 404)
+    from ..verification import gates
+    gate = await gates.check(user_id, "early_pay")
     outstanding, in_default = await _freelancer_exposure(user_id)
     assessment = await underwriting.assess_advance(user_id, order)
     uw = underwrite(order, await get_profile(user_id), outstanding, in_default, await ledger.balances(), assessment)
     if await store.find("capital_advances", {"user_id": user_id, "order_id": order_id, "open": True}, limit=1):
         uw = {**uw, "eligible": False, "reasons": ["This order already has an early payment."]}
+    if not gate["ok"]:
+        uw = {**uw, "eligible": False, "reasons": [r for r in uw["reasons"] if "identity" not in r] + [gate["message"]]}
     if not uw["eligible"]:
-        raise CapitalError("This order doesn't qualify for early payment.", 422, uw["reasons"])
+        raise CapitalError("This order doesn't qualify for early payment.", 422, uw["reasons"],
+                           extra=None if gate["ok"] else gates.detail(gate))
     principal = uw["maxPrincipalCents"] if principal_cents is None else principal_cents
     if not p.min_advance_cents <= principal <= uw["maxPrincipalCents"]:
         raise CapitalError(f"Choose between ${p.min_advance_cents / 100:,.2f} and "
@@ -535,7 +554,10 @@ async def _bank_destination(user_id: str) -> dict:
     account = await verification.primary_bank_account(user_id)
     if account is None:
         return {"type": "none", "note": "No verified bank account on file."}
-    return {"type": "bank_account", "bank_account_id": account["id"], "last4": account["last4"]}
+    # provider_ref is the partner's handle for the verified account (set when bank verification passed); a live rail
+    # pays to it, never to a stored account number.
+    return {"type": "bank_account", "bank_account_id": account["id"], "last4": account["last4"],
+            "provider_ref": account.get("provider_ref")}
 
 
 async def accept(user_id: str, advance_id: str, accept_terms: bool) -> dict:

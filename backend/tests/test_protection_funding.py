@@ -10,6 +10,7 @@ from app.protection import funding, ledger as pledger
 from protection_helpers import (approve, consent, fund_facility, give_income, key, member, officer, steady_then_quiet,
                                 uid)
 from test_capital import owner  # noqa: F401  (fixture)
+from test_credit import top_up
 
 DISCLOSURE = "disclosure:income_bridge"
 
@@ -102,7 +103,11 @@ def test_full_lifecycle_approval_offer_accept_repay_on_the_bridge_book(client, o
 
     bal = run(client, capital_ledger.balances)
     assert capital_ledger.usd(bal, "bridge:receivable") == 1_000_00 and capital_ledger.usd(bal, "credit:receivable") == 0
-    total = credit.total_open(run(client, lambda: credit.store.get("credit_agreements", agr["id"]))["schedule"])
+    stored = run(client, lambda: credit.store.get("credit_agreements", agr["id"]))
+    total = credit.total_open(stored["schedule"])
+    # The advance was paid into the member's AutoGig balance; repayments come from it, so add the fee first.
+    assert capital_ledger.usd(bal, f"wallet:{stored['user_id']}") == 1_000_00
+    top_up(client, stored["user_id"], total - 1_000_00)
     res = client.post(f"/api/protection/advances/agreements/{agr['id']}/repay", headers=fl,
                       json={"amountCents": total, "idempotencyKey": key()})
     assert res.status_code == 200 and res.json()["status"] == "repaid"

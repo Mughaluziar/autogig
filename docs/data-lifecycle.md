@@ -166,7 +166,8 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `stripe_connect_accounts` | yes | Kept | The person's Stripe Connect payout account id and Stripe's capability flags (no bank details, which Stripe holds); kept to reconcile payouts already sent. |
 | `credit_applications` | yes | **Kept, name removed** | Simulated project-credit applications; the title, description and applicant contact fields are replaced. |
 | `credit_agreements` | yes | **Kept, name removed** | Simulated credit agreements and their repayment schedule (ledger consistency). |
-| `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). |
+| `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). Purged after decision + `VERIFICATION_RETENTION_YEARS` (verification/retention.py). |
+| `credit_limits` | yes | **Deleted** | The member's computed project-credit limit, its factors (verification level, credit band, repayment history) and what triggered the last recomputation. |
 
 Credit document bytes are stored in MongoDB, limited by size/type and applicant/owner access. Downloads are forced attachments
 with no-store, sandbox, same-origin resource policy, and no-index headers. The demo UI warns users not to upload real identity

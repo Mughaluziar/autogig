@@ -35,7 +35,7 @@ IDEM = dict(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 def account_out(account: dict) -> dict:
-    out = _out(account, drop=("version", "user_id", "micro_deposits", "routing", "fingerprint"))
+    out = _out(account, drop=("version", "user_id", "micro_deposits", "routing", "fingerprint", "provider_ref"))
     out["routingLast4"] = account["routing"][-4:]
     # Simulated settlement: no deposit reaches a real bank, so show the two
     # amounts the bank would have received. Removed with a real partner.
