@@ -199,7 +199,18 @@ async def _start(user: dict, check_type: str, *, slot: str | None = None, summar
         await consents.update(consent["id"], {"used_by": check["id"]}, expect_version=consent["version"])
     await audit.record(_actor(user), f"verification.{check_type}.started", "verification_check", check["id"],
                        user_id=user["id"], detail={"method": method, "provider": check["provider"]})
-    outcome = preset or await provider.submit(check_type, {**payload, "subject": user["id"]})
+    if preset is None:
+        try:
+            outcome = await provider.submit(check_type, {**payload, "subject": user["id"], "check_id": check["id"]})
+        except RuntimeError as exc:
+            # The provider refused or couldn't be reached: free the slot so the member can try again.
+            await _save(check, {"status": "failed", "inflight": False, "completed_at": records.now(),
+                                "result": {"reasons": ["Verification isn't available right now; try again later."]}})
+            await audit.record(SYSTEM, f"verification.{check_type}.provider_error", "verification_check", check["id"],
+                               user_id=user["id"], detail={"error": str(exc)[:200]})
+            raise VerificationError("Verification isn't available right now; try again later.", 503)
+    else:
+        outcome = preset
     return await _apply(check, outcome, SYSTEM)
 
 
@@ -211,7 +222,7 @@ async def _save(check: dict, fields: dict) -> dict:
 
 
 async def _apply(check: dict, outcome: ProviderOutcome, actor: dict, *, override: str | None = None,
-                 note: str = "") -> dict:
+                 note: str = "", from_provider: bool = False) -> dict:
     """Record a provider (or reviewer) outcome and run its side effects."""
     status = override or {"passed": "passed", "failed": "failed", "review": "in_review", "pending": "pending"}[outcome.status]
     result = {**(check.get("result") or {}), **audit.redact(outcome.data or {})}
@@ -222,7 +233,10 @@ async def _apply(check: dict, outcome: ProviderOutcome, actor: dict, *, override
     if status == "passed" and override is None:
         status, pre_flags = await _pass_rules(check, result)
     fields = {"status": status, "inflight": status in INFLIGHT, "result": result,
-              "provider_ref": outcome.reference or check.get("provider_ref"), "session_url": outcome.session_url}
+              "provider_ref": outcome.reference or check.get("provider_ref"),
+              "session_url": outcome.session_url or (check.get("session_url") if status in INFLIGHT else None),
+              # Only the provider's own review (and no platform rule) waits for the provider's next answer.
+              "awaiting_provider": from_provider and outcome.status == "review" and status == "in_review" and not pre_flags}
     if status in FINAL:
         fields["completed_at"] = records.now()
     if status == "passed" and VALID_FOR_DAYS[check["type"]]:
@@ -489,11 +503,17 @@ async def start_bank_account(user: dict, account_id: str, *, method: str, amount
 
 # --------------------------------------------------------------------------------------------- provider + staff paths
 async def complete_from_provider(reference: str, outcome: ProviderOutcome) -> dict | None:
-    """A provider's webhook delivered a result. Unknown or already-final references are ignored (None)."""
+    """A provider's webhook delivered a result. Unknown or already-final references are ignored (None). A check the
+    provider itself sent to review (e.g. Stripe Identity `requires_input`: the member can retry in the same session)
+    stays open to the provider's later answer; a check a person or a platform rule put in review does not."""
     check = await checks.find_one({"provider_ref": reference})
-    if check is None or check["status"] != "pending":
+    if check is None:
         return None
-    return await _apply(check, outcome, SYSTEM)
+    if not (check["status"] == "pending" or (check["status"] == "in_review" and check.get("awaiting_provider"))):
+        return None
+    if check["status"] == "in_review" and outcome.status == "review":
+        return check                                     # repeated requires_input: nothing new
+    return await _apply(check, outcome, SYSTEM, from_provider=True)
 
 
 async def review(actor: dict, check_id: str, decision: str, note: str) -> dict:

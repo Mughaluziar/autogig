@@ -283,6 +283,48 @@ async def refund(user_id: str, txn_id: str) -> dict:
     return txn
 
 
+async def _by_idem(user_id: str, idem: str) -> dict | None:
+    rows = await store.find("card_transactions", {"user_id": user_id, "idem": idem}, limit=1)
+    return rows[0] if rows else None
+
+
+async def clear(user_id: str, idem: str, amount_cents: int | None = None) -> dict | None:
+    """The issuer cleared (captured) an approved authorization, possibly for a different amount: the difference goes
+    back to (or, rarely, comes from) the balance. Once per authorization; unknown or declined ones change nothing."""
+    txn = await _by_idem(user_id, idem)
+    if txn is None or txn["status"] != "approved" or txn.get("cleared_at"):
+        return txn
+    amount = txn["amount_cents"] if amount_cents is None else amount_cents
+    if amount < 0 or amount > txn["amount_cents"] * 2:
+        raise CapitalError("The cleared amount isn't plausible for this authorization.", 422)
+    diff = txn["amount_cents"] - amount
+    fields = {"cleared_at": store.now(), "cleared_cents": amount}
+    if diff:
+        entry = await ledger.post("card_clearing_adjustment", [line(NETWORK_ACCOUNT, -diff), line(market.wallet(user_id), diff)],
+                                  memo=f"{txn['merchant']} settled at ${amount / 100:,.2f} (card ••{txn['last4']})",
+                                  refs={"user_id": user_id, "card_id": txn["card_id"], "card_txn_id": txn["id"]},
+                                  idem=f"card:{txn['id']}:clear")
+        fields["clear_seq"] = entry["seq"]
+    return await _update("card_transactions", txn, fields)
+
+
+async def reverse(user_id: str, idem: str) -> dict | None:
+    """The issuer reversed (voided) an approved authorization before it cleared: the hold goes back to the balance."""
+    txn = await _by_idem(user_id, idem)
+    if txn is None or txn["status"] != "approved" or txn.get("cleared_at"):
+        return txn
+    amount = txn["amount_cents"]
+    entry = await ledger.post("card_reversal", [line(NETWORK_ACCOUNT, -amount), line(market.wallet(user_id), amount)],
+                              memo=f"{txn['merchant']} authorization reversed (card ••{txn['last4']})",
+                              refs={"user_id": user_id, "card_id": txn["card_id"], "card_txn_id": txn["id"]},
+                              idem=f"card:{txn['id']}:reverse")
+    txn = await _update("card_transactions", txn, {"status": "reversed", "reversed_at": store.now(),
+                                                   "reverse_seq": entry["seq"]})
+    await repo.notify(user_id, "Card authorization reversed",
+                      f"{txn['merchant']} ${amount / 100:,.2f} was released back to your balance (simulated).", "info")
+    return txn
+
+
 async def transactions_for(user_id: str, limit: int = 100) -> list[dict]:
     return [t for t in await store.find("card_transactions", {"user_id": user_id}, limit=limit) if t["status"] != "pending"]
 
