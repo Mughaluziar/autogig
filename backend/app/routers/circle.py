@@ -1,10 +1,20 @@
-"""Circle sandbox routes (docs/circle-sandbox.md). Staff-only except the signed webhook. Testnet only; moves no pool balance."""
+"""Circle sandbox routes (docs/circle-sandbox.md). Testnet only; moves no pool, banking or ledger balance.
+
+Staff (`finance.configure`): status, auth check, wallet sets, wallets, balances, transfers (recorded in circle_transfers),
+transaction lookup, confirmed/failed transactions and the transfer list.
+Members, gated like the other simulated money modules (SIMULATED_MODULES, modules_gate.require_simulated_access):
+  GET  /api/circle/my-wallet            {mode, blockchain, token, realMoney:false, configured, exists, walletId, address}
+  POST /api/circle/my-wallet            creates the member's sandbox wallet on first use (idempotent), same shape
+  GET  /api/circle/my-wallet/balances   {balances: [{symbol, amount}]} testnet balances
+Public: the ECDSA-signed webhook.
+"""
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from ..circle import client, webhook
+from ..circle import client, store, webhook
 from ..compliance.permissions import actor_of, require
+from ..modules_gate import require_simulated_access
 
 ACT = require("finance.configure")
 router = APIRouter(prefix="/circle", tags=["circle"])
@@ -55,7 +65,21 @@ async def balances(wallet_id: str, staff: dict = Depends(ACT)):
 
 @router.post("/transfers")
 async def transfer(body: TransferBody, staff: dict = Depends(ACT)):
-    return await _run(client.transfer(body.idempotency_key, body.wallet_id, body.destination, body.amount_usdc))
+    return await _run(client.transfer(body.idempotency_key, body.wallet_id, body.destination, body.amount_usdc,
+                                      user_id=staff.get("id")))
+
+
+@router.get("/transfers")
+async def transfers(final: bool | None = None, staff: dict = Depends(ACT)):
+    """Transfers started from here, newest first, with Circle's latest state."""
+    query = {} if final is None else {"final": final}
+    return {"transfers": [store.transfer_view(t) for t in await store.transfers.find(query, limit=100)]}
+
+
+@router.post("/transfers/poll")
+async def poll_transfers(staff: dict = Depends(ACT)):
+    """Run the scheduled status poll now."""
+    return await store.run_circle_transfer_poll()
 
 
 @router.get("/transactions/{tx_id}")
@@ -65,7 +89,36 @@ async def transaction(tx_id: str, staff: dict = Depends(ACT)):
 
 @router.get("/confirmed")
 async def confirmed(staff: dict = Depends(ACT)):
-    return {"transactions": await webhook.transactions.find({}, limit=100)}
+    return {"transactions": await webhook.transactions.find({"state": {"$in": list(webhook.CONFIRMED)}}, limit=100)}
+
+
+@router.get("/failed")
+async def failed(staff: dict = Depends(ACT)):
+    return {"transactions": await webhook.transactions.find({"state": {"$in": list(webhook.FAILED)}}, limit=100)}
+
+
+@router.get("/my-wallet")
+async def my_wallet(user: dict = Depends(require_simulated_access)):
+    return store.wallet_view(await store.wallet_of(user["id"]))
+
+
+@router.post("/my-wallet")
+async def create_my_wallet(user: dict = Depends(require_simulated_access)):
+    """The member's Base Sepolia deposit address, created on first use. Testnet USDC only; deposits are not
+    credited to any AutoGig balance."""
+    try:
+        row = await store.ensure_wallet(user["id"])
+    except client.CircleError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+    return store.wallet_view(row)
+
+
+@router.get("/my-wallet/balances")
+async def my_wallet_balances(user: dict = Depends(require_simulated_access)):
+    row = await store.wallet_of(user["id"])
+    if not row:
+        return JSONResponse(status_code=404, content={"detail": "Create your sandbox wallet first."})
+    return await _run(client.balances(row["wallet_id"]))
 
 
 @public_router.post("/webhook")

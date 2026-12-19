@@ -16,16 +16,26 @@ from . import stripe_api
 REQUIRED_EVENTS = (
     "checkout.session.completed",
     "checkout.session.async_payment_succeeded",
+    "checkout.session.async_payment_failed",
+    "checkout.session.expired",
     "customer.subscription.updated",
     "customer.subscription.deleted",
+    "customer.subscription.trial_will_end",
     "invoice.paid",
     "invoice.payment_failed",
+    "invoice.payment_action_required",
     "charge.refunded",
     "charge.dispute.created",
     "charge.dispute.updated",
     "charge.dispute.closed",
 )
 WEBHOOK_PATH = "/payments/stripe/webhook"
+# Stripe Connect (freelancer payouts, payments/connect.py): a second endpoint listening to "Events on Connected
+# accounts", with its own signing secret. transfer.reversed is a platform event: the platform endpoint needs it too
+# once payouts go through Connect (PAYMENT_RAILS_PROVIDER=stripe_connect).
+CONNECT_WEBHOOK_PATH = "/payments/stripe/connect-webhook"
+CONNECT_REQUIRED_EVENTS = ("account.updated", "account.application.deauthorized", "payout.paid", "payout.failed")
+CONNECT_PLATFORM_EVENTS = ("transfer.reversed",)
 _KEY_MODES = {"sk_test_": "test", "sk_live_": "live", "rk_test_": "restricted-test", "rk_live_": "restricted-live"}
 
 
@@ -47,10 +57,18 @@ def mask(secret: str | None) -> str:
     return f"{head}…{secret[-4:]}" if len(secret) >= len(head) + 16 else f"{head}…"
 
 
-def webhook_url(settings: Settings) -> str | None:
+def webhook_url(settings: Settings, path: str = WEBHOOK_PATH) -> str | None:
     """Where Stripe must send events, when the API's public address is known."""
     base = settings.public_api_url.strip().rstrip("/")
-    return f"{base}{settings.api_prefix}{WEBHOOK_PATH}" if base else None
+    return f"{base}{settings.api_prefix}{path}" if base else None
+
+
+def connect_payouts(settings: Settings) -> bool:
+    return (settings.payment_rails_provider or "").strip().lower() == "stripe_connect"
+
+
+def platform_events(settings: Settings) -> tuple[str, ...]:
+    return REQUIRED_EVENTS + (CONNECT_PLATFORM_EVENTS if connect_payouts(settings) else ())
 
 
 def _check(check_id: str, label: str, status: str, detail: str) -> dict:
@@ -126,6 +144,8 @@ def config_checks(settings: Settings) -> list[dict]:
                              f"PUBLIC_API_URL is blank, so the live check matches endpoints by path (…{settings.api_prefix}"
                              f"{WEBHOOK_PATH})."))
 
+    checks += connect_config_checks(settings)
+
     if settings.payments_crypto_enabled:
         problem = refused("PAYMENTS_CRYPTO_ENABLED")
         checks.append(_check("crypto", "Crypto (USDC)", "fail" if problem else "warn",
@@ -133,6 +153,41 @@ def config_checks(settings: Settings) -> list[dict]:
                              else "On: Stripe must have enabled stablecoin payments on the account, or crypto checkout fails."))
     else:
         checks.append(_check("crypto", "Crypto (USDC)", "pass", "Off: clients pay by card."))
+    return checks
+
+
+def connect_config_checks(settings: Settings) -> list[dict]:
+    """Stripe Connect payouts. Optional: warnings while Connect payouts are off, failures once they're selected."""
+    on = connect_payouts(settings)
+    checks = []
+    secret = (settings.stripe_connect_webhook_secret or "").strip()
+    if not secret:
+        checks.append(_check("connect_webhook_secret", "Connect webhook secret", "fail" if on else "pass",
+                             "STRIPE_CONNECT_WEBHOOK_SECRET is not set: payout-account updates (account.updated, payouts) "
+                             "from Stripe are refused, so onboarding status only changes when the member refreshes it."
+                             + ("" if on else " Optional while Connect payouts are off.")))
+    elif not secret.startswith("whsec_"):
+        checks.append(_check("connect_webhook_secret", "Connect webhook secret", "fail",
+                             "STRIPE_CONNECT_WEBHOOK_SECRET doesn't start with whsec_."))
+    elif secret == (settings.stripe_webhook_secret or "").strip():
+        checks.append(_check("connect_webhook_secret", "Connect webhook secret", "fail",
+                             "STRIPE_CONNECT_WEBHOOK_SECRET is the platform endpoint's secret; the Connect endpoint has "
+                             "its own."))
+    else:
+        checks.append(_check("connect_webhook_secret", "Connect webhook secret", "pass", f"Set ({mask(secret)})."))
+    url = webhook_url(settings, CONNECT_WEBHOOK_PATH)
+    checks.append(_check("connect_webhook_url", "Connect webhook address", "pass" if url or not secret else "warn",
+                         f"Register {url} for events on connected accounts." if url else
+                         f"PUBLIC_API_URL is blank; the Connect endpoint is …{settings.api_prefix}{CONNECT_WEBHOOK_PATH}."))
+    if on:
+        approved = settings.finance_providers_approved
+        checks.append(_check("connect_rails", "Connect payouts", "pass" if approved else "fail",
+                             "Payouts go to members' Stripe Express accounts as transfers." if approved else
+                             "PAYMENT_RAILS_PROVIDER=stripe_connect needs FINANCE_PROVIDERS_APPROVED=true; until then "
+                             "payouts stay queued."))
+    else:
+        checks.append(_check("connect_rails", "Connect payouts", "pass",
+                             "Off: payouts use the simulated rail. Members can still set up their payout account."))
     return checks
 
 
@@ -148,7 +203,7 @@ def _probe_failure(check_id: str, label: str, what: str, exc: stripe_api.StripeE
     return _check(check_id, label, "fail", detail)
 
 
-def _same_endpoint(found: str, expected: str | None, prefix: str) -> bool:
+def _same_endpoint(found: str, expected: str | None, prefix: str, path: str = WEBHOOK_PATH) -> bool:
     try:
         got = urlsplit(found)
     except ValueError:
@@ -157,7 +212,7 @@ def _same_endpoint(found: str, expected: str | None, prefix: str) -> bool:
         want = urlsplit(expected)
         return (got.scheme, (got.hostname or "").lower(), got.port, got.path.rstrip("/")) == \
             (want.scheme, (want.hostname or "").lower(), want.port, want.path.rstrip("/"))
-    return got.path.rstrip("/").endswith(f"{prefix}{WEBHOOK_PATH}")
+    return got.path.rstrip("/").endswith(f"{prefix}{path}")
 
 
 async def probe(settings: Settings) -> tuple[list[dict], dict | None, list[dict] | None]:
@@ -194,13 +249,14 @@ async def probe(settings: Settings) -> tuple[list[dict], dict | None, list[dict]
     except stripe_api.StripeError as exc:
         checks.append(_probe_failure("endpoint", "Webhook endpoint", "webhook endpoints", exc))
         return checks, account, endpoints
+    checks += _connect_endpoint_checks(settings, found)
     expected = webhook_url(settings)
     endpoints = []
     for e in found:
         if not _same_endpoint(str(e.get("url") or ""), expected, settings.api_prefix):
             continue
         subscribed = [str(x) for x in e.get("enabled_events") or []]
-        missing = [] if "*" in subscribed else [ev for ev in REQUIRED_EVENTS if ev not in subscribed]
+        missing = [] if "*" in subscribed else [ev for ev in platform_events(settings) if ev not in subscribed]
         endpoints.append({"id": str(e.get("id") or "")[:100], "url": str(e.get("url") or "")[:500],
                           "status": str(e.get("status") or "")[:20], "livemode": bool(e.get("livemode")),
                           "allEvents": "*" in subscribed, "missingEvents": missing})
@@ -225,6 +281,24 @@ async def probe(settings: Settings) -> tuple[list[dict], dict | None, list[dict]
     return checks, account, endpoints
 
 
+def _connect_endpoint_checks(settings: Settings, found: list[dict]) -> list[dict]:
+    expected = webhook_url(settings, CONNECT_WEBHOOK_PATH)
+    mine = [e for e in found if _same_endpoint(str(e.get("url") or ""), expected, settings.api_prefix, CONNECT_WEBHOOK_PATH)]
+    where = expected or f"…{settings.api_prefix}{CONNECT_WEBHOOK_PATH}"
+    if not mine:
+        on, secret = connect_payouts(settings), bool((settings.stripe_connect_webhook_secret or "").strip())
+        return [_check("connect_endpoint", "Connect webhook endpoint", "fail" if on else "warn" if secret else "pass",
+                       f"No endpoint for {where} in this Stripe mode. Add one listening to events on connected accounts."
+                       + ("" if on or secret else " Optional while Connect payouts are off."))]
+    best = next((e for e in mine if e.get("status") == "enabled"), mine[0])
+    subscribed = [str(x) for x in best.get("enabled_events") or []]
+    missing = [] if "*" in subscribed else [ev for ev in CONNECT_REQUIRED_EVENTS if ev not in subscribed]
+    ok = best.get("status") == "enabled" and not missing
+    detail = (f"Registered and enabled ({where})." if ok else
+              f"Disabled ({where})." if best.get("status") != "enabled" else "Missing: " + ", ".join(missing) + ".")
+    return [_check("connect_endpoint", "Connect webhook endpoint", "pass" if ok else "fail", detail)]
+
+
 def summary(checks: list[dict]) -> str:
     statuses = {c["status"] for c in checks}
     return "fail" if "fail" in statuses else "warn" if "warn" in statuses else "pass"
@@ -241,4 +315,7 @@ async def report(settings: Settings, *, probe_stripe: bool) -> dict:
         "summary": summary(checks), "mode": key_mode(settings.stripe_secret_key), "key": mask(settings.stripe_secret_key),
         "environment": settings.environment, "webhookUrl": webhook_url(settings), "requiredEvents": list(REQUIRED_EVENTS),
         "probed": probed, "checks": checks, "account": account, "endpoints": endpoints,
+        "connectWebhookUrl": webhook_url(settings, CONNECT_WEBHOOK_PATH),
+        "connectRequiredEvents": list(CONNECT_REQUIRED_EVENTS),
+        "platformEvents": list(platform_events(settings)),
     }

@@ -118,7 +118,7 @@ def test_webhook_rejects_bad_or_missing_signature(client, sandbox):
 
 
 def test_webhook_records_confirmed_once(client, sandbox):
-    assert post(client, sandbox, note()).json() == {"status": "processed", "recorded": True}
+    assert post(client, sandbox, note()).json() == {"status": "processed", "recorded": True, "state": "COMPLETE"}
     assert post(client, sandbox, note()).json() == {"status": "duplicate"}
     assert post(client, sandbox, note(nid="n-2")).json()["recorded"] is True   # redelivery under a new id: still one row
     assert client.portal.call(hook.transactions.count, {}) == 1

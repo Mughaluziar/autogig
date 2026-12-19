@@ -7,13 +7,14 @@ import io
 import pytest
 
 from conftest import bearer, run, signup
+import wallet_proof
 from app import datarights, db
 from app.capital import banking, cards, ledger, store as cstore
 from test_capital import assert_books_balance, key, owner, uid, verify  # noqa: F401  (owner is a fixture)
 from test_marketplace import balances, fund_wallet
 
-WALLET = "0x" + "ab" * 20
-OTHER = "0x" + "cd" * 20
+WALLET = wallet_proof.wallet(0xab)
+OTHER = wallet_proof.wallet(0xcd)
 
 
 def member(client, owner, email, *, verified=True, cents=0, role="freelancer"):
@@ -107,8 +108,9 @@ def test_linked_wallets_receive_and_send_usdc(client, owner):
     h = member(client, owner, "c@example.com")
     bad = client.post("/api/banking/crypto/addresses", headers=h, json={"address": "0x123"})
     assert bad.status_code == 422
-    linked = client.post("/api/banking/crypto/addresses", headers=h,
-                         json={"label": "My MetaMask", "address": WALLET, "source": "browser_wallet"})
+    unsigned = client.post("/api/banking/crypto/addresses", headers=h, json={"address": WALLET})
+    assert unsigned.status_code == 422 and "Sign" in unsigned.json()["detail"]
+    linked = wallet_proof.link(client, h, WALLET, label="My MetaMask", source="browser_wallet")
     assert linked.status_code == 200, linked.text
     w = linked.json()
     assert w["label"] == "My MetaMask" and w["source"] == "browser_wallet" and "addressLower" not in w
@@ -150,7 +152,7 @@ def test_linked_wallets_receive_and_send_usdc(client, owner):
 # --------------------------------------------------------------------------- #
 def test_transaction_history_filters_pages_and_exports(client, owner):
     h = member(client, owner, "t@example.com", cents=1_000_00)
-    w = client.post("/api/banking/crypto/addresses", headers=h, json={"label": "=HYPERLINK(\"x\")", "address": WALLET}).json()
+    w = wallet_proof.link(client, h, WALLET, label="=HYPERLINK(\"x\")").json()
     for kind, cents in (("to_usdc", 200_00), ("to_usd", 50_00)):
         assert client.post("/api/banking/transfers", headers=h,
                            json={"kind": kind, "amountCents": cents, "idempotencyKey": key()}).status_code == 200

@@ -140,8 +140,63 @@ async def crypto_addresses(user_id: str) -> list[dict]:
     return [a for a in await store.find("crypto_addresses", {"user_id": user_id}, limit=100) if a.get("live")]
 
 
-async def add_crypto_address(user_id: str, *, label: str, address: str, source: str = "manual") -> dict:
-    """Link one of the user's own wallets. Only the public address is stored: never a key or a signature."""
+WALLET_CHALLENGE_TTL = timedelta(minutes=10)
+BASE_CHAIN_ID = 8453
+
+
+def _challenge_key(user_id: str) -> str:
+    return f"banking-wallet-challenge:{user_id}"
+
+
+async def crypto_address_challenge(user_id: str, address: str) -> dict:
+    """Step 1 of linking: a Sign-In-with-Ethereum style message (EIP-4361 layout, the same flow as the token program's
+    wallet link) that the wallet signs to prove the person controls it. Single use, expires in ten minutes; asking
+    again replaces the previous one."""
+    from urllib.parse import urlparse
+
+    from ..config import get_settings
+    from ..token import state as challenge_state
+    address = _clean_address(address)
+    now = store.now()
+    expires = now + WALLET_CHALLENGE_TTL
+    origins = get_settings().cors_origin_list
+    domain = (urlparse(origins[0]).netloc if origins else "") or "localhost"
+    message = (
+        f"{domain} wants you to sign in with your Ethereum account:\n{address}\n\n"
+        "Link this wallet to your AutoGig banking account. Signing does not move funds or approve any transaction.\n\n"
+        f"URI: https://{domain}\nVersion: 1\nChain ID: {BASE_CHAIN_ID}\nNonce: {secrets.token_hex(12)}\n"
+        f"Issued At: {now.strftime('%Y-%m-%dT%H:%M:%SZ')}\nExpiration Time: {expires.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+    )
+    await challenge_state.put(_challenge_key(user_id), {"address": address.lower(), "message": message,
+                                                        "expires_at": expires})
+    return {"message": message, "expiresAt": expires}
+
+
+async def _check_wallet_proof(user_id: str, address: str, signature: str | None) -> None:
+    from eth_account import Account
+    from eth_account.messages import encode_defunct
+
+    from ..token import state as challenge_state
+    if not signature:
+        raise CapitalError("Sign the link message with this wallet first, so we know it's yours.", 422)
+    key = _challenge_key(user_id)
+    challenge = await challenge_state.get(key)
+    if (not challenge or challenge.get("address") != address.lower()
+            or store.aware(challenge["expires_at"]) < store.now()):
+        raise CapitalError("The signing request expired or doesn't match this wallet. Start again.", 422)
+    await challenge_state.delete(key)  # single use, whatever the outcome
+    try:
+        signer = Account.recover_message(encode_defunct(text=challenge["message"]), signature=signature)
+    except Exception:  # noqa: BLE001 - malformed signature bytes
+        raise CapitalError("That signature isn't valid.", 422)
+    if signer.lower() != address.lower():
+        raise CapitalError("The signature wasn't made by this wallet.", 422)
+
+
+async def add_crypto_address(user_id: str, *, label: str, address: str, source: str = "manual",
+                             signature: str | None = None) -> dict:
+    """Link one of the user's own wallets, proven by a signature over the challenge from crypto_address_challenge.
+    Only the public address and when it was proven are stored: never a key, and not the signature."""
     address = _clean_address(address)
     label = " ".join((label or "").split())[:40] or f"Wallet {address[:6]}…{address[-4:]}"
     active = await crypto_addresses(user_id)
@@ -149,11 +204,12 @@ async def add_crypto_address(user_id: str, *, label: str, address: str, source: 
         raise CapitalError(f"You can link up to {MAX_CRYPTO_ADDRESSES} wallets. Remove one first.", 409)
     if any(a["address_lower"] == address.lower() for a in active):
         raise CapitalError("This wallet is already linked.", 409)
+    await _check_wallet_proof(user_id, address, signature)
     try:
         record = await store.insert("crypto_addresses", user_id, {
             "label": label, "address": address, "address_lower": address.lower(), "network": CRYPTO_NETWORK,
             "source": source if source in ("manual", "browser_wallet") else "manual", "live": True,
-            "settlement": ledger.SETTLEMENT})
+            "verified": True, "verified_at": store.now(), "settlement": ledger.SETTLEMENT})
     except store.Conflict:
         raise CapitalError("This wallet is already linked.", 409)
     await repo.log_activity(user_id, "Banking", f"Linked wallet {address[:6]}…{address[-4:]}")

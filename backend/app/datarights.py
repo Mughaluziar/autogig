@@ -322,7 +322,17 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("finance_config_versions", (), "none", "Versioned finance settings (fees, limits, protection bands); no investor data."),
     Coll("provider_events", (), "none", "Received provider webhook ids and results; no personal data."),
     Coll("circle_events", (), "none", "Circle sandbox notification ids (de-duplication); no personal data."),
-    Coll("circle_transactions", (), "none", "Confirmed Circle sandbox testnet transactions (wallet ids, public chain data)."),
+    Coll("circle_transactions", (), "none", "Confirmed, failed, denied and cancelled Circle sandbox testnet transactions "
+         "(wallet ids, public chain data)."),
+    Coll("circle_transfers", _uid(), "keep", "Testnet USDC transfers started through Circle sandbox (wallet id, public "
+         "destination address, amount, state). Kept as operational evidence; no balance depends on them.", True,
+         lambda: _rec("circle_transfers")),
+    Coll("circle_wallets", _uid(), "keep", "The person's Circle sandbox wallet id and public testnet address. Kept so a "
+         "deposit address is never reissued to someone else.", True, lambda: _rec("circle_wallets")),
+    Coll("stripe_connect_accounts", _uid(), "keep", "The person's Stripe Connect payout account id and Stripe's "
+         "capability flags (no bank details). Kept to reconcile payouts already sent.", True,
+         lambda: _rec("stripe_connect_accounts")),
+    Coll("payments_sync_state", (), "none", "Cursor of the missed Stripe event replay; no personal data."),
     # --- records about the data rights themselves -----------------------------------------------------------
     Coll("terms_acceptances", _uid(), "keep", "Proof of which Terms/Privacy version was accepted and when "
          "(no personal content).", True, lambda: rights_store._mem["terms_acceptances"]),

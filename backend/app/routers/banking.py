@@ -9,7 +9,8 @@ GET    /api/banking/transfers                    POST {kind, amountCents, idempo
                                                        cryptoAddressId?, recipientEmail?, note?}
 GET    /api/banking/transactions                 ?currency&direction&category&from&to&q&before&limit  (ledger history)
 GET    /api/banking/transactions.csv             same filters, as a spreadsheet-safe CSV
-GET    /api/banking/crypto/addresses             POST {label, address, source}; DELETE /{id}  (own wallets on Base)
+GET    /api/banking/crypto/addresses             POST {label, address, source, signature}; DELETE /{id}  (own wallets
+                                                 on Base; signature over the message from POST .../challenge {address})
 GET    /api/banking/cards                        POST (issue); POST /{id}/status {action}; POST /{id}/controls {...}
 POST   /api/banking/cards/{id}/simulate          {merchant, category, channel, amountCents, idempotencyKey}
 POST   /api/banking/cards/transactions/{id}/refund
@@ -187,6 +188,17 @@ class AddressBody(BaseModel):
     label: str = Field(default="", max_length=60)
     address: str = Field(max_length=64)
     source: str = Field(default="manual", max_length=20)
+    signature: str | None = Field(default=None, max_length=200)
+
+
+class ChallengeBody(BaseModel):
+    address: str = Field(max_length=64)
+
+
+@router.post("/crypto/addresses/challenge")
+async def crypto_address_challenge(body: ChallengeBody, user: dict = Depends(current_user)):
+    """Step 1 of linking a wallet: the message to sign with it (personal_sign). Expires in ten minutes."""
+    return await _call(banking.crypto_address_challenge(user["id"], body.address))
 
 
 @router.get("/crypto/addresses")
@@ -196,7 +208,8 @@ async def crypto_addresses(user: dict = Depends(current_user)):
 
 @router.post("/crypto/addresses")
 async def add_crypto_address(body: AddressBody, user: dict = Depends(current_user)):
-    result = await _call(banking.add_crypto_address(user["id"], label=body.label, address=body.address, source=body.source))
+    result = await _call(banking.add_crypto_address(user["id"], label=body.label, address=body.address,
+                                                    source=body.source, signature=body.signature))
     return result if isinstance(result, JSONResponse) else address_out(result)
 
 
