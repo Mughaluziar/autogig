@@ -14,6 +14,7 @@ import { ClientMark, daysUntil, fmtShortDate, money, moneyRound } from "@/compon
 import { amountDue, effectiveStatus, monthKey, monthlySeries, payableParts, todayStr } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { VerifyNudge } from "@/components/dashboard/next-steps";
+import { PayoutAccount } from "@/components/money/payout-account";
 
 export default function MoneyOverviewPage() {
   const { L, canLink, openTxn, openGoal, share, linkBusy } = useMoney();
@@ -229,6 +230,8 @@ export default function MoneyOverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      <PayoutAccount />
 
       {/* ---------- Related financial records ---------- */}
       <section aria-labelledby="grow-cash">

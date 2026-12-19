@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { ReceiptDialog } from "@/components/billing/receipt-dialog";
-import { openBillingPortal, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
+import { changePlan, openBillingPortal, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
 import { fmtDate, money } from "@/components/money/format";
 import { API_URL, apiCall } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/auth";
@@ -36,7 +36,7 @@ export default function FreelancerBillingPage() {
   const fromStore = useEntity<Monetization>("user-monetization", { plan: "free", bidCredits: 10, profileCredits: 2, purchases: [] });
   const server = usePool<Monetization>("/api/user-monetization", null);
   const credits = usePool<BidCredits>("/api/pool/bid-credits", null);
-  const [busy, setBusy] = React.useState<"portal" | "cancel" | null>(null);
+  const [busy, setBusy] = React.useState<"portal" | "cancel" | "switch" | null>(null);
   const [receiptFor, setReceiptFor] = React.useState<string | null>(null);
 
   // With a backend, the server's own record (credits change when Stripe's webhook lands); the demo build uses its store.
@@ -59,6 +59,14 @@ export default function FreelancerBillingPage() {
     const err = await openBillingPortal();
     setBusy(null);
     if (err) toast({ title: "Couldn't open billing", description: err });
+  };
+  const switchPlan = async (to: string) => {
+    setBusy("switch");
+    const err = await changePlan(to);
+    setBusy(null);
+    if (err) return toast({ title: "Plan not changed", description: err });
+    toast({ title: `You're on ${planName(to)} now`, description: "The difference is prorated on your next invoice.", variant: "success" });
+    void reloadConfig(); server.reload();
   };
   const toggleCancel = async (cancel: boolean) => {
     setBusy("cancel");
@@ -185,7 +193,7 @@ export default function FreelancerBillingPage() {
           <section aria-labelledby="compare">
             <p id="compare" className="mb-3 text-sm font-semibold">Plans</p>
             {!config && configFailed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reloadConfig()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
-              <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal"} trialAvailable={trialAvailable} onSwitch={portal} />
+              <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal" || busy === "switch"} trialAvailable={trialAvailable} onSwitch={(id) => void switchPlan(id)} />
             )}
             {config && !config.live && (
               <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />
