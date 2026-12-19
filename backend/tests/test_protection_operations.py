@@ -261,3 +261,82 @@ def test_manual_commission_entry_books_to_operations_and_is_audited(client, owne
                         json={**body, "reference": "BONUS-2026", "amountCents": 5_000}).json()
     assert extra["source"] == "manual" and extra["status"] == "reconciled"
     assert run(client, pledger.balances)["operations:cash"] == expected + 5_000
+
+
+# ----------------------------------------------------------------------------------------------- income-gap alerts (R2.3)
+def _gap_alerts(client, headers) -> list[dict]:
+    return [a for a in client.get("/api/protection/alerts", headers=headers).json() if a["kind"] == "income_gap"]
+
+
+def test_income_gap_alerts_are_free_deduplicated_and_never_promise_a_payment(client, owner, monkeypatch):
+    from app.protection import score
+    from protection_helpers import give_income, uid
+    give_income(monkeypatch, {n: 2_000_00 for n in range(2, 8)})          # six steady months, then nothing last month
+    fl = member(client)
+    assert client.get("/api/protection/entitlements", headers=fl).json()["plan"] == "free"
+    user_id = uid(client, "fl@example.com")
+    first = run(client, score.interruption_check, user_id)
+    assert first and first["detail"]["kind"] == "zero" and "No verified income" in first["title"]
+    assert "not a payment or a promise" in first["body"]
+    assert run(client, score.interruption_check, user_id) is None               # once per month
+    assert len(_gap_alerts(client, fl)) == 1
+
+
+def test_a_sharp_drop_against_the_rolling_average_alerts_but_a_dip_does_not(client, monkeypatch):
+    from app.protection import score
+    from protection_helpers import give_income, uid
+    give_income(monkeypatch, {1: 1_500_00, **{n: 2_000_00 for n in range(2, 8)}})
+    fl = member(client)
+    user_id = uid(client, "fl@example.com")
+    assert run(client, score.interruption_check, user_id) is None               # 25% lower: an ordinary month
+    give_income(monkeypatch, {1: 500_00, **{n: 2_000_00 for n in range(2, 8)}})
+    alert = run(client, score.interruption_check, user_id)
+    assert alert["detail"] == {"kind": "drop", "month": alert["detail"]["month"], "averageCents": 2_000_00,
+                               "monthCents": 500_00, "dropPermille": 750}
+    assert alert["title"].startswith("Income down 75%")
+    # Someone who rarely earns isn't told their income "dropped".
+    assert score.income_gap([{"month": f"m{i}", "total": t} for i, t in enumerate([0, 0, 0, 0, 900, 900, 0, 0])]) is None
+
+
+def test_the_scheduled_pass_sends_income_gap_alerts(client, owner, monkeypatch):
+    from protection_helpers import give_income
+    give_income(monkeypatch, {n: 2_000_00 for n in range(2, 8)})
+    fl = member(client)
+    client.put("/api/protection/profile", headers=fl, json={"country": "US", "region": "CA"})
+    admin = ops(client, owner)
+    out = client.post("/api/protection/admin/run-jobs", headers=admin).json()
+    assert out["alerts"]["incomeGapAlerts"] == 1
+    assert client.post("/api/protection/admin/run-jobs", headers=admin).json()["alerts"]["incomeGapAlerts"] == 0
+
+
+# ------------------------------------------------------------------------------------------- pay-link reminders (R7.4)
+def test_pay_link_milestones_get_one_due_soon_and_one_overdue_reminder(client):
+    from datetime import timedelta
+    from app import payments_reminders as pr
+    from conftest import bearer, signup
+    token = signup(client, email="maker@example.com", role="freelancer")["token"]
+    today = records.now().date()
+    res = client.post("/api/pay-links", headers=bearer(token), json={
+        "invoiceId": "inv-1", "number": "INV-001", "client": "Acme", "description": "Site build",
+        "methods": ["debit"], "milestones": [
+            {"id": "m1", "title": "Deposit", "amount": 100, "due": (today + timedelta(days=2)).isoformat()},
+            {"id": "m2", "title": "Final", "amount": 400, "due": (today + timedelta(days=20)).isoformat()},
+            {"id": "m3", "title": "Already paid", "amount": 50, "due": (today - timedelta(days=1)).isoformat(),
+             "paidManually": True}]})
+    assert res.status_code == 200, res.text
+    assert run(client, pr.run_payment_reminders) == {"links": 1, "dueSoon": 1, "overdue": 0}
+    assert run(client, pr.run_payment_reminders)["dueSoon"] == 0                 # once only
+    later = today + timedelta(days=3)
+    assert run(client, pr.run_payment_reminders, later)["overdue"] == 1          # Deposit is now late
+    assert run(client, pr.run_payment_reminders, today + timedelta(days=18))["dueSoon"] == 1   # Final, 2 days out
+    notes = client.get("/api/notifications", headers=bearer(token)).json()
+    rows = notes if isinstance(notes, list) else notes.get("notifications") or notes.get("items") or []
+    titles = [n["title"] for n in rows]
+    assert "Payment overdue" in titles and "Payment due in 2 days" in titles
+    assert all("Already paid" not in n["body"] for n in rows)
+    assert len(run(client, pr.for_user, run(client, lambda: _uid("maker@example.com")))) == 3
+
+
+async def _uid(email):
+    from app import db
+    return (await db.find_user(email))["id"]

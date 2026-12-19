@@ -71,6 +71,11 @@ def _rec(name: str):
     return records._REGISTRY[name]._mem
 
 
+def _pay_link_reminders():
+    from .payments_reminders import reminders  # declared on import; the job may not have run in this process yet
+    return reminders._mem
+
+
 def _audit_mem():
     from .compliance import audit
     return audit._mem
@@ -112,7 +117,7 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          "account has signed in from, so a sign-in from a new one can be flagged. No readable device or address.",
          False, lambda: _rec("user_known_devices")),
     Coll("pay_link_reminders", _uid(), "delete", "Which payment reminders were sent for a pay link's milestones (link, "
-         "milestone, kind, time), so each is sent once.", True, lambda: _rec("pay_link_reminders")),
+         "milestone, kind, time), so each is sent once.", True, lambda: _pay_link_reminders()),
     Coll("api_keys", _uid(), "delete", "Personal API keys (the export lists names and prefixes, never the key).", True,
          lambda: access_store._mem["keys"]),
     # --- the user's own working data (deleted) --------------------------------------------------------------
