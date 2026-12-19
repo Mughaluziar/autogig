@@ -326,7 +326,7 @@ def test_the_background_job_executes_due_deletions_and_purges(client, world, mon
 
 
 @pytest.mark.parametrize("read", ["plan_deletion", "build_export"])
-def test_preview_and_export_read_collections_concurrently(read, monkeypatch):
+def test_preview_and_export_read_collections_concurrently(read, monkeypatch, client):
     """127 collections read one after another took 30 s against a remote database."""
     active = peak = 0
     real = datarights.rows
@@ -342,5 +342,5 @@ def test_preview_and_export_read_collections_concurrently(read, monkeypatch):
             active -= 1
 
     monkeypatch.setattr(datarights, "rows", slow_rows)
-    asyncio.run(getattr(datarights, read)({"id": "u-perf", "email": "perf@example.test", "role": "freelancer"}))
+    run(client, getattr(datarights, read), {"id": "u-perf", "email": "perf@example.test", "role": "freelancer"})
     assert 1 < peak <= datarights.READ_CONCURRENCY
