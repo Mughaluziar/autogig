@@ -340,3 +340,161 @@ def test_pay_link_milestones_get_one_due_soon_and_one_overdue_reminder(client):
 async def _uid(email):
     from app import db
     return (await db.find_user(email))["id"]
+
+
+# ----------------------------------------------------------------------------------------- renewals and premium notices
+def _set(client, coll, row_id, **fields):
+    row = run(client, coll.get, row_id)
+    assert run(client, lambda: coll.update(row_id, fields, expect_version=row["version"]))
+
+
+def test_renewal_notice_is_sent_once_thirty_days_ahead_and_the_insurer_renews_through_the_poll(client):
+    from datetime import timedelta
+    from app.protection import insurance
+    fl = setup_member(client)
+    enr = active_policy(client, fl)
+    today = records.now().date()
+    soon = (today + timedelta(days=20)).isoformat()
+    _set(client, store.enrollments, enr["id"], renewal_date=soon, expires_on=soon)
+    assert run(client, insurance.renewal_notices)["renewalNotices"] == 1
+    assert run(client, insurance.renewal_notices)["renewalNotices"] == 0
+    assert run(client, store.enrollments.get, enr["id"])["renewal_noticed"] == soon
+    [notice] = [a for a in client.get("/api/protection/alerts", headers=fl).json() if a["kind"] == "renewal"]
+    assert "insurer decides the renewal" in notice["body"]
+    # On the renewal date the scheduled poll asks the insurer; a later expiry from the insurer renews the policy and
+    # clears the notice for the next term. AutoGig never extends cover on its own.
+    _set(client, store.enrollments, enr["id"], renewal_date=today.isoformat(), expires_on=(today + timedelta(days=1)).isoformat())
+    renewed = run(client, insurance.refresh, run(client, store.enrollments.get, enr["id"]))
+    assert renewed["expires_on"] > (today + timedelta(days=1)).isoformat() and renewed["renewal_noticed"] is None
+    assert renewed["status"] == "active"
+
+
+def test_agency_billed_premiums_get_a_due_and_an_overdue_reminder(client):
+    from datetime import date, timedelta
+    from app.protection import insurance
+    fl = setup_member(client)
+    enr = active_policy(client, fl, "sandbox_carrier:eo", "250k")
+    effective = date.fromisoformat(enr["effectiveDate"])
+    nxt = (effective.replace(day=1) + timedelta(days=32)).replace(day=1)
+    due = date(nxt.year, nxt.month, min(effective.day, 28))
+    assert run(client, insurance.premium_reminders, due - timedelta(days=5)) == {"premiumDue": 0, "premiumOverdue": 0}
+    assert run(client, insurance.premium_reminders, due - timedelta(days=2))["premiumDue"] == 1
+    assert run(client, insurance.premium_reminders, due - timedelta(days=1))["premiumDue"] == 0
+    assert run(client, insurance.premium_reminders, due + timedelta(days=1))["premiumOverdue"] == 1
+    # Paid: no reminder for the period. Direct-bill policies are the insurer's to remind.
+    period = f"{nxt.year:04d}-{nxt.month:02d}"
+    client.post(f"/api/protection/insurance/enrollments/{enr['id']}/premiums", headers=fl, json={"period": period})
+    overdue = next(a for a in run(client, store.alerts.find, {"kind": "premium_overdue"}))
+    run(client, store.alerts.delete, overdue["id"])
+    assert run(client, insurance.premium_reminders, due + timedelta(days=1))["premiumOverdue"] == 0
+
+
+# ------------------------------------------------------------------------------------------------- async bank transfers
+def test_async_bank_transfers_stay_processing_until_the_signed_settlement_event(client, owner):
+    from app.protection import ledger as pledger
+    from app.protection.partners import registry
+    fl = member(client)
+    consent(client, fl, "disclosure:savings", "data_sharing:sandbox_bank")
+    assert client.post("/api/protection/savings/link", headers=fl, json={"idempotencyKey": key()}).status_code == 200
+    bank = run(client, registry.get, "sandbox_bank")
+    _set(client, store.partners, bank["id"], async_transfers=True)
+    dep = client.post("/api/protection/savings/transfers", headers=fl, json={
+        "pocket": "emergency", "amountCents": 300_00, "direction": "in", "idempotencyKey": key()}).json()
+    assert dep["status"] == "processing" and dep["partnerRef"].startswith("SIMTX-")
+    home = client.get("/api/protection/savings", headers=fl).json()
+    assert home["pocketsCents"]["emergency"] == 0 and home["processingCents"]["emergency"] == 300_00
+    res = post_event(client, "sandbox_bank", "bank.transfer.settled", {"reference": dep["partnerRef"]})
+    assert res.status_code == 200 and res.json()["result"]["status"] == "settled"
+    assert client.get("/api/protection/savings", headers=fl).json()["pocketsCents"]["emergency"] == 300_00
+    assert post_event(client, "sandbox_bank", "bank.transfer.settled", {"reference": dep["partnerRef"]}).json()["result"]["ignored"]
+    # A pending withdrawal holds its amount: a second one can't spend the same money before the first settles.
+    w = client.post("/api/protection/savings/transfers", headers=fl, json={
+        "pocket": "emergency", "amountCents": 200_00, "direction": "out", "idempotencyKey": key()}).json()
+    assert w["status"] == "processing"
+    assert client.post("/api/protection/savings/transfers", headers=fl, json={
+        "pocket": "emergency", "amountCents": 200_00, "direction": "out", "idempotencyKey": key()}).status_code == 422
+    returned = post_event(client, "sandbox_bank", "bank.transfer.returned", {"reference": w["partnerRef"], "reason": "R01"})
+    assert returned.json()["result"]["status"] == "returned"
+    assert run(client, pledger.balances)[f"savings:held:emergency:{dep['userId']}"] == 300_00
+    # Another bank can't settle this bank's transfers.
+    assert post_event(client, "sandbox_payouts", "bank.transfer.settled", {"reference": w["partnerRef"]}).json()["result"] == {"matched": False}
+
+
+# ------------------------------------------------------------------------------------------- events, export, staff views
+def test_legal_request_updates_come_only_from_that_partner(client):
+    fl = member(client)
+    consent(client, fl, "disclosure:legal_referral", "data_sharing:sandbox_legal")
+    made = client.post("/api/protection/legal/requests", headers=fl, json={
+        "service": "contract_review", "summary": "Client contract has an unlimited liability clause", "idempotencyKey": key()})
+    assert made.status_code == 200, made.text
+    ref = made.json()["reference"]
+    assert post_event(client, "sandbox_bank", "legal.request.updated", {"reference": ref, "status": "completed"}).json()["result"] == {"matched": False}
+    assert post_event(client, "sandbox_legal", "legal.request.updated", {"reference": ref, "status": "scheduled"}).json()["result"]["status"] == "scheduled"
+    post_event(client, "sandbox_legal", "legal.request.updated", {"reference": ref, "status": "made_up"})
+    mine = client.get("/api/protection/legal", headers=fl).json()
+    assert [r["status"] for r in mine["requests"]] == ["scheduled"]
+
+
+def test_insurance_records_survive_account_deletion_for_the_retention_period(client, owner):
+    from app import datarights, db
+    from app.protection import overview
+    fl = setup_member(client)
+    enr = _agency_policy_with_premium(client, fl)
+    client.post("/api/protection/insurance/claims", headers=fl, json={
+        "enrollmentId": enr["id"], "kind": "liability", "incidentDate": enr["effectiveDate"],
+        "description": "A client says my code broke their checkout", "amountCents": 0, "idempotencyKey": key()})
+    user = run(client, db.find_user, "fl@example.com")
+    run(client, datarights.execute_deletion, user)
+    assert run(client, db.find_user, "fl@example.com") is None
+    kept = run(client, overview.export, user["id"])
+    assert [e["id"] for e in kept["insurance"]["enrollments"]] == [enr["id"]]
+    assert kept["insurance"]["premiums"] and kept["consents"]
+    assert kept["insurance"]["claims"][0]["description"] == "A client says my code broke their checkout"
+    admin = ops(client, owner)
+    assert [e["id"] for e in client.get("/api/protection/admin/enrollments?partner=sandbox_carrier", headers=admin).json()] == [enr["id"]]
+
+
+def test_staff_ledger_partner_calls_and_assessment_views(client, owner, monkeypatch):
+    from app.protection import store as pstore
+    from test_protection_funding import apply, ready
+    fl = ready(client, owner, monkeypatch)
+    assert apply(client, fl).status_code == 200
+    from test_compliance_core import staff
+    admin = staff(client, owner, "benefits2@example.com", ["benefits_admin"])
+    journal = client.get("/api/protection/admin/ledger", headers=admin)
+    assert journal.status_code == 200 and isinstance(journal.json(), list)
+    assert client.get("/api/protection/admin/ledger?fund=nope", headers=admin).status_code == 422
+    buyer = setup_member(client, "buyer@example.com")
+    quote(client, buyer)
+    calls = client.get("/api/protection/admin/partner-calls?partner=sandbox_broker", headers=admin).json()
+    assert [c["operation"] for c in calls] == ["quote"] and calls[0]["status"] == "ok" and len(calls[0]["payloadHash"]) == 64
+    assert "answers" not in str(calls[0])                       # a hash of what was sent, never the request itself
+    [assessment] = run(client, pstore.assessments.find, {})
+    view = client.get(f"/api/protection/admin/advances/assessments/{assessment['id']}", headers=admin)
+    assert view.status_code == 200 and view.json()["id"] == assessment["id"]
+    assert client.get("/api/protection/admin/advances/assessments/nope", headers=admin).status_code == 404
+    from app.compliance import audit
+    assert any(e["action"] == "advance.assessment_viewed" for e in run(client, lambda: audit.query(limit=20)))
+    assert client.get(f"/api/protection/admin/advances/assessments/{assessment['id']}", headers=fl).status_code == 403
+
+
+# ------------------------------------------------------------------------------------------------ staff role matrix
+def test_every_admin_route_follows_the_role_matrix(client, owner):
+    """benefits_admin reads and acts; an auditor (protection.view) only reads; a member and other staff get 403."""
+    from app.routers.protection import admin_router
+    from test_compliance_core import staff
+    roles = {"benefits": ops(client, owner), "auditor": staff_viewer(client, owner),
+             "officer": staff(client, owner, "matrix-officer@example.com", ["compliance_officer"]),
+             "member": member(client, "matrix-member@example.com")}
+    checked = 0
+    for route in admin_router.routes:
+        path = route.path.replace("{", "").replace("}", "")         # path parameters become a literal placeholder
+        for method in route.methods - {"HEAD", "OPTIONS"}:
+            reads = method == "GET"
+            for role, headers in roles.items():
+                res = client.request(method, f"/api{path}", headers=headers, json={})
+                allowed = role == "benefits" or (role == "auditor" and reads)
+                assert (res.status_code != 403) == allowed or (role == "benefits" and res.status_code == 403
+                                                              and "production" in res.text), (method, path, role, res.status_code)
+            checked += 1
+    assert checked >= 33

@@ -8,6 +8,7 @@ GET  /overview  /entitlements  /disclosures  /consents  /profile  /score  /score
 POST /consents {kind, version}          DELETE /consents/{kind}           PUT /profile          POST /alerts/{id}/read
 Insurance   GET /insurance/products?category=   POST /insurance/quotes   POST /insurance/enrollments
             GET /insurance/records   POST /insurance/enrollments/{id}/refresh|cancel|premiums   POST /insurance/claims
+            POST /insurance/claims/{id}/documents (claims also take `documents` at filing; stored encrypted)
             GET /insurance/documents/{id}        GET /sponsored          POST /sponsored/{id}/opt-in
 Advances    GET /advances   POST /advances/quote   POST /advances   POST /advances/{id}/withdraw|accept|decline
             POST /advances/agreements/{id}/repay|extend
@@ -18,6 +19,11 @@ Cyber       GET /cyber   POST /cyber/incidents   PATCH /cyber/incidents/{id}   P
 Retirement  GET /retirement   POST /retirement/links   DELETE /retirement/links/{id}
 Staff (/api/protection/admin, protection.view to read, protection.manage to act; money decisions go through
 /api/compliance/approvals with the separation-of-duties rules there)
+            GET /dashboard /reconcile /ledger /partner-calls /liquidity /advances/assessments/{id} (audited)
+            GET|POST /products   PATCH /products/{id}      GET /enrollments?status&partner&email&kind
+            POST /enrollments/{id}/status {status, reason, providerRef?, effectiveDate?, expiresOn?} (manual_admin)
+            GET /claims?status&partner&email   GET /claims/{id} (decrypted, audited)   POST /commissions (manual entry)
+            POST /statements {partner, period, format: csv|jsonl, content, replace?}   GET /statements  /statements/{id}
 Free safety tools (/api/safety-tools, any signed-in account, every plan, independent of the gate)
 Journey (/api/journey/verification, /api/journey/credit): what the inline verification and Project Credit components
 show inside other pages. Status only, never identity details.
@@ -61,7 +67,7 @@ ERRORS = (InsuranceError, FundingError, AssistanceError, SavingsError, LegalErro
 DENIED = "The Protection & Benefits Center isn't open to your account yet."
 PRESERVE = {"rules", "pocketsCents", "benefits", "tiers", "kinds", "sources", "funds", "fundCatalog", "perYear",
             "readiness", "limits", "integrity", "counts", "agreements", "excluded", "summary", "limitBasis", "context",
-            "totalsCents"}
+            "totalsCents", "processingCents"}
 
 
 def gate(request: Request, user: dict = Depends(current_user)) -> dict:
@@ -705,6 +711,8 @@ async def admin_assessment(assessment_id: str, staff: dict = Depends(VIEW)):
     row = await funding.assessment_for_reviewer(assessment_id[:64])
     if row is None:
         return JSONResponse(status_code=404, content={"detail": "Assessment not found."})
+    from ..compliance import audit
+    await audit.record(actor_of(staff), "advance.assessment_viewed", "funding_assessment", row["id"], user_id=row.get("user_id"))
     return out(row)
 
 

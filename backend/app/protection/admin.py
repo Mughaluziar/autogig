@@ -117,6 +117,9 @@ async def reconcile() -> dict:
     for a in await store.assistance_applications.find({"status": "paid"}, limit=10_000):
         if not a.get("payout_reference"):
             add("grant_without_payout", a["id"], "Grant marked paid without a payout reference.", "high")
+    for t in await store.savings_transfers.find({"status": "processing"}, limit=10_000):
+        if records.aware(t["created_at"]) < now - timedelta(days=5):
+            add("savings_transfer_processing", t["id"], "The bank hasn't settled or returned this transfer in 5 days.")
     for t in await store.savings_transfers.find({"status": "settled"}, limit=10_000):
         if not await ledger.find_by_idem(f"savings:{t['id']}"):
             add("savings_not_in_ledger", t["id"], "Settled savings transfer missing from the ledger.", "high")

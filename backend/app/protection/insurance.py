@@ -728,6 +728,76 @@ async def apply_claim_update(claim: dict, *, status: str, decision: str = "", in
     return out
 
 
+# ------------------------------------------------------------------------------------------- notices (scheduled pass)
+PREMIUM_NOTICE_DAYS = 3
+
+
+async def _alert_once(user_id: str, dedupe: str, kind: str, severity: str, title: str, body: str) -> bool:
+    from .store import alerts
+    try:
+        await alerts.insert({"user_id": user_id, "dedupe": dedupe, "kind": kind, "severity": severity, "title": title,
+                             "body": body, "read": False})
+    except records.Conflict:
+        return False
+    await _tell(user_id, title, body, "warning" if severity == "high" else "info")
+    return True
+
+
+async def renewal_notices(on: date | None = None) -> dict:
+    """Tell a member once, RENEWAL_NOTICE_DAYS before their policy's renewal date. Whether it renews, and on what terms,
+    is the insurer's: the notice never says the cover continues."""
+    on = on or today()
+    sent = 0
+    for enr in await enrollments.find({"status": "active"}, limit=5000):
+        renewal = _day(enr.get("renewal_date") or enr.get("expires_on"))
+        if renewal is None or not on <= renewal <= on + timedelta(days=RENEWAL_NOTICE_DAYS):
+            continue
+        if enr.get("renewal_noticed") == renewal.isoformat():
+            continue
+        body = (f"{enr['product_name']} from {enr['partner_name']} is due to renew on {renewal:%b %d, %Y}. The insurer "
+                "decides the renewal and its terms; you'll see it here once the insurer confirms. To stop it, cancel "
+                "before that date.")
+        if await _alert_once(enr["user_id"], f"renewal:{enr['id']}:{renewal.isoformat()}", "renewal", "medium",
+                             "Policy renewal coming up", body):
+            sent += 1
+        await _save(enrollments, enr, {"renewal_noticed": renewal.isoformat()})
+    return {"renewalNotices": sent}
+
+
+def _premium_due(enr: dict, period: str) -> date:
+    """An agency-billed premium for `period` is due on the policy's monthly anniversary day (capped at the 28th)."""
+    effective = _day(enr.get("effective_date")) or today()
+    year, month = map(int, period.split("-"))
+    return date(year, month, min(effective.day, 28))
+
+
+async def premium_reminders(on: date | None = None) -> dict:
+    """Agency-billed policies (AutoGig collects the premium for the carrier): one reminder before this month's premium
+    is due and one when it is overdue. What happens after that (grace period, lapse) is the insurer's rule."""
+    on = on or today()
+    period = f"{on.year:04d}-{on.month:02d}"
+    counts = {"premiumDue": 0, "premiumOverdue": 0}
+    for enr in await enrollments.find({"status": "active", "premium_collection": "agency_bill"}, limit=5000):
+        if not coverage_state(enr, on)["covered"] or str(enr.get("effective_date") or "")[:7] > period:
+            continue
+        if await premiums.find_one({"enrollment_id": enr["id"], "period": period}):
+            continue
+        due = _premium_due(enr, period)
+        amount = f"${int(enr['premium_cents']) / 100:,.2f}"
+        if due - timedelta(days=PREMIUM_NOTICE_DAYS) <= on <= due:
+            if await _alert_once(enr["user_id"], f"premium_due:{enr['id']}:{period}", "premium_due", "medium",
+                                 "Premium due soon", f"{amount} for {enr['product_name']} ({period}) is due on "
+                                 f"{due:%b %d}. Pay it in Protection & Benefits."):
+                counts["premiumDue"] += 1
+        elif on > due:
+            if await _alert_once(enr["user_id"], f"premium_overdue:{enr['id']}:{period}", "premium_overdue", "high",
+                                 "Premium overdue", f"{amount} for {enr['product_name']} ({period}) was due on "
+                                 f"{due:%b %d}. {enr['partner_name']}'s terms decide any grace period and when an unpaid "
+                                 "policy lapses."):
+                counts["premiumOverdue"] += 1
+    return counts
+
+
 # --------------------------------------------------------------------------------------------------------- views
 async def member_records(user_id: str) -> dict:
     enrs = await enrollments.find({"user_id": user_id}, limit=200)
