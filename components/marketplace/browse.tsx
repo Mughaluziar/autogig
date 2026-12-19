@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { VerifyButton } from "@/components/verification/verification-wizard";
 import Link from "next/link";
 import {
   ArrowRight, BadgeCheck, Clock, Layers, Plus, Rocket, Search, ShieldCheck, TrendingUp, Users, Wallet,
@@ -131,7 +132,14 @@ export function MarketplaceBrowse({ base, canRaise, verifyHref, poolHref }: {
                 <div className="rounded-lg bg-muted/60 p-3 text-xs">
                   <p className="mb-1 font-semibold">Before you can invest</p>
                   <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">{o.investorReasons.map((r) => <li key={r}>{r}</li>)}</ul>
-                  <Link href={verifyHref} className="mt-2 inline-block font-medium text-primary hover:underline">Verify as an investor →</Link>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                    {o.investorReasons.some((r) => /identity/i.test(r)) && (
+                      <VerifyButton steps={["identity"]} onClose={overview.refresh} reason="Verify your identity to invest in the marketplace.">Verify identity</VerifyButton>
+                    )}
+                    {o.investorReasons.some((r) => !/identity/i.test(r)) && (
+                      <Link href={verifyHref} className="font-medium text-primary hover:underline">Investor attestation →</Link>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <p className="flex items-center gap-1.5 text-xs text-success"><BadgeCheck className="size-4" /> Verified to invest</p>

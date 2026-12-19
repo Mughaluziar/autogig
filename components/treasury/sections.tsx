@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Stat } from "@/components/credit/common";
+import { StatGroup } from "@/components/shared/stat-card";
 import { API_URL } from "@/lib/api";
 import { usd } from "@/lib/capital";
 import { amount, ratio, type BalanceGroup, type Check, type TreasuryOverview } from "@/lib/treasury";
@@ -87,7 +88,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section aria-labelledby={id}>
       <h2 id={id} className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+      <StatGroup>{children}</StatGroup>
     </section>
   );
 }
@@ -153,14 +154,14 @@ export function KeyFigures({ kpis }: { kpis: TreasuryOverview["kpis"] }) {
   );
 }
 
-function GroupCard({ g }: { g: BalanceGroup }) {
+function GroupRows({ g }: { g: BalanceGroup }) {
   return (
-    <div className="rounded-lg border p-3">
+    <li className="p-3 sm:p-4">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="min-w-0 text-sm font-semibold">
           {g.label}{g.unit !== "USD" && <Badge variant="secondary" className="ml-2 align-middle">{g.unit}</Badge>}
         </h3>
-        <span className="shrink-0 text-sm tabular-nums">{amount(g.total, g.unit)}</span>
+        <span className="shrink-0 text-sm font-semibold tabular-nums">{amount(g.total, g.unit)}</span>
       </div>
       <dl className="mt-2 space-y-1 text-xs">
         {g.accounts.map((a) => (
@@ -176,7 +177,7 @@ function GroupCard({ g }: { g: BalanceGroup }) {
           </div>
         )}
       </dl>
-    </div>
+    </li>
   );
 }
 
@@ -192,9 +193,9 @@ export function BalanceGroups({ groups }: { groups: BalanceGroup[] }) {
       </CardHeader>
       <CardContent>
         {groups.length === 0 ? <p className="text-sm text-muted-foreground">The ledger has no entries yet.</p> : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {groups.map((g) => <GroupCard key={`${g.key}:${g.unit}`} g={g} />)}
-          </div>
+          <ul className="divide-y overflow-hidden rounded-xl border">
+            {groups.map((g) => <GroupRows key={`${g.key}:${g.unit}`} g={g} />)}
+          </ul>
         )}
       </CardContent>
     </Card>

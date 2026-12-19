@@ -1,10 +1,10 @@
 "use client";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Stat } from "@/components/credit/common";
 import { usd } from "@/lib/capital";
 import {
   BASE, POCKETS, POCKET_LABEL, bpsToPercentInput, day, parseBps, parseCents, useProtectionGet,
@@ -28,10 +28,10 @@ export function SavingsSection() {
           </Note>
           {!s.linked ? <LinkCard /> : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {POCKETS.map((p) => <Stat key={p} label={`${POCKET_LABEL[p]} pocket`} value={usd(s.pocketsCents[p] ?? 0)} hint="Held by the bank partner." />)}
-                <Stat label="All your pockets" value={usd(s.totalCents)} hint="Your money, at the bank partner." />
-              </div>
+              <SummaryBar items={[
+                { label: "All your pockets", value: usd(s.totalCents), hint: "Your money, at the bank partner.", tag: "Demo" },
+                ...POCKETS.map((p) => ({ label: `${POCKET_LABEL[p]} pocket`, value: usd(s.pocketsCents[p] ?? 0), hint: "Held by the bank partner.", tag: "Demo" })),
+              ]} />
               <RulesPanel key={JSON.stringify(s.rules) + String(s.paused)} savings={s} />
               <MovePanel savings={s} />
               <TransfersPanel transfers={s.transfers} />

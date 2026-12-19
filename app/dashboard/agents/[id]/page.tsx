@@ -14,9 +14,11 @@ import {
   KIND_META, SCHEDULE_LABEL, agentHealth, blockedReason, successRate, sumMetric, type FleetAgent,
 } from "@/lib/fleet";
 import { scheduleNote, useFleet } from "@/components/agents/fleet-provider";
+import { useFleetRoutes } from "@/components/agents/fleet-routes";
 import { AgentFields, sectionsFor, type FormSection } from "@/components/agents/agent-form";
-import { AgentAvatar, AutonomyPicker, HealthPill, KindTag, RunRow, StatTile, StepList } from "@/components/agents/agent-bits";
+import { AgentAvatar, AutonomyPicker, HealthPill, KindTag, RunRow, StepList } from "@/components/agents/agent-bits";
 import { ApprovalCard } from "@/components/agents/approval-card";
+import { SummaryBar } from "@/components/shared/summary-bar";
 
 const SECTION_LABEL: Record<FormSection, string> = { basics: "Configure", targeting: "Targeting", prompt: "Prompt & rules" };
 const WEEK = 7 * 86_400_000;
@@ -33,6 +35,7 @@ function AgentDetail() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const router = useRouter();
+  const routes = useFleetRoutes();
   const { toast } = useToast();
   const { fleet, ready, live, startRun, setAgentState, updateAgent, duplicateAgent, removeAgent } = useFleet();
   const agent = fleet.agents.find((a) => a.id === id);
@@ -54,7 +57,7 @@ function AgentDetail() {
     return (
       <div className="panel py-16 text-center">
         <p className="text-muted-foreground">This agent doesn&apos;t exist anymore.</p>
-        <Button variant="outline" className="mt-4" asChild><Link href="/dashboard/agents"><ArrowLeft /> Back to the fleet</Link></Button>
+        <Button variant="outline" className="mt-4" asChild><Link href={routes.base}><ArrowLeft /> Back to the fleet</Link></Button>
       </div>
     );
   }
@@ -91,15 +94,15 @@ function AgentDetail() {
   return (
     <>
       <Button variant="ghost" size="sm" className="-ml-2 mb-3" asChild>
-        <Link href="/dashboard/agents"><ArrowLeft /> Fleet</Link>
+        <Link href={routes.base}><ArrowLeft /> Fleet</Link>
       </Button>
 
-      <section className="panel p-4 sm:p-5">
-        <div className="flex flex-wrap items-start gap-4">
+      <section className="panel aurora relative overflow-hidden rounded-3xl p-5 sm:p-6" data-testid="section-hero">
+        <div className="relative z-10 flex flex-wrap items-start gap-4">
           <AgentAvatar kind={agent.kind} health={health} size="lg" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{agent.name}</h1>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{agent.name}</h1>
               <HealthPill health={health} />
               <KindTag kind={agent.kind} />
             </div>
@@ -119,11 +122,11 @@ function AgentDetail() {
         </div>
       </section>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Runs (7d)" value={week.length} sub={agent.lastRunAt ? `last ${formatRelative(agent.lastRunAt)}` : "never run"} />
-        <StatTile label="Success" value={rate == null ? "—" : `${rate}%`} sub={`${week.filter((r) => r.status === "error").length} failed`} tone={rate != null && rate < 70 ? "warning" : "success"} />
-        {kindStats.map((s) => <StatTile key={s.label} label={s.label} value={s.value} />)}
-      </div>
+      <SummaryBar className="mt-4" items={[
+        { label: "Runs (7d)", value: String(week.length), hint: agent.lastRunAt ? `last ${formatRelative(agent.lastRunAt)}` : "never run" },
+        { label: "Success", value: rate == null ? "—" : `${rate}%`, hint: `${week.filter((r) => r.status === "error").length} failed`, tone: rate == null ? "default" : rate < 70 ? "warning" : "success" },
+        ...kindStats.map((k) => ({ label: k.label, value: String(k.value) })),
+      ]} />
 
       <Tabs value={tab} onValueChange={setTab} className="mt-5">
         <TabsList>
@@ -150,7 +153,7 @@ function AgentDetail() {
                 <section className="space-y-3">
                   <h2 className="font-semibold">Waiting on you ({pending.length})</h2>
                   {pending.slice(0, 3).map((a) => <ApprovalCard key={a.id} approval={a} compact />)}
-                  {pending.length > 3 && <Button variant="outline" className="w-full" asChild><Link href="/dashboard/agents/approvals">See all</Link></Button>}
+                  {pending.length > 3 && <Button variant="outline" className="w-full" asChild><Link href={routes.approvals}>See all</Link></Button>}
                 </section>
               )}
               <section className="space-y-2">
@@ -174,7 +177,7 @@ function AgentDetail() {
                 <h2 className="font-semibold">Manage</h2>
                 <Button variant="outline" className="w-full justify-start" onClick={() => {
                   const copy = duplicateAgent(agent.id);
-                  if (copy) { toast({ title: "Duplicated", description: "The copy starts paused.", variant: "success" }); router.push(`/dashboard/agents/${copy.id}`); }
+                  if (copy) { toast({ title: "Duplicated", description: "The copy starts paused.", variant: "success" }); router.push(routes.agent(copy.id)); }
                 }}><Copy /> Duplicate</Button>
                 <Button variant="outline" className="w-full justify-start border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setConfirmDelete(true)}><Trash2 /> Delete agent</Button>
               </section>
@@ -204,7 +207,7 @@ function AgentDetail() {
             <AutonomyPicker value={agent.autonomy} onChange={(autonomy) => updateAgent(agent.id, { autonomy })} />
             <ul className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
               <li>• Outward-facing work (proposals, replies, follow-ups) always waits for your OK, at every level.</li>
-              <li>• Guardrails (daily cap, quiet hours, kill switch) apply on top. <Link href="/dashboard/agents/guardrails" className="text-primary hover:underline">Edit guardrails</Link></li>
+              <li>• Guardrails (daily cap, quiet hours, kill switch) apply on top. <Link href={routes.guardrails} className="text-primary hover:underline">Edit guardrails</Link></li>
             </ul>
           </section>
         </TabsContent>
@@ -222,7 +225,7 @@ function AgentDetail() {
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => setConfirmDelete(false)}>Cancel</Button>
-          <Button variant="destructive" onClick={() => { removeAgent(agent.id); toast({ title: `${agent.name} deleted` }); router.push("/dashboard/agents"); }}>
+          <Button variant="destructive" onClick={() => { removeAgent(agent.id); toast({ title: `${agent.name} deleted` }); router.push(routes.base); }}>
             <Trash2 /> Delete
           </Button>
         </DialogFooter>

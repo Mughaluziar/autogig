@@ -233,11 +233,11 @@ export default function MoneyOverviewPage() {
       {/* ---------- Related financial records ---------- */}
       <section aria-labelledby="grow-cash">
         <p id="grow-cash" className="mb-3 text-sm font-semibold">More in your financial workspace</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           <GrowCard href="/dashboard/money/invoices" icon={FileText} title="Invoices" body="Review invoices and the payments you recorded for them." />
           <GrowCard href="/dashboard/banking" icon={Landmark} title="Banking demo" body="Explore simulated banking records. Real transfers are unavailable." />
           <GrowCard href="/dashboard/insurance" icon={ShieldCheck} title="Insurance" body="See the current availability and coverage status." />
-        </div>
+        </ul>
       </section>
 
       {L.invoices.length > 0 && sent.every((i) => i.status === "Paid") && (
@@ -267,12 +267,15 @@ function MiniStat({ label, value, tone }: { label: string; value: string; tone?:
 
 function GrowCard({ href, icon: Icon, title, body }: { href: string; icon: any; title: string; body: string }) {
   return (
-    <Link href={href} className="group flex items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-primary/5">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white"><Icon className="size-5" /></span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1 text-sm font-semibold">{title}<ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{body}</span>
-      </span>
-    </Link>
+    <li>
+      <Link href={href} className="group flex items-center gap-3 p-3.5 transition-colors hover:bg-accent/40">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold group-hover:text-primary">{title}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{body}</span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+      </Link>
+    </li>
   );
 }

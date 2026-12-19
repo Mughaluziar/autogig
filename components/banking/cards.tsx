@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { VerifyButton } from "@/components/verification/verification-wizard";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Gift, Loader2, Lock, Snowflake, Sparkles, Undo2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +92,7 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-6 w-9 rounded-md bg-amber-200 opacity-90" />
+          <div className="h-6 w-9 rounded-md bg-gradient-to-br from-warning/90 to-warning/50" aria-hidden="true" />
           {card?.status === "frozen" && <span className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold"><Snowflake className="size-3" /> Frozen</span>}
         </div>
         <div>
@@ -176,7 +177,7 @@ function DebitCardManager({ base }: { base: string }) {
             {busy === "issue" && <Loader2 className="animate-spin" />} <CreditCard /> Get a virtual debit card
           </Button>
           {needsVerification && (
-            <p className="mt-2 text-xs text-muted-foreground">Cards need verified identity: <Link href="/dashboard/capital" className="font-medium text-primary hover:underline">verify in Capital</Link>.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Cards need verified identity: <VerifyButton reason="Cards need verified identity." onClose={refresh}>verify now</VerifyButton>.</p>
           )}
         </div>
       </section>

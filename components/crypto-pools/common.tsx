@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { SectionHero } from "@/components/shared/section-hero";
 import { AlertTriangle, Check, Copy, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { NeedsBackend } from "@/components/marketplace/common";
@@ -26,17 +27,13 @@ export function PoolsFrame({ title, description, actions, children }: {
 }) {
   return (
     <div className="min-w-0">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-sky-500" />
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            {title}
-            <Badge variant="warning" className="text-[11px]">Simulated</Badge>
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>
-        </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-      </div>
+      <SectionHero
+        className="mb-5"
+        eyebrow="Crypto pools"
+        title={<span className="inline-flex flex-wrap items-center gap-2">{title}<Badge variant="warning" className="text-[11px]">Simulated</Badge></span>}
+        description={description}
+        actions={actions}
+      />
       <PoolsNote />
       {API_URL ? children : <NeedsBackend what="Crypto pools" />}
     </div>

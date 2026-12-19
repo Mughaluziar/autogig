@@ -17,6 +17,7 @@ import { apiCall, apiGet, apiUrl } from "@/lib/api";
 import { newIdempotencyKey, pct, toCents, usd } from "@/lib/capital";
 import { AGREEMENT_LABELS, APP_LABELS, DOC_ACCEPT, MAX_DOCS, MAX_DOC_BYTES, documentUrl, fileToBase64, useCredit, type CreditAgreement, type CreditApplication, type CreditOverview } from "@/lib/credit";
 import { Gate, SimNotice, Stat, dateOnly } from "@/components/credit/common";
+import { FUNDING_STEPS, VerificationWizard, VerifyButton } from "@/components/verification/verification-wizard";
 
 type Detail = { detail?: string };
 const message = (res: { data?: unknown } | null) => (res?.data as Detail | undefined)?.detail || "Can't reach the server.";
@@ -28,7 +29,8 @@ async function uploadDocument(applicationId: string, file: File) {
   });
 }
 
-export function CreditBorrower({ verifyHref }: { verifyHref: string }) {
+/** The borrower's credit workspace. Verification opens in place (VerificationWizard), never on another page. */
+export function CreditBorrower() {
   const { overview, applications, agreements, loaded, denied, failed, refresh } = useCredit({ borrower: true });
   return (
     <Gate loaded={loaded} denied={denied} failed={failed} retry={refresh}>
@@ -40,7 +42,7 @@ export function CreditBorrower({ verifyHref }: { verifyHref: string }) {
             <Stat label="Active agreements" value={agreements.filter((a) => a.status === "active" || a.status === "late").length} />
             <Stat label="Still owed (simulated)" value={usd(agreements.filter((a) => a.status === "active" || a.status === "late").reduce((s, a) => s + a.openCents, 0))} />
           </StatGroup>
-          <ApplyCard overview={overview} applications={applications} agreements={agreements} verifyHref={verifyHref} onDone={refresh} />
+          <ApplyCard overview={overview} applications={applications} agreements={agreements} onDone={refresh} />
           <ApplicationList apps={applications} onChanged={refresh} />
           <AgreementList agreements={agreements} onChanged={refresh} />
         </div>
@@ -49,8 +51,8 @@ export function CreditBorrower({ verifyHref }: { verifyHref: string }) {
   );
 }
 
-function ApplyCard({ overview, applications, agreements, verifyHref, onDone, contractId, embedded, onVerify }: {
-  overview: CreditOverview; applications: CreditApplication[]; agreements: CreditAgreement[]; verifyHref: string; onDone: () => void;
+function ApplyCard({ overview, applications, agreements, onDone, contractId, embedded, onVerify }: {
+  overview: CreditOverview; applications: CreditApplication[]; agreements: CreditAgreement[]; onDone: () => void;
   /** Contract chosen by the surrounding workflow (the page falls back to "?contract="). The server still checks it. */
   contractId?: string; embedded?: boolean; onVerify?: () => void;
 }) {
@@ -118,9 +120,10 @@ function ApplyCard({ overview, applications, agreements, verifyHref, onDone, con
       <CardContent className={embedded ? "px-0 pb-0" : undefined}>
         {eligibility.reasons.length > 0 ? (
           <div role="status" className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
-            {(onVerify ? eligibility.reasons.map((r) => (/open Capital/i.test(r) ? "Verify your identity first to unlock project credit." : r)) : eligibility.reasons).map((r) => <p key={r}>{r}</p>)}
+            {eligibility.reasons.map((r) => (/open Capital/i.test(r) ? "Verify your identity first to unlock project credit." : r)).map((r) => <p key={r}>{r}</p>)}
             {onVerify ? <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={onVerify}>Verify now</button>
-              : <Link className="font-medium text-primary underline-offset-4 hover:underline" href={verifyHref}>Open verification</Link>}
+              : <VerifyButton steps={FUNDING_STEPS} reason="Verify once to unlock project credit and larger limits." onClose={onDone}
+                  className="font-medium text-primary underline-offset-4 hover:underline">Verify now</VerifyButton>}
           </div>
         ) : open ? (
           <p className="text-sm text-muted-foreground">You already have an open application or an unpaid agreement. Finish it before applying again.</p>
@@ -412,15 +415,22 @@ function RepayDialog({ agreement, onClose, onDone }: { agreement: CreditAgreemen
  */
 export function CreditApplyDialog({ open, onClose, contractId, onVerify }: { open: boolean; onClose: () => void; contractId?: string; onVerify?: () => void }) {
   const { overview, applications, agreements, loaded, denied, failed, refresh } = useCredit({ borrower: true });
+  // Without a caller-supplied verification step, this dialog hands over to the wizard itself (one dialog at a time).
+  const [verifying, setVerifying] = React.useState(false);
+  const verify = onVerify ?? (() => setVerifying(true));
   return (
+    <>
+    <VerificationWizard open={verifying} onClose={() => { setVerifying(false); refresh(); }} steps={FUNDING_STEPS}
+      reason="Verify once to unlock project credit and larger limits." />
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       {!loaded ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
         : denied || failed || !overview ? <p className="py-6 text-center text-sm text-muted-foreground">Project credit isn&apos;t available for this account right now.</p>
         : <>
-            <ApplyCard embedded overview={overview} applications={applications} agreements={agreements} verifyHref="/dashboard/capital"
-              contractId={contractId} onVerify={onVerify ? () => { onClose(); onVerify(); } : undefined} onDone={() => { refresh(); onClose(); }} />
+            <ApplyCard embedded overview={overview} applications={applications} agreements={agreements}
+              contractId={contractId} onVerify={() => { onClose(); verify(); }} onDone={() => { refresh(); onClose(); }} />
             <p className="mt-3 text-xs text-muted-foreground">Simulated: offers are examples reviewed by hand and repayments are records in a demo ledger.</p>
           </>}
     </Dialog>
+    </>
   );
 }

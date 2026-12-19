@@ -11,6 +11,7 @@ import { shortDate } from "@/lib/marketplace";
 import { cn } from "@/lib/utils";
 import { Figure, Frame, Loading, StatusPill } from "@/components/marketplace/common";
 import { bankingLinks } from "./links";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import { CardCountdown } from "./cards";
 
 export const TRANSFER_ICON: Record<Transfer["kind"], typeof Wallet> = {
@@ -78,17 +79,14 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
             </div>
           </section>
 
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Link href={marketBase === "" ? "#" : `${marketBase}/portfolio`} className="panel p-4 transition-colors hover:border-primary/50">
-              <Figure label="Invested in raises" value={usd(data.marketplace.investedCents)} hint={`${usd(data.marketplace.distributedCents)} received`} />
-            </Link>
-            <div className="panel p-4"><Figure label="Early-payment pool" value={usd(data.pool.valueCents)} /></div>
-            <div className="panel p-4"><Figure label="In escrow" value={usd(data.marketplace.escrowCents)} hint="Waiting for raises to close" /></div>
-            <Link href={`${base}/accounts`} className="panel p-4 transition-colors hover:border-primary/50">
-              <Figure label="Linked banks" value={String(data.accounts.length)}
-                hint={data.accounts.filter((a) => a.status === "pending").length ? "Verification pending" : data.accounts.length ? "All verified" : "Link one to add money"} />
-            </Link>
-          </section>
+          <SummaryBar items={[
+            { label: "Invested in raises", value: usd(data.marketplace.investedCents), hint: `${usd(data.marketplace.distributedCents)} received`,
+              href: marketBase ? `${marketBase}/portfolio` : undefined },
+            { label: "Early-payment pool", value: usd(data.pool.valueCents) },
+            { label: "In escrow", value: usd(data.marketplace.escrowCents), hint: "Waiting for raises to close" },
+            { label: "Linked banks", value: String(data.accounts.length), href: `${base}/accounts`,
+              hint: data.accounts.filter((a) => a.status === "pending").length ? "Verification pending" : data.accounts.length ? "All verified" : "Link one to add money" },
+          ]} />
 
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <section className="panel min-w-0 p-0">
@@ -140,10 +138,12 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
                   </Link>
                 </>
               )}
-              <Link href={marketBase || "#"} className="panel block p-5 transition-colors hover:border-primary/50">
-                <p className="flex items-center gap-2 font-semibold"><TrendingUp className="size-4 text-primary" /> Put your balance to work</p>
-                <p className="mt-1 text-xs text-muted-foreground">Back verified freelancers and agencies, or the whole platform through the Index.</p>
-              </Link>
+              {marketBase && (
+                <Link href={marketBase} className="panel block p-5 transition-colors hover:border-primary/50">
+                  <p className="flex items-center gap-2 font-semibold"><TrendingUp className="size-4 text-primary" /> Put your balance to work</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Back verified freelancers and agencies, or the whole platform through the Index.</p>
+                </Link>
+              )}
               <div className="flex items-start gap-2 rounded-xl border bg-card/50 p-4 text-xs text-muted-foreground">
                 <Landmark className="mt-0.5 size-4 shrink-0 text-primary" />
                 We keep only your routing number and the last four digits of your account number. Link only accounts in your

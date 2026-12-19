@@ -8,7 +8,9 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { successRate, sumMetric, type FleetRun } from "@/lib/fleet";
 import { useFleet } from "@/components/agents/fleet-provider";
-import { RunRow, StatTile } from "@/components/agents/agent-bits";
+import { SectionHero } from "@/components/shared/section-hero";
+import { SummaryBar } from "@/components/shared/summary-bar";
+import { RunRow } from "@/components/agents/agent-bits";
 
 const STATUSES = ["all", "success", "error", "skipped", "running"] as const;
 const PERIODS = { day: 86_400_000, week: 7 * 86_400_000, all: Infinity } as const;
@@ -60,21 +62,20 @@ function Runs() {
 
   return (
     <>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
-          <h1 className="text-xl font-semibold tracking-tight">Runs</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Every run, step by step. The latest {fleet.runs.length} are kept.</p>
-        </div>
-        <Button variant="outline" onClick={exportCsv} disabled={!runs.length}><Download /> Export CSV</Button>
-      </div>
+      <SectionHero
+        className="mb-5"
+        eyebrow="Agent Fleet"
+        title="Runs"
+        description={`Every run, step by step. The latest ${fleet.runs.length} are kept.`}
+        actions={<Button variant="outline" onClick={exportCsv} disabled={!runs.length}><Download /> Export CSV</Button>}
+      />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Runs" value={real.length} sub={period === "all" ? "kept history" : period === "day" ? "last 24 hours" : "last 7 days"} />
-        <StatTile label="Success rate" value={rate == null ? "—" : `${rate}%`} sub={`${real.filter((r) => r.status === "error").length} failed`} tone={rate != null && rate < 70 ? "warning" : "success"} />
-        <StatTile label="Matches found" value={sumMetric(real, "matches")} sub={`${sumMetric(real, "scanned")} listings scanned`} />
-        <StatTile label="Drafts written" value={sumMetric(real, "drafted") + sumMetric(real, "followUps")} sub="proposals, replies, follow-ups" tone="primary" />
-      </div>
+      <SummaryBar className="mb-4" items={[
+        { label: "Runs", value: String(real.length), hint: period === "all" ? "kept history" : period === "day" ? "last 24 hours" : "last 7 days" },
+        { label: "Success rate", value: rate == null ? "—" : `${rate}%`, hint: `${real.filter((r) => r.status === "error").length} failed`, tone: rate == null ? "default" : rate < 70 ? "warning" : "success" },
+        { label: "Matches found", value: String(sumMetric(real, "matches")), hint: `${sumMetric(real, "scanned")} listings scanned` },
+        { label: "Drafts written", value: String(sumMetric(real, "drafted") + sumMetric(real, "followUps")), hint: "proposals, replies, follow-ups" },
+      ]} />
 
       <div className="panel mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_150px_150px_auto]">
         <div className="relative">

@@ -16,6 +16,7 @@ import {
 import { applyOutcome, executeRun, type FleetDeps } from "@/lib/fleet-engine";
 import { COPILOT_HELP, parseCommand, type CopilotAction } from "@/lib/fleet-copilot";
 import { sampleScan } from "@/lib/fleet-samples";
+import { isFleetPath } from "./fleet-routes";
 
 export const HAS_BACKEND = !DEMO_MODE && !!API_URL;
 const TICK_MS = 20_000;
@@ -226,7 +227,7 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
   const loaded = React.useRef(false);
   // Only while Agent Fleet is actually open. Recording a visit changes the saved workspace, so doing it on
   // every dashboard page load made each new tab invalidate the other tabs' copies of the workspace.
-  const onFleetPage = usePathname().startsWith("/dashboard/agents");
+  const onFleetPage = isFleetPath(usePathname());
   React.useEffect(() => {
     if (!ready || loaded.current || !onFleetPage) return;
     loaded.current = true;
@@ -514,7 +515,7 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
   }, [oldReady]);
 
   React.useEffect(() => {
-    if (!ready || visited.current || !pathname.startsWith("/dashboard/agents") && !pathname.startsWith("/freelancer/agents")) return;
+    if (!ready || visited.current || !isFleetPath(pathname)) return;
     visited.current = true;
     void apiCall<{ prevVisitAt: string }>("/api/fleet/visit", {}).then((res) => {
       if (res && res.status < 400) setPrevVisitAt(res.data.prevVisitAt);
