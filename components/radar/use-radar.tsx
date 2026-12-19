@@ -322,7 +322,7 @@ function useRadarPrefs(owner: string) {
 // ----------------------------------------------------- pipeline import ----
 
 const IMPORT_CHUNK = 500;
-/** Owners whose browser pipeline was already sent this page load, so several `usePipeline` users import once. */
+/** Owners whose browser pipeline was already tried this page load, so several `usePipeline` users import once. */
 const pipelineImports = new Set<string>();
 
 /**
@@ -342,7 +342,7 @@ function usePipelineImport(owner: string, onImported: () => void) {
       for (let i = 0; i < rows.length; i += IMPORT_CHUNK) {
         const res = await apiCall<{ imported?: number }>("/api/bids/import", { applications: rows.slice(i, i + IMPORT_CHUNK) });
         // Keep the rows in the browser if the server didn't take them; the next page load tries again.
-        if (!res || res.status >= 400) { pipelineImports.delete(owner); return; }
+        if (!res || res.status >= 400) return;
         imported += res.data.imported ?? 0;
       }
       clear("radarApplications");

@@ -9,6 +9,7 @@ import { SectionHero } from "@/components/shared/section-hero";
 import { SummaryBar } from "@/components/shared/summary-bar";
 import { AccountsNav } from "@/components/dashboard/accounts-nav";
 import { DisconnectNangoDialog } from "@/components/dashboard/connection-health";
+import { useProfileImport } from "@/lib/profile-import";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -93,6 +94,8 @@ export default function AccountsPage() {
   const [nangoConnections, setNangoConnections] = React.useState<Record<string, { connectionId: string; connectedAt?: string }>>({});
   const [nangoLoading, setNangoLoading] = React.useState<string | null>(null);
   const [nangoDisconnect, setNangoDisconnect] = React.useState<string | null>(null);
+  // Marketplace profiles kept in this browser move to the server once (docs/marketplace-accounts.md).
+  useProfileImport();
 
   React.useEffect(() => {
     let active = true;
