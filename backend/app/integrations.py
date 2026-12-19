@@ -374,6 +374,58 @@ async def save_nango_connection(body: NangoConnectionBody, user: dict = Depends(
             "connectionId": body.connection_id}
 
 
+@router.delete("/nango/{integration_id}")
+async def delete_nango_connection(integration_id: str, user: dict = Depends(current_user)):
+    """Disconnect a Nango integration: delete the connection at Nango (when Nango is configured) and always forget it
+    here. Order accounts that polled through the same connection are marked as needing a reconnect.
+
+    `remote` says what happened at Nango: deleted, already_gone, failed (removed here anyway; delete it in the Nango
+    dashboard), or skipped (Nango isn't configured in this environment)."""
+    from .orders import service as order_service, store as order_store
+
+    settings = get_settings()
+    values = await repo.get_settings_doc(user["id"], seed.SETTINGS)
+    connections = values.get("nangoConnections", {})
+    if not isinstance(connections, dict):
+        connections = {}
+    saved = connections.get(integration_id)
+    if not isinstance(saved, dict):
+        raise HTTPException(404, "No connection for this integration.")
+    connection_id = str(saved.get("connectionId") or "")
+    remote = "skipped"
+    if settings.nango_secret_key and connection_id:
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                response = await client.delete(
+                    f"{settings.nango_base_url.rstrip('/')}/connection/{connection_id}",
+                    params={"provider_config_key": integration_id},
+                    headers={"Authorization": f"Bearer {settings.nango_secret_key}"},
+                )
+            if response.status_code == 404:
+                remote = "already_gone"
+            else:
+                response.raise_for_status()
+                remote = "deleted"
+        except httpx.HTTPError as exc:
+            log.warning("Nango connection delete failed: integration=%s error=%s", integration_id, type(exc).__name__)
+            remote = "failed"
+    connections.pop(integration_id, None)
+    await repo.update_settings_doc(user["id"], {"nangoConnections": connections}, seed.SETTINGS)
+    affected = 0
+    if connection_id:
+        for account in await order_store.accounts_using_connection(user["id"], "nango", connection_id):
+            if account.get("status") in ("disabled", "needs_reauth"):
+                continue
+            await order_store.update_account(user["id"], account["id"], {
+                "status": "needs_reauth", "last_sync_status": "error", "next_sync_at": None,
+                "last_sync_error": "The connection was removed. Reconnect the account to resume order sync."})
+            await order_service._event(user["id"], "connection_removed", f"Connection removed for {account.get('label')}",
+                                       account_id=account["id"], status="warning")
+            affected += 1
+    await repo.log_activity(user["id"], "Integrations", f"Disconnected Nango integration {integration_id}", "warning")
+    return {"ok": True, "integrationId": integration_id, "remote": remote, "accountsNeedingReconnect": affected}
+
+
 @router.post("/composio/session")
 async def create_composio_session(user: dict = Depends(current_user)):
     """Create a user-scoped Composio agent session with an explicit toolkit allowlist."""
