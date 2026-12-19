@@ -39,7 +39,7 @@ from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime, timezone
 
-from pymongo import ASCENDING
+from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 from .. import db
@@ -242,6 +242,12 @@ async def journal(*, fund: str | None = None, user_id: str | None = None, limit:
         query["fund"] = fund
     if user_id:
         query["refs.user_id"] = user_id
+    if limit is not None:
+        # The newest `limit` entries, still yielded oldest first (as the in-memory path does).
+        newest = await db._get_db()[JOURNAL].find(query).sort("_id", DESCENDING).limit(max(0, int(limit))).to_list(None)
+        for doc in reversed(newest):
+            yield _public(doc)
+        return
     cursor = db._get_db()[JOURNAL].find(query).sort("_id", ASCENDING)
     async for doc in cursor:
         yield _public(doc)
