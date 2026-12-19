@@ -541,7 +541,7 @@ await guard("billing", "verification and project credit open in place", async ()
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   await p.getByRole("button", { name: /Project credit/ }).first().click();
   await p.getByText("Request project credit").waitFor();
-  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity first/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
+  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
   await p.keyboard.press("Escape");
   const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
   await p.goto("/checkout?plan=pro", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
@@ -1078,7 +1078,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   // freelancer: unverified account sees why it cannot apply; verified one applies through the form
   const bobPage = await newPage(ctxs.bob);
   await bobPage.goto("/freelancer/credit", { waitUntil: "networkidle" }); await bobPage.waitForTimeout(1000);
-  check("credit", "an unverified freelancer is told verification is needed and gets no application form", /Identity verification/.test(await text(bobPage)) && !(await bobPage.locator("#credit-title").count()), (await text(bobPage)).slice(0, 160));
+  check("credit", "an unverified freelancer is told verification is needed and gets no application form", /Identity verification|Verify your identity/i.test(await text(bobPage)) && !(await bobPage.locator("#credit-title").count()), (await text(bobPage)).slice(0, 160));
   await bobPage.close();
   const ap = await newPage(ctxs.ann);
   await ap.goto("/freelancer/credit", { waitUntil: "networkidle" }); await ap.waitForTimeout(1000);
@@ -1125,8 +1125,8 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   check("credit", "accepting is disabled until the terms checkbox is ticked", await ap.getByRole("button", { name: "Accept offer" }).isDisabled());
   await ap.getByRole("checkbox").last().click(); await ap.getByRole("button", { name: "Accept offer" }).click(); await ap.waitForTimeout(1500);
   check("credit", "the agreement shows a 3-line repayment schedule that adds up to $1,100.00", (await ap.locator("table tbody tr").count()) === 3 && /still owed \$1,100\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
-  await ap.getByRole("button", { name: "Record repayment" }).first().click(); await ap.waitForTimeout(300);
-  await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: "Record repayment" }).last().click(); await ap.waitForTimeout(1500);
+  await ap.getByRole("button", { name: "Repay", exact: true }).first().click(); await ap.waitForTimeout(300);
+  await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: /^Repay \$/ }).last().click(); await ap.waitForTimeout(1500);
   check("credit", "a partial repayment lowers what is still owed to $700.00", /still owed \$700\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
   await ap.screenshot({ path: `${SHOTS}/credit-borrower-desktop.png`, fullPage: true });
   await ap.close();
