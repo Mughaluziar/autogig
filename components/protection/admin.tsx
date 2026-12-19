@@ -21,6 +21,8 @@ import {
 import {
   BusyButton, CenterContext, DemoTag, ErrorText, Field, Note, Panel, Row, useAct, useIntentKey, useProtectionStaff, type CenterValue,
 } from "./common";
+import { CommissionButton, LedgerTab, PartnerCallsTab, ReconcileIssues, StatementsTab } from "./admin-books";
+import { ClaimsTab, EnrollmentsTab, ProductsTab } from "./admin-insurance";
 
 const APPROVALS_HREF = "/dashboard/compliance?tab=approvals";
 type Can = { manage: boolean };
@@ -77,17 +79,29 @@ export function ProtectionAdmin() {
           <div className="-mx-1 overflow-x-auto px-1">
             <TabsList className="w-max">
               <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
+              <TabsTrigger value="claims">Claims</TabsTrigger>
+              <TabsTrigger value="products">Products</TabsTrigger>
+              <TabsTrigger value="statements">Statements</TabsTrigger>
               <TabsTrigger value="money">Funds</TabsTrigger>
+              <TabsTrigger value="ledger">Ledger</TabsTrigger>
               <TabsTrigger value="liquidity">Liquidity facility</TabsTrigger>
               <TabsTrigger value="partners">Partners</TabsTrigger>
+              <TabsTrigger value="calls">Partner calls</TabsTrigger>
               <TabsTrigger value="programs">Sponsored programs</TabsTrigger>
               <TabsTrigger value="demo">Demo tools</TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="overview"><OverviewTab d={d} reconcile={reconcile.data} reconcileLoaded={reconcile.loaded} /></TabsContent>
+          <TabsContent value="enrollments"><EnrollmentsTab partners={d.partners} can={can} /></TabsContent>
+          <TabsContent value="claims"><ClaimsTab partners={d.partners} /></TabsContent>
+          <TabsContent value="products"><ProductsTab partners={d.partners} can={can} /></TabsContent>
+          <TabsContent value="statements"><StatementsTab partners={d.partners} can={can} /></TabsContent>
           <TabsContent value="money"><FundsTab d={d} can={can} /></TabsContent>
+          <TabsContent value="ledger"><LedgerTab funds={d.fundCatalog} /></TabsContent>
           <TabsContent value="liquidity"><LiquidityTab l={d.liquidity} can={can} /></TabsContent>
           <TabsContent value="partners"><PartnersTab partners={d.partners} can={can} /></TabsContent>
+          <TabsContent value="calls"><PartnerCallsTab partners={d.partners} /></TabsContent>
           <TabsContent value="programs"><ProgramsTab programs={d.sponsoredPrograms} can={can} /></TabsContent>
           <TabsContent value="demo"><DemoTab partners={d.partners} can={can} /></TabsContent>
         </Tabs>
@@ -134,19 +148,8 @@ function OverviewTab({ d, reconcile, reconcileLoaded }: { d: AdminDashboard; rec
           actions={reconcile && <Badge variant={reconcile.ok ? "success" : "warning"}>{reconcile.ok ? "No issues" : `${reconcile.issues.length} to look at`}</Badge>}>
           {!reconcileLoaded ? <p role="status" className="text-sm text-muted-foreground">Checking…</p>
             : !reconcile ? <p role="alert" className="text-sm text-destructive">The reconciliation check could not run.</p>
-            : reconcile.issues.length === 0 ? <p className="text-sm text-muted-foreground">Cover, premiums, commissions, grants, savings and the advance book agree with their records.</p>
-            : (
-              <ul className="space-y-2 text-sm">
-                {reconcile.issues.map((i, n) => (
-                  <li key={`${i.kind}-${i.subject}-${n}`} className="rounded-lg border p-2.5">
-                    <div className="flex items-center justify-between gap-2"><span className="font-medium">{i.kind.replace(/_/g, " ")}</span>
-                      <Badge variant={i.severity === "medium" ? "warning" : "destructive"}>{i.severity}</Badge></div>
-                    <p className="text-muted-foreground">{i.detail}</p>
-                    <p className="font-mono text-xs text-muted-foreground">{i.subject}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
+            : reconcile.issues.length === 0 ? <p className="text-sm text-muted-foreground">Cover, premiums, commissions, grants, savings, the advance book and imported partner statements agree with their records.</p>
+            : <ReconcileIssues issues={reconcile.issues} />}
         </Panel>
       </div>
     </div>
@@ -192,7 +195,8 @@ function FundsTab({ d, can }: { d: AdminDashboard; can: Can }) {
           </div>
         )}
       </Panel>
-      <Panel title="Commissions" description="Expected from partners when a premium is paid; booked to operations when the partner pays.">
+      <Panel title="Commissions" description="Expected from partners when a premium is paid; booked to operations when the partner pays."
+        actions={can.manage && <CommissionButton partners={d.partners} />}>
         <SummaryBar uniform items={[
           { label: "Expected", value: usd(d.commissions.expectedCents), tag: "Demo" },
           { label: "Received", value: usd(d.commissions.receivedCents), tag: "Demo" },

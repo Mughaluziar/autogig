@@ -51,7 +51,8 @@ export type Overview = {
   config: { version: number; activatedAt: string | null };
 };
 
-export type ApprovalKind = "advance" | "claim_payout" | "dispute_payout" | "fee_config" | "pool_withdrawal" | "pool_payout";
+export type ApprovalKind = "advance" | "claim_payout" | "dispute_payout" | "fee_config" | "pool_withdrawal" | "pool_payout"
+  | "income_bridge" | "assistance_grant" | "liquidity_allocation" | "sponsored_program";
 export type Approval = {
   id: string; kind: ApprovalKind; status: "pending" | "approved" | "executed" | "failed" | "rejected" | "expired" | "cancelled";
   subject: { type: string; id: string; user_id: string | null }; summary: string; amountCents: number | null;
@@ -128,7 +129,8 @@ export const SEVERITY_VARIANT: Record<Severity, "secondary" | "default" | "warni
 
 export const KIND_LABEL: Record<ApprovalKind, string> = {
   advance: "Early payment", claim_payout: "Claim payout", dispute_payout: "Dispute payout", fee_config: "Fee change",
-  pool_withdrawal: "Pool withdrawal", pool_payout: "Investor payout",
+  pool_withdrawal: "Pool withdrawal", pool_payout: "Investor payout", income_bridge: "Safety Net advance",
+  assistance_grant: "Assistance grant", liquidity_allocation: "Liquidity draw", sponsored_program: "Sponsored program",
 };
 
 export const ago = (iso: string | null | undefined) => {
