@@ -92,9 +92,10 @@ def product_of(record: dict | None) -> str:
 
 
 class CreditError(Exception):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, extra: dict | None = None):
         super().__init__(message)
         self.status = status
+        self.extra = extra or {}     # machine-readable additions (verification requirements, limit)
 
 
 def now():
@@ -312,25 +313,44 @@ async def statement(user_id: str) -> dict:
 # ------------------------------------------------------------------------------------------------------ applications
 async def eligibility(user: dict) -> list[str]:
     """Reasons this account cannot apply (empty = may apply)."""
+    return (await eligibility_detail(user))["reasons"]
+
+
+async def eligibility_detail(user: dict, *, trigger: str = "status") -> dict:
+    """Whether the member may apply, why not, what to verify (machine-readable, verification/gates.py) and their
+    current limit with the factors behind it (credit/limits.py)."""
+    from ..verification import gates
+    from . import limits
     reasons = []
     if user.get("role") not in ("admin", "freelancer"):
         reasons.append("Only freelancer and agency accounts can request project credit.")
-    profile = await store.profile(user["id"])
-    if not profile or (profile.get("kyc") or {}).get("status") != "verified":
-        reasons.append("Identity verification (simulated) must be approved first: open Capital, then Verification.")
-    return reasons
+    gate = await gates.check(user["id"], "credit")
+    if not gate["ok"]:
+        reasons.append(gate["message"])
+    limit = await limits.refresh(user["id"], trigger=trigger)
+    if gate["ok"] and limit["blockedBy"] == "prior_default":
+        reasons.append("A previous credit agreement went into default, so no new credit is available.")
+    elif gate["ok"] and limit["limitCents"] < MIN_REQUEST:
+        reasons.append(f"Your credit limit is below the ${MIN_REQUEST // 100} minimum.")
+    return {"eligible": not reasons, "reasons": reasons, "verification": None if gate["ok"] else gates.detail(gate),
+            "limit": limit}
 
 
 async def apply(user: dict, fields: dict) -> dict:
-    reasons = await eligibility(user)
-    if reasons:
-        raise CreditError(" ".join(reasons), 403)
+    detail = await eligibility_detail(user, trigger="application")
+    if detail["reasons"]:
+        raise CreditError(" ".join(detail["reasons"]), 403, extra=detail["verification"] or {})
     from .. import auth
     if auth.is_owner(user):
         raise CreditError("Platform owners review applications and cannot apply.", 403)
     amount = fields["requested_cents"]
     if not (MIN_REQUEST <= amount <= MAX_REQUEST):
         raise CreditError(f"Request between ${MIN_REQUEST // 100} and ${MAX_REQUEST // 100:,}.", 422)
+    if amount > detail["limit"]["availableCents"]:
+        raise CreditError(f"Your current credit limit is {_usd(detail['limit']['limitCents'])}. Request up to "
+                          f"{_usd(detail['limit']['availableCents'])}, or verify more to raise it.", 422,
+                          extra={"code": "limit_exceeded", "limitCents": detail["limit"]["limitCents"],
+                                 "availableCents": detail["limit"]["availableCents"]})
     await ensure_nothing_open(user["id"])
     try:
         rec = await _insert_application(user, amount, fields)
@@ -390,7 +410,7 @@ async def _cas(coll: str, rec: dict, fields: dict) -> dict:
 
 
 async def decide(owner: dict, app_id: str, *, approve: bool, grade: str = "", fee_bps: int = 0, installments: int = 0,
-                 principal_cents: int = 0, note: str = "") -> dict:
+                 principal_cents: int = 0, note: str = "", reason_codes: list[str] | None = None) -> dict:
     app = await store.get("credit_applications", app_id)
     if not app:
         raise CreditError("Application not found.", 404)
@@ -401,20 +421,44 @@ async def decide(owner: dict, app_id: str, *, approve: bool, grade: str = "", fe
     if app["status"] != "submitted":
         raise CreditError(f"This application is already {app['status']}.", 409)
     if not approve:
-        out = await _cas("credit_applications", app, {"status": "declined", "open": False, "decision": {"by": owner["id"], "note": note[:500], "at": now()}})
-        await audit(owner, "application_declined", "credit_application", app_id, {})
-        await _tell(app["user_id"], "Credit application not approved",
-                    f"\"{app['title'][:60]}\" was not approved." + (f" Reviewer's note: {note[:200]}" if note.strip() else ""),
-                    "warning")
-        return out
+        return await decline(owner, app, note=note, reason_codes=reason_codes)
     if grade not in GRADES or not (MIN_FEE_BPS <= fee_bps <= MAX_FEE_BPS) or not (1 <= installments <= MAX_INSTALLMENTS):
         raise CreditError("An offer needs a grade A-E, a fee of 1%-20% and 1-6 installments.", 422)
     if not (MIN_REQUEST <= principal_cents <= min(MAX_REQUEST, app["requested_cents"])):
         raise CreditError("The offered amount must be between the minimum and what was requested.", 422)
-    if (await store.profile(app["user_id"]) or {}).get("kyc", {}).get("status") != "verified":
-        raise CreditError("The applicant is no longer identity-verified.", 409)
+    from ..verification import gates
+    gate = await gates.check(app["user_id"], "credit")
+    if not gate["ok"]:
+        raise CreditError("The applicant is no longer identity-verified.", 409, extra=gates.detail(gate))
+    from . import limits
+    limit = await limits.refresh(app["user_id"], trigger="decision")
+    if principal_cents > limit["availableCents"]:
+        raise CreditError(f"The applicant's current credit limit allows at most {_usd(limit['availableCents'])}.", 422,
+                          extra={"code": "limit_exceeded", "limitCents": limit["limitCents"],
+                                 "availableCents": limit["availableCents"]})
     return await make_offer(owner, app, grade=grade, fee_bps=fee_bps, installments=installments,
                             principal_cents=principal_cents, note=note)
+
+
+async def decline(owner: dict, app: dict, *, note: str = "", reason_codes: list[str] | None = None) -> dict:
+    """Decline with reason codes and store the notice the applicant sees (credit/notices.py; draft wording)."""
+    from . import notices
+    try:
+        codes = notices.clean_codes(reason_codes)
+    except notices.NoticeError as exc:
+        raise CreditError(str(exc), 422)
+    if codes == ["other"] and not note.strip():
+        raise CreditError("Give a reason code, or explain the decline in the note.", 422)
+    notice = await notices.build(app, codes, note, owner["id"])
+    out = await _cas("credit_applications", app, {
+        "status": "declined", "open": False, "adverse_action_notice": notice,
+        "decision": {"by": owner["id"], "note": note[:500], "at": now(), "reason_codes": codes}})
+    await audit(owner, "application_declined", "credit_application", app["id"],
+                {"reason_codes": codes, "notice_version": notice["version"], "wording": notice["wordingStatus"]})
+    await _tell(app["user_id"], "Credit application not approved",
+                f"\"{app['title'][:60]}\" was not approved. Main reason: {notice['reasons'][0]['text']} Your notice explains "
+                "every reason and how to ask for reconsideration within 60 days.", "warning")
+    return out
 
 
 async def make_offer(actor: dict, app: dict, *, grade: str, fee_bps: int, installments: int, principal_cents: int,
@@ -577,14 +621,30 @@ async def _finish_acceptance(app: dict) -> dict:
 async def _disburse(agr: dict) -> dict:
     if agr["disbursed"]:
         return agr
-    b = book(agr)
-    await ledger.post(f"{b.kind}_disbursement", [line(b.receivable, agr["principal_cents"]), line(b.reserved, -agr["principal_cents"])],
-                      memo=f"Simulated {b.label.lower()} disbursement", refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
+    b, p = book(agr), agr["principal_cents"]
+    # One entry: the book's reserved cash becomes a receivable and the money lands in the borrower's AutoGig USD
+    # balance (wallet), whose other side is the clearing account that also takes repayments from the wallet.
+    await ledger.post(f"{b.kind}_disbursement", [line(b.receivable, p), line(b.reserved, -p),
+                                                  line(_wallet(agr["user_id"]), p), line(WALLET_CLEARING, -p)],
+                      memo=f"Simulated {b.label.lower()} disbursement to your AutoGig balance",
+                      refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
                       idem=f"{b.kind}-disburse:{agr['id']}", check=ledger.require_non_negative(b.reserved))
-    return await _mark("credit_agreements", agr["id"], {"disbursed": True})
+    return await _mark("credit_agreements", agr["id"], {"disbursed": True, "disbursed_to": "wallet", "disbursed_at": now()})
 
 
-async def repay(user: dict, agreement_id: str, amount: int, idem: str) -> dict:
+WALLET_CLEARING = "clearing:credit_wallet"     # the other side of credit money paid into, or taken from, member wallets
+REPAY_SOURCES = ("wallet", "external")
+
+
+def _wallet(user_id: str) -> str:
+    return f"wallet:{user_id}"
+
+
+async def repay(user: dict, agreement_id: str, amount: int, idem: str, source: str = "wallet") -> dict:
+    """Repay from the borrower's AutoGig USD balance (default; refused if it would go negative) or, `external`, from a
+    simulated outside payment."""
+    if source not in REPAY_SOURCES:
+        raise CreditError("Repay from your AutoGig balance (wallet) or an outside payment (external).", 422)
     agr = await store.get("credit_agreements", agreement_id, user_id=user["id"])
     if not agr:
         raise CreditError("There is no open credit agreement to repay.", 404)
@@ -600,16 +660,31 @@ async def repay(user: dict, agreement_id: str, amount: int, idem: str) -> dict:
     owed = total_open(agr["schedule"])
     if amount <= 0 or amount > owed:
         raise CreditError(f"Enter an amount between $0.01 and the ${owed / 100:,.2f} still owed.", 422)
+    if source == "wallet":
+        balance = ledger.usd(await ledger.balances(), _wallet(user["id"]))
+        if balance < amount:
+            raise CreditError(f"Your AutoGig balance is {_usd(balance)}. Add money in Banking, or repay a smaller amount.",
+                              409, extra={"code": "insufficient_balance", "balanceCents": balance})
     schedule, prin, fee = apply_payment(agr["schedule"], amount)
     rep = {"id": f"{agreement_id[:8]}-{len(agr['repayments']) + 1}", "idem": idem, "amount_cents": amount, "principal_cents": prin,
-           "fee_cents": fee, "at": now(), "posted": False}
+           "fee_cents": fee, "at": now(), "posted": False, "source": source,
+           "schedule_before": agr["schedule"], "status_before": agr["status"]}
     status = "repaid" if total_open(schedule) == 0 else ("active" if overdue_days({"schedule": schedule}, now()) < 0 else agr["status"])
-    agr = await _cas("credit_agreements", agr, {"schedule": schedule, "repayments": agr["repayments"] + [rep],
-                                              "status": status, "ledger_reconciled": False})
-    agr = await _post_repayments(agr)
+    fields = {"schedule": schedule, "repayments": agr["repayments"] + [rep], "status": status, "ledger_reconciled": False}
+    if status == "repaid":
+        fields["closed_at"] = now()
+    agr = await _cas("credit_agreements", agr, fields)
+    try:
+        agr = await _post_repayments(agr)
+    except LedgerRejected:
+        await _drop_repayment(agr["id"], rep["id"])
+        raise CreditError("Your AutoGig balance changed meanwhile and no longer covers this repayment.", 409,
+                          extra={"code": "insufficient_balance"})
     await audit(user, "repayment", "credit_agreement", agr["id"], {"amount_cents": amount})
     left = total_open(agr["schedule"])
     if left == 0:
+        from . import limits
+        await limits.refresh(user["id"], trigger="repaid")
         await _tell(user["id"], "Credit repaid in full", f"\"{agr['title'][:60]}\" is fully repaid. Thank you.", "success")
     else:
         await _tell(user["id"], "Repayment received", f"{_usd(amount)} received for \"{agr['title'][:60]}\"; "
@@ -624,17 +699,40 @@ async def _post_repayments(agr: dict) -> dict:
             return agr
         b = book(agr)
         for r in pending:
-            await ledger.post(f"{b.kind}_repayment", [line(b.cash, r["amount_cents"]), line(b.receivable, -r["principal_cents"]),
-                                                      line(b.income, -r["fee_cents"])],
-                              memo=f"Simulated {b.label.lower()} repayment", refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
-                              idem=f"{b.kind}-repay:{agr['id']}:{r['id']}")
-        marked = [dict(r, posted=True) if not r["posted"] else r for r in agr["repayments"]]
+            lines = [line(b.cash, r["amount_cents"]), line(b.receivable, -r["principal_cents"]), line(b.income, -r["fee_cents"])]
+            check = None
+            if r.get("source") == "wallet":
+                lines += [line(_wallet(agr["user_id"]), -r["amount_cents"]), line(WALLET_CLEARING, r["amount_cents"])]
+                check = ledger.require_non_negative(_wallet(agr["user_id"]))
+            await ledger.post(f"{b.kind}_repayment", lines,
+                              memo=f"Simulated {b.label.lower()} repayment" + (" from your AutoGig balance" if check else ""),
+                              refs={"user_id": agr["user_id"], "agreement_id": agr["id"]},
+                              idem=f"{b.kind}-repay:{agr['id']}:{r['id']}", check=check)
+        marked = [{k: v for k, v in r.items() if k not in ("schedule_before", "status_before")} | {"posted": True}
+                  if not r["posted"] else r for r in agr["repayments"]]
         fields = {"repayments": marked}
         if agr["status"] == "repaid":
             fields["ledger_reconciled"] = True
         updated = await store.update("credit_agreements", agr["id"], fields, expect_version=agr["version"])
         agr = updated or await store.get("credit_agreements", agr["id"])
     raise CreditError("Repayments are still being reconciled. Try again.", 409)
+
+
+async def _drop_repayment(agreement_id: str, rep_id: str) -> None:
+    """Undo a recorded but unposted repayment whose wallet debit the ledger refused (the balance moved meanwhile).
+    Only the newest repayment can be undone, so the schedule it replaced is exact."""
+    for _ in range(8):
+        agr = await store.get("credit_agreements", agreement_id)
+        reps = agr["repayments"]
+        if not reps or reps[-1]["id"] != rep_id or reps[-1]["posted"] or "schedule_before" not in reps[-1]:
+            return
+        last = reps[-1]
+        fields = {"repayments": reps[:-1], "schedule": last["schedule_before"], "status": last["status_before"],
+                  "closed_at": None}
+        if await store.update("credit_agreements", agreement_id, fields, expect_version=agr["version"]):
+            await audit({"id": "system", "role": "system"}, "repayment_refused", "credit_agreement", agreement_id,
+                        {"amount_cents": last["amount_cents"], "reason": "insufficient_balance"})
+            return
 
 
 async def _finish_writeoff(agr: dict, actor: dict) -> None:
@@ -717,14 +815,22 @@ async def run_jobs(actor: dict | None = None, at=None) -> dict:
                 a = await _disburse(a)
                 counts["repaired"] += 1
             if any(not r["posted"] for r in a["repayments"]):
-                a = await _post_repayments(a)
+                try:
+                    a = await _post_repayments(a)
+                except LedgerRejected:              # the wallet no longer covers it: undo the recorded repayment
+                    pending = [r for r in a["repayments"] if not r["posted"]]
+                    await _drop_repayment(a["id"], pending[-1]["id"])
+                    return counts
                 counts["repaired"] += 1
             late_days = overdue_days(a, at)
             if late_days >= DEFAULT_AFTER_DAYS:
                 lost = principal_open(a["schedule"])
-                a = await _cas("credit_agreements", a, {"status": "defaulted", "written_off_cents": lost, "ledger_reconciled": False})
+                a = await _cas("credit_agreements", a, {"status": "defaulted", "written_off_cents": lost, "ledger_reconciled": False,
+                                                        "closed_at": at, "defaulted_at": at})
                 await _finish_writeoff(a, who)
                 counts["defaulted"] += 1
+                from . import limits
+                await limits.refresh(a["user_id"], trigger="default")
                 if product_of(a) == "income_bridge":
                     from ..compliance import risk
                     await risk.raise_flag("safety_net.default", user_id=a["user_id"], subject_type="credit_agreement",

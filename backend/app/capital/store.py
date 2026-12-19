@@ -21,7 +21,7 @@
   debit_cards        simulated virtual debit cards on the AutoGig USD balance
   card_transactions  card authorizations (approved, declined, refunded)
   credit_*           AutoGig project-credit prototype (contributions, contribution withdrawals, applications,
-                     agreements, private documents, append-only audit)
+                     agreements, private documents, append-only audit, per-member limit snapshots)
 
 Every update is compare-and-set on `version`, like the orders store.
 """
@@ -39,7 +39,8 @@ COLLECTIONS = ("capital_profiles", "capital_advances", "capital_coverages", "cap
                "market_listings", "market_investments", "market_agreements", "market_distributions",
                "bank_accounts", "bank_transfers", "financing_applications",
                "crypto_addresses", "debit_cards", "card_transactions",
-               "credit_contributions", "credit_withdrawals", "credit_applications", "credit_agreements", "credit_audit", "credit_documents")
+               "credit_contributions", "credit_withdrawals", "credit_applications", "credit_agreements", "credit_audit", "credit_documents",
+               "credit_limits")
 _mem: dict[str, list[dict]] = {c: [] for c in COLLECTIONS}
 
 
@@ -141,6 +142,7 @@ async def ensure_indexes() -> None:
     await mdb.credit_audit.create_index([("created_at", DESCENDING)])
     await mdb.credit_documents.create_index([("application_id", ASCENDING), ("slot", ASCENDING)], unique=True)
     await mdb.credit_documents.create_index("user_id")
+    await mdb.credit_limits.create_index("user_id", unique=True)
 
 
 async def insert(coll: str, user_id: str, fields: dict) -> dict:
@@ -178,6 +180,8 @@ async def insert(coll: str, user_id: str, fields: dict) -> dict:
             raise Conflict("You already have an open application.")
         if coll == "credit_documents" and any(r.get("application_id") == doc.get("application_id") and r.get("slot") == doc.get("slot") for r in rows):
             raise Conflict("That document slot is taken.")
+        if coll == "credit_limits" and any(r["user_id"] == user_id for r in rows):
+            raise Conflict("This member already has a credit limit record.")
         if coll == "credit_agreements" and any(r.get("application_id") == doc.get("application_id") for r in rows):
             raise Conflict("This application already has an agreement.")
         if coll == "market_agreements" and any(r.get("listing_id") == doc.get("listing_id") for r in rows):
