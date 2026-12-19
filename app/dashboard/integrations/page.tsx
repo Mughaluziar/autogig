@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { Plug, Mic, FileCheck2, ScrollText, CheckCircle2, XCircle, Import, Download, Upload, LayoutGrid } from "lucide-react";
-import { PageHeader } from "@/components/shared/page-header";
+import { SectionHero } from "@/components/shared/section-hero";
+import { AccountsNav } from "@/components/dashboard/accounts-nav";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -73,10 +74,15 @@ export default function IntegrationsPage() {
 
   return (
     <>
-      <PageHeader
+      <SectionHero
+        className="mb-6"
+        eyebrow="Connected accounts"
+        icon={Plug}
         title="Integrations"
         description={demoMode ? `${connected}/${integrations.length} connected — plus voice, QA and activity in one hub.` : "What this server can do today, how to migrate your setup, and your recent activity."}
       />
+
+      <AccountsNav className="mb-6" />
 
       {/* Platform owners only (the endpoints refuse everyone else); needs the real backend. */}
       {user?.owner && !demoMode && <StripeReadinessCard />}
@@ -88,10 +94,10 @@ export default function IntegrationsPage() {
             Live actions appear ready only when server credentials and the matching approval switches are configured. Readiness does not mean a user account is connected.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-3">
+        <CardContent className="mx-4 mb-4 divide-y overflow-hidden rounded-xl border p-0">
           {marketplaceCapabilities?.platforms ? Object.entries(marketplaceCapabilities.platforms).map(([platform, actions]: [string, any]) => (
-            <div key={platform} className="rounded-lg border p-4">
-              <h3 className="mb-3 font-semibold">{platform}</h3>
+            <div key={platform} className="p-4">
+              <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{platform}</h3>
               <div className="space-y-3">
                 {Object.entries(actions).map(([action, status]: [string, any]) => (
                   <div key={action} className="flex items-start justify-between gap-3 text-sm">
@@ -106,9 +112,9 @@ export default function IntegrationsPage() {
                 ))}
               </div>
             </div>
-          )) : <p className="text-sm text-muted-foreground">Capability status is unavailable until the backend is connected.</p>}
-          {marketplaceCapabilities?.job_finder && <div className="rounded-lg border p-4">
-            <h3 className="mb-3 font-semibold">Job finder sources</h3>
+          )) : <p className="p-4 text-sm text-muted-foreground">Capability status is unavailable until the backend is connected.</p>}
+          {marketplaceCapabilities?.job_finder && <div className="p-4">
+            <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Job finder sources</h3>
             <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
               {Object.entries(marketplaceCapabilities.job_finder)
                 .sort(([, a]: [string, any], [, b]: [string, any]) => Number(b.ready) - Number(a.ready))
@@ -120,8 +126,8 @@ export default function IntegrationsPage() {
               ))}
             </div>
           </div>}
-          {marketplaceCapabilities?.product_features && <div className="rounded-lg border p-4">
-            <h3 className="mb-3 font-semibold">Product workflows</h3>
+          {marketplaceCapabilities?.product_features && <div className="p-4">
+            <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Product workflows</h3>
             <div className="space-y-3">
               {Object.entries(marketplaceCapabilities.product_features).map(([feature, status]: [string, any]) => (
                 <div key={feature} className="flex items-start justify-between gap-3 text-sm">
@@ -154,26 +160,23 @@ export default function IntegrationsPage() {
           {Object.entries(byCategory).map(([cat, items]) => (
             <div key={cat}>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{cat}</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="divide-y overflow-hidden rounded-xl border bg-card">
                 {items.map((i: any) => (
-                  <Card key={i.id}>
-                    <CardHeader className="flex-row items-center justify-between pb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Plug className="size-4" /></div>
-                        <CardTitle className="text-base">{i.name}</CardTitle>
+                  <li key={i.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Plug className="size-4" /></div>
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{i.name} <StatusBadge status={i.status} /></p>
+                        <p className="text-xs text-muted-foreground">{i.desc}</p>
                       </div>
-                      <StatusBadge status={i.status} />
-                    </CardHeader>
-                    <CardContent>
-                      <CardDescription className="mb-4">{i.desc}</CardDescription>
-                      <Button size="sm" variant={i.status === "Connected" ? "outline" : "default"}
-                        onClick={() => { apiPost(`/api/integrations/${i.id}/toggle`); toast({ title: `${i.name} ${i.status === "Connected" ? "configured" : "connected"}`, variant: "success" }); }}>
-                        {i.status === "Connected" ? "Configure" : "Connect"}
-                      </Button>
-                    </CardContent>
-                  </Card>
+                    </div>
+                    <Button size="sm" className="shrink-0" variant={i.status === "Connected" ? "outline" : "default"}
+                      onClick={() => { apiPost(`/api/integrations/${i.id}/toggle`); toast({ title: `${i.name} ${i.status === "Connected" ? "configured" : "connected"}`, variant: "success" }); }}>
+                      {i.status === "Connected" ? "Configure" : "Connect"}
+                    </Button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           ))}
         </TabsContent>
