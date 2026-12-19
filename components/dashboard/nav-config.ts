@@ -105,10 +105,11 @@ export const adminNav: NavSection[] = [
     items: [
       { href: "/dashboard/money", label: "Money", icon: DollarSign },
       { href: "/dashboard/banking", label: "Banking", icon: Wallet, simulated: true },
+      // Insurance is a section of Protection & Benefits: the placeholder shows only while that center is closed.
+      { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/dashboard/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
       { href: "/dashboard/marketplace", label: "Marketplace", icon: Coins, simulated: true },
       { href: "/dashboard/capital", label: "Capital", icon: Landmark, simulated: true },
-      { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/dashboard/protection/admin", label: "Benefits admin", icon: ShieldPlus, module: "protection", permission: "protection.view" },
       { href: "/dashboard/compliance", label: "Compliance", icon: Scale, permission: "compliance.view" },
       { href: "/dashboard/crypto-pools", label: "Crypto pools", icon: CircleDollarSign, permission: "compliance.view" },
@@ -150,18 +151,24 @@ export const freelancerNav: NavSection[] = [
       { href: "/freelancer/gig-radar", label: "Gig Radar", icon: Briefcase },
       { href: "/freelancer/contracts", label: "My Contracts", icon: FolderKanban },
       { href: "/freelancer/messages", label: "Messages", icon: MessagesSquare, live: "messages" },
+      { href: "/freelancer/connected-accounts", label: "Connected Accounts", icon: Plug },
+    ],
+  },
+  {
+    // Same order and icons as the agency Finance section for the shared areas.
+    title: "Finance",
+    items: [
+      { href: "/freelancer/earnings", label: "Money & Earnings", icon: DollarSign },
+      { href: "/freelancer/banking", label: "Banking", icon: Wallet, simulated: true },
+      { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
+      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
+      { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
     ],
   },
   {
     title: "Account",
     items: [
-      { href: "/freelancer/earnings", label: "Money & Earnings", icon: Wallet },
-      { href: "/freelancer/banking", label: "Banking", icon: Landmark, simulated: true },
-      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
-      { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
-      { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/freelancer/profile", label: "My Profile", icon: User },
-      { href: "/freelancer/connected-accounts", label: "Connected Accounts", icon: Plug },
       { href: "/freelancer/settings", label: "Settings", icon: Settings },
       { href: "/freelancer/your-data", label: "Account & data", icon: ShieldCheck },
     ],
