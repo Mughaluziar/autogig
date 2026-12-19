@@ -91,8 +91,8 @@ export default function AgentFleetPage() {
     }
   };
 
-  const run = (agent: FleetAgent, dryRun = false) => {
-    const res = startRun(agent.id, { dryRun });
+  const run = async (agent: FleetAgent, dryRun = false) => {
+    const res = await startRun(agent.id, { dryRun });
     if ("blocked" in res) toast({ title: `${agent.name} can't run`, description: res.blocked });
   };
 
@@ -209,7 +209,7 @@ export default function AgentFleetPage() {
                         agent={selected}
                         fleet={fleet}
                         liveSteps={live[selected.id]?.steps}
-                        onRun={(dry) => run(selected, dry)}
+                        onRun={(dry) => void run(selected, dry)}
                         onToggle={() => setAgentState([selected.id], selected.state === "running" ? "paused" : "running", "Paused by you.")}
                         onStop={() => { setAgentState([selected.id], "stopped", "Stopped by you."); toast({ title: `${selected.name} stopped` }); }}
                         onTakeOver={() => {
