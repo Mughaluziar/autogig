@@ -78,8 +78,9 @@ def view(row: dict | None) -> dict:
                 "payoutsEnabled": False, "detailsSubmitted": False, "requirementsDue": [], "disabledReason": None,
                 "status": "not_connected", "lastPayout": None, "deauthorized": bool((row or {}).get("deauthorized"))}
     payouts = bool(row.get("payouts_enabled"))
-    status = ("active" if payouts else "restricted" if row.get("disabled_reason") or row.get("requirements_due")
-              else "pending" if row.get("details_submitted") else "onboarding")
+    # onboarding: details not sent yet; active: Stripe pays out; restricted: Stripe wants more; pending: under review
+    status = ("onboarding" if not row.get("details_submitted") else "active" if payouts
+              else "restricted" if row.get("disabled_reason") or row.get("requirements_due") else "pending")
     updated = records.aware(row.get("updated_at"))
     return {
         "configured": configured(), "connected": True, "accountId": row.get("account_id"),
