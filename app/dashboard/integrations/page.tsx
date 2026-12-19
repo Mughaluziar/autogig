@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Plug, Mic, FileCheck2, ScrollText, CheckCircle2, XCircle, Import, Download, Upload, LayoutGrid } from "lucide-react";
+import { Plug, Mic, FileCheck2, ScrollText, CheckCircle2, XCircle, Import, Download, Upload, LayoutGrid, Timer } from "lucide-react";
 import { SectionHero } from "@/components/shared/section-hero";
 import { AccountsNav } from "@/components/dashboard/accounts-nav";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -13,6 +13,8 @@ import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { apiGet, apiPost } from "@/lib/api";
 import { PlatformMatrix } from "@/components/dashboard/platform-matrix";
 import { StripeReadinessCard } from "@/components/dashboard/stripe-readiness";
+import { ConnectionsPanel } from "@/components/dashboard/connection-health";
+import { BackgroundJobs } from "@/components/dashboard/background-jobs";
 import { useEntity } from "@/lib/use-entity";
 import { useDemoStore } from "@/lib/demo-store";
 import { useToast } from "@/components/ui/toast";
@@ -40,6 +42,12 @@ export default function IntegrationsPage() {
   const qaRuns = useEntity("qa-runs", qaSeed);
   const audit = useEntity("audit-log", auditSeed, 4000);
   const [marketplaceCapabilities, setMarketplaceCapabilities] = React.useState<any>(null);
+  const [tab, setTab] = React.useState("capabilities");
+  // Deep link to a tab, e.g. /dashboard/integrations?tab=jobs for the owners' background jobs.
+  React.useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted) setTab(wanted);
+  }, []);
 
   React.useEffect(() => {
     let active = true;
@@ -86,6 +94,8 @@ export default function IntegrationsPage() {
 
       {/* Platform owners only (the endpoints refuse everyone else); needs the real backend. */}
       {user?.owner && !demoMode && <StripeReadinessCard />}
+
+      {!demoMode && <ConnectionsPanel className="mb-6" />}
 
       <Card className="mb-6">
         <CardHeader>
@@ -140,7 +150,7 @@ export default function IntegrationsPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="capabilities">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="capabilities"><LayoutGrid className="mr-1.5 size-3.5" /> Capability Map</TabsTrigger>
           {demoMode && <TabsTrigger value="connections"><Plug className="mr-1.5 size-3.5" /> Connections</TabsTrigger>}
@@ -148,6 +158,8 @@ export default function IntegrationsPage() {
           {demoMode && <TabsTrigger value="voice"><Mic className="mr-1.5 size-3.5" /> Voice</TabsTrigger>}
           {demoMode && <TabsTrigger value="qa"><FileCheck2 className="mr-1.5 size-3.5" /> QA &amp; Delivery</TabsTrigger>}
           <TabsTrigger value="activity"><ScrollText className="mr-1.5 size-3.5" /> Activity</TabsTrigger>
+          {/* Platform owners only (GET /api/system/jobs refuses everyone else). Polls only while this tab is open. */}
+          {user?.owner && !demoMode && <TabsTrigger value="jobs"><Timer className="mr-1.5 size-3.5" /> Background jobs</TabsTrigger>}
         </TabsList>
 
         {/* Capability Map — platforms separated by which hubs they can do */}
@@ -194,6 +206,10 @@ export default function IntegrationsPage() {
         {/* QA runs */}
         <TabsContent value="qa">
           <DataTable columns={qaCols} data={qaRuns} searchKeys={["contract", "freelancer"]} searchPlaceholder="Search QA runs..." />
+        </TabsContent>
+
+        <TabsContent value="jobs">
+          {user?.owner && !demoMode && <BackgroundJobs />}
         </TabsContent>
 
         {/* Activity / audit */}
