@@ -7,10 +7,16 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { usd } from "@/lib/capital";
 import {
-  BASE, POCKETS, POCKET_LABEL, bpsToPercentInput, day, parseBps, parseCents, useProtectionGet,
+  BASE, POCKETS, POCKET_LABEL, TRANSFER_STATUS, bpsToPercentInput, day, parseBps, parseCents, useProtectionGet,
   type Pocket, type Savings, type SavingsTransfer,
 } from "@/lib/protection";
 import { BusyButton, DemoTag, ErrorText, Field, Loadable, Note, Panel, useAct, useCenter, useIntentKey } from "./common";
+
+const processingTotal = (s: Savings) => POCKETS.reduce((t, p) => t + (s.processingCents?.[p] ?? 0), 0);
+const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${usd(Math.abs(cents))}`;
+/** Withdrawals still processing at the bank: the bank partner won't let a pocket go below them. */
+const processingOut = (s: Savings, p: Pocket) =>
+  s.transfers.filter((t) => t.pocket === p && t.direction === "out" && t.status === "processing").reduce((t, x) => t + x.amountCents, 0);
 
 const MAX_POCKET_PCT = 30;
 const MAX_TOTAL_PCT = 50;
@@ -29,9 +35,17 @@ export function SavingsSection() {
           {!s.linked ? <LinkCard /> : (
             <>
               <SummaryBar items={[
-                { label: "All your pockets", value: usd(s.totalCents), hint: "Your money, at the bank partner.", tag: "Demo" },
-                ...POCKETS.map((p) => ({ label: `${POCKET_LABEL[p]} pocket`, value: usd(s.pocketsCents[p] ?? 0), hint: "Held by the bank partner.", tag: "Demo" })),
+                { label: "All your pockets", value: usd(s.totalCents), hint: processingTotal(s) ? `${signed(processingTotal(s))} processing at the bank` : "Your money, at the bank partner.", tag: "Demo" },
+                ...POCKETS.map((p) => {
+                  const pending = s.processingCents?.[p] ?? 0;
+                  return { label: `${POCKET_LABEL[p]} pocket`, value: usd(s.pocketsCents[p] ?? 0),
+                    hint: pending ? `${signed(pending)} processing` : "Held by the bank partner.", tag: "Demo" };
+                }),
               ]} />
+              {processingTotal(s) !== 0 && (
+                <Note>Transfers marked processing were accepted by the bank partner and settle later. They count in a pocket only once the bank
+                  confirms them; if the bank returns one, nothing moved and it shows as returned below.</Note>
+              )}
               <RulesPanel key={JSON.stringify(s.rules) + String(s.paused)} savings={s} />
               <MovePanel savings={s} />
               <TransfersPanel transfers={s.transfers} />
@@ -111,7 +125,7 @@ function MovePanel({ savings }: { savings: Savings }) {
   const [direction, setDirection] = React.useState<"in" | "out">("in");
   const [amount, setAmount] = React.useState("");
   const cents = parseCents(amount);
-  const held = savings.pocketsCents[pocket] ?? 0;
+  const held = Math.max(0, (savings.pocketsCents[pocket] ?? 0) - processingOut(savings, pocket));
   const ok = cents !== null && cents >= 100 && (direction === "in" || cents <= held);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,7 +151,7 @@ function MovePanel({ savings }: { savings: Savings }) {
         </Field>
         <BusyButton type="submit" busy={busy} disabled={!ok}>{direction === "in" ? "Deposit" : "Withdraw"}</BusyButton>
       </form>
-      {direction === "out" && cents !== null && cents > held && <p className="text-sm text-warning">You can withdraw up to {usd(held)} from this pocket.</p>}
+      {direction === "out" && cents !== null && cents > held && <p className="text-sm text-warning">You can withdraw up to {usd(held)} from this pocket{processingOut(savings, pocket) ? ", after withdrawals still processing" : ""}.</p>}
       <ErrorText>{error}</ErrorText>
     </Panel>
   );
@@ -149,7 +163,7 @@ function TransfersPanel({ transfers }: { transfers: SavingsTransfer[] }) {
     <Panel title="Recent transfers" actions={<DemoTag />}>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">No transfers yet. New verified payments are split by your rules automatically.</p> : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] text-left text-sm">
+          <table className="w-full min-w-[520px] text-left text-sm" data-testid="savings-transfers">
             <caption className="sr-only">Savings transfers at the bank partner</caption>
             <thead className="text-xs text-muted-foreground">
               <tr><th scope="col" className="py-1 font-medium">Date</th><th scope="col" className="py-1 font-medium">Pocket</th>
@@ -163,7 +177,10 @@ function TransfersPanel({ transfers }: { transfers: SavingsTransfer[] }) {
                   <td className="py-1.5">{POCKET_LABEL[t.pocket] ?? t.pocket}</td>
                   <td className="py-1.5 text-muted-foreground">{t.source.startsWith("income:") ? "A verified payment" : "You"}</td>
                   <td className="py-1.5 text-right tabular-nums">{t.direction === "out" ? "−" : "+"}{usd(t.amountCents)}</td>
-                  <td className="py-1.5 text-right">{t.status === "settled" ? "Done" : t.status === "pending" ? "In progress" : t.error || t.status}</td>
+                  <td className="py-1.5 text-right">
+                    <Badge variant={(TRANSFER_STATUS[t.status] ?? TRANSFER_STATUS.pending).variant}>{TRANSFER_STATUS[t.status]?.label ?? t.status}</Badge>
+                    {t.error && (t.status === "returned" || t.status === "failed" || t.status === "refused") && <span className="block text-xs text-muted-foreground">{t.error}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
