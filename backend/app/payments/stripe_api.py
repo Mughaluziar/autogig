@@ -45,8 +45,62 @@ def crypto_enabled(settings: Settings) -> bool:
     return configured(settings) and settings.payments_crypto_enabled
 
 
-def _headers(settings: Settings) -> dict:
-    return {"Authorization": f"Bearer {settings.stripe_secret_key}", "Stripe-Version": "2024-06-20"}
+API_VERSION = "2024-06-20"
+# Checkout requests that repeat within this window (a double click, a retried request) reuse one session.
+IDEMPOTENCY_WINDOW_SECONDS = 10 * 60
+
+
+def _headers(settings: Settings, idem_key: str | None = None, account: str | None = None) -> dict:
+    headers = {"Authorization": f"Bearer {settings.stripe_secret_key}", "Stripe-Version": API_VERSION}
+    if idem_key:
+        headers["Idempotency-Key"] = idem_key[:255]
+    if account:
+        headers["Stripe-Account"] = account
+    return headers
+
+
+def form_idempotency_key(scope: str, form: dict, *, now: float | None = None) -> str:
+    """A key that is the same for the same request inside one short window. Stripe refuses a reused key whose
+    parameters differ, so the parameters are part of the key; the window keeps an expired session from being
+    handed out again (Stripe keeps keys for 24 hours, a Checkout session lives 31 minutes)."""
+    stable = {k: v for k, v in form.items() if k != "expires_at"}
+    digest = hashlib.sha256(repr(sorted(stable.items())).encode()).hexdigest()[:24]
+    bucket = int((time.time() if now is None else now) // IDEMPOTENCY_WINDOW_SECONDS)
+    return f"autogig:{scope}:{bucket}:{digest}"
+
+
+# Webhook payloads use the API version of the webhook *endpoint*, not the version this client sends. Newer versions
+# moved some fields, so the readers below accept both shapes.
+
+def invoice_subscription_id(invoice: dict) -> str:
+    """invoice.subscription (until 2025-03) or invoice.parent.subscription_details.subscription (later)."""
+    direct = invoice.get("subscription")
+    if isinstance(direct, dict):
+        direct = direct.get("id")
+    if direct:
+        return str(direct)
+    parent = invoice.get("parent") or {}
+    details = parent.get("subscription_details") if isinstance(parent, dict) else None
+    sub = (details or {}).get("subscription") if isinstance(details, dict) else None
+    if isinstance(sub, dict):
+        sub = sub.get("id")
+    return str(sub or "")
+
+
+def invoice_subscription_metadata(invoice: dict) -> dict:
+    for holder in (invoice.get("subscription_details"), ((invoice.get("parent") or {}).get("subscription_details"))):
+        if isinstance(holder, dict) and isinstance(holder.get("metadata"), dict) and holder["metadata"]:
+            return holder["metadata"]
+    return {}
+
+
+def subscription_period_end(sub: dict):
+    """subscription.current_period_end (until 2025-03) or the latest item's current_period_end (later)."""
+    if sub.get("current_period_end"):
+        return sub["current_period_end"]
+    items = ((sub.get("items") or {}).get("data") or []) if isinstance(sub.get("items"), dict) else []
+    ends = [i.get("current_period_end") for i in items if isinstance(i, dict) and isinstance(i.get("current_period_end"), int)]
+    return max(ends) if ends else None
 
 
 async def create_checkout_session(
@@ -71,9 +125,10 @@ async def create_checkout_session(
     for k, v in metadata.items():
         form[f"metadata[{k}]"] = str(v)
         form[f"payment_intent_data[metadata][{k}]"] = str(v)
+    headers = _headers(settings, form_idempotency_key("checkout", form))
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            res = await client.post(f"{API_BASE}/checkout/sessions", data=form, headers=_headers(settings))
+            res = await client.post(f"{API_BASE}/checkout/sessions", data=form, headers=headers)
     except httpx.HTTPError as exc:
         log.warning("stripe checkout create failed: %s", exc)
         raise StripeError("The payment provider couldn't be reached.") from exc
@@ -90,10 +145,11 @@ async def create_checkout_session(
     return {"id": body.get("id", ""), "url": body["url"]}
 
 
-async def _post(settings: Settings, path: str, form: dict, what: str) -> dict:
+async def _post(settings: Settings, path: str, form: dict, what: str, *, idem_key: str | None = None,
+                account: str | None = None) -> dict:
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            res = await client.post(f"{API_BASE}{path}", data=form, headers=_headers(settings))
+            res = await client.post(f"{API_BASE}{path}", data=form, headers=_headers(settings, idem_key, account))
     except httpx.HTTPError as exc:
         log.warning("stripe %s failed: %s", what, exc)
         raise StripeError("The payment provider couldn't be reached.") from exc
@@ -174,7 +230,8 @@ async def create_subscription_session(
     for k, v in metadata.items():
         form[f"metadata[{k}]"] = str(v)
         form[f"subscription_data[metadata][{k}]"] = str(v)
-    body = await _post(settings, "/checkout/sessions", form, "subscription checkout")
+    body = await _post(settings, "/checkout/sessions", form, "subscription checkout",
+                       idem_key=form_idempotency_key("subscription", form))
     if not body.get("url"):
         raise StripeError("The payment provider returned no checkout page.")
     return {"id": body.get("id", ""), "url": body["url"]}

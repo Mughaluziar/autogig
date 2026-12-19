@@ -432,8 +432,8 @@ async def _payment_failed(invoice: dict, event_id: str) -> dict:
     """invoice.payment_failed: a renewal (or the first charge after a trial)
     was declined. The plan stays while Stripe retries; the user updates the
     card in the billing portal."""
-    sub_id = str(invoice.get("subscription") or "")
-    meta = ((invoice.get("subscription_details") or {}).get("metadata") or {})
+    sub_id = stripe_api.invoice_subscription_id(invoice)
+    meta = stripe_api.invoice_subscription_metadata(invoice)
     user_id = str(meta.get("user_id") or "") or await subscriptions.find_user_by_subscription(sub_id)
     if not user_id:
         return {"received": True}
@@ -554,7 +554,7 @@ async def handle_stripe_event(event: dict) -> dict | None:
             await subscriptions.update(user_id, {
                 "subscription_id": sub_id, "customer_id": obj.get("customer") or current.get("customer_id"),
                 "status": status, "trial_end": _iso(obj.get("trial_end")),
-                "current_period_end": _iso(obj.get("current_period_end")),
+                "current_period_end": _iso(stripe_api.subscription_period_end(obj)),
                 "cancel_at_period_end": bool(obj.get("cancel_at_period_end")),
             })
         if status in ENDED:
@@ -564,8 +564,8 @@ async def handle_stripe_event(event: dict) -> dict | None:
         return {"received": True, "status": status}
 
     # invoice.paid — a renewal (or the first charge after a trial).
-    sub_id = str(obj.get("subscription") or "")
-    meta = ((obj.get("subscription_details") or {}).get("metadata") or {})
+    sub_id = stripe_api.invoice_subscription_id(obj)
+    meta = stripe_api.invoice_subscription_metadata(obj)
     user_id = str(meta.get("user_id") or "") or await subscriptions.find_user_by_subscription(sub_id)
     amount = obj.get("amount_paid")
     if not user_id or not isinstance(amount, int) or amount <= 0:
