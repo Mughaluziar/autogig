@@ -34,7 +34,7 @@ export const CHECK_STATUS: Record<CheckStatus, { label: string; variant: "succes
   passed: { label: "Verified", variant: "success" },
   failed: { label: "Not verified", variant: "destructive" },
   needs_info: { label: "More information needed", variant: "warning" },
-  expired: { label: "Expired", variant: "secondary" },
+  expired: { label: "Expired · verify again", variant: "warning" },
   cancelled: { label: "Cancelled", variant: "secondary" },
 };
 
