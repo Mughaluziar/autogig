@@ -28,7 +28,7 @@ export function MessagesPopup({ role }: { role: string }) {
   const allHref = role === "freelancer" ? inboxHref : "/dashboard/pool?tab=messages";
   // Not on the Messages pages themselves (same thing twice) or Agent Fleet (its Copilot sits in that corner).
   const on = Boolean(API_URL) && (role === "freelancer" || role === "admin") && !pathname.startsWith(inboxHref)
-    && !pathname.startsWith("/dashboard/agents");
+    && !pathname.startsWith("/dashboard/agents") && !pathname.startsWith("/freelancer/agents");
 
   const load = React.useCallback(async () => {
     try {

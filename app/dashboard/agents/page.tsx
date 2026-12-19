@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell, Check, ChevronRight, Copy, FlaskConical, Flame, Hand, History, LayoutTemplate, OctagonX, Pause, Play,
+  Bell, Bot, Check, ChevronRight, Copy, FlaskConical, Flame, Hand, History, LayoutTemplate, OctagonX, Pause, Play,
   Plus, Search, Settings2, Sparkles, Square, Trophy, X, Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,20 +20,23 @@ import {
   type FleetAgent, type FleetRun, type FleetState,
 } from "@/lib/fleet";
 import { scheduleNote, useFleet } from "@/components/agents/fleet-provider";
+import { useFleetRoutes, type FleetRoutes } from "@/components/agents/fleet-routes";
+import { SectionHero } from "@/components/shared/section-hero";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import { LiveMap } from "@/components/agents/live-map";
 import { CopilotPanel } from "@/components/agents/copilot";
 import { ApprovalCard } from "@/components/agents/approval-card";
 import {
-  AgentAvatar, AutonomyPicker, HealthPill, KindTag, RunRow, StatTile, StepList,
+  AgentAvatar, AutonomyPicker, HealthPill, KindTag, RunRow, StepList,
 } from "@/components/agents/agent-bits";
 
-const TAKE_OVER: Record<FleetAgent["kind"], { href: string; label: string }> = {
-  scout: { href: "/dashboard/job-radar", label: "Job Radar" },
-  writer: { href: "/dashboard/agents/approvals", label: "Approvals" },
-  applier: { href: "/dashboard/job-radar", label: "your pipeline" },
-  closer: { href: "/dashboard/conversations", label: "the inbox" },
-  keeper: { href: "/dashboard/accounts", label: "Accounts & Gigs" },
-};
+const takeOver = (r: FleetRoutes): Record<FleetAgent["kind"], { href: string; label: string }> => ({
+  scout: { href: r.jobRadar, label: "Job Radar" },
+  writer: { href: r.approvals, label: "Approvals" },
+  applier: { href: r.jobRadar, label: "your pipeline" },
+  closer: { href: r.inbox, label: "the inbox" },
+  keeper: { href: r.accounts, label: r.accountsLabel },
+});
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -53,6 +56,7 @@ export default function AgentFleetPage() {
   const demo = useDemoStore();
   const { user } = useAuth();
   const router = useRouter();
+  const routes = useFleetRoutes();
   const { toast } = useToast();
   const [selectedId, setSelectedId] = React.useState<string | undefined>();
   const [search, setSearch] = React.useState("");
@@ -94,14 +98,14 @@ export default function AgentFleetPage() {
 
   return (
     <>
-      {/* Header */}
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
-          <h1 className="text-xl font-semibold tracking-tight">Agent Fleet</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Your control center for every agent: see them, steer them, stop them. Nothing reaches a client without your OK.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <SectionHero
+        className="mb-5"
+        eyebrow="Agents"
+        icon={Bot}
+        title="Agent"
+        accent="Fleet"
+        description="Your control center for every agent: see them, steer them, stop them. Nothing reaches a client without your OK."
+        actions={<>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search agents and runs" className="h-9 pl-9 pr-12" aria-label="Search agents and runs" />
@@ -117,16 +121,16 @@ export default function AgentFleetPage() {
             )}
           </div>
           <Button variant="outline" size="icon" className="relative size-9" asChild>
-            <Link href="/dashboard/agents/approvals" aria-label={`${pending.length} approvals waiting`}>
+            <Link href={routes.approvals} aria-label={`${pending.length} approvals waiting`}>
               <Bell />
               {pending.length > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-bold text-warning-foreground">{pending.length}</span>}
             </Link>
           </Button>
           <Button variant="gradient" size="sm" className="h-9" asChild>
-            <Link href="/dashboard/agents/new" aria-label="New agent"><Plus /><span className="hidden sm:inline">New</span></Link>
+            <Link href={routes.create} aria-label="New agent"><Plus /><span className="hidden sm:inline">New</span></Link>
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
       {!ready ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-busy="true">
@@ -136,12 +140,12 @@ export default function AgentFleetPage() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-5">
-            <SetupChecklist fleet={fleet} accounts={demo?.state.accounts?.length ?? 0} onQuery={(query) => {
+            <SetupChecklist fleet={fleet} accountsHref={routes.accounts} accounts={demo?.state.accounts?.length ?? 0} onQuery={(query) => {
               const scout = fleet.agents.find((a) => a.kind === "scout");
               if (scout) updateAgent(scout.id, { query });
             }} onDismiss={() => update((f) => ({ ...f, setupDismissed: true }))} />
-            <Digest fleet={fleet} prevVisitAt={prevVisitAt} name={user?.name ?? ""} />
-            <Kpis fleet={fleet} bidCredits={demo?.state.monetization?.bidCredits ?? 0} pro={demo?.state.monetization?.plan === "pro"} />
+            <Digest approvalsHref={routes.approvals} fleet={fleet} prevVisitAt={prevVisitAt} name={user?.name ?? ""} />
+            <Kpis approvalsHref={routes.approvals} fleet={fleet} bidCredits={demo?.state.monetization?.bidCredits ?? 0} pro={demo?.state.monetization?.plan === "pro"} />
             <LiveMap fleet={fleet} working={working} applications={applications} onSelect={select} selectedId={selected?.id} />
 
             <section className="panel p-4">
@@ -154,8 +158,8 @@ export default function AgentFleetPage() {
                     <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
                   </TabsList>
                   <div className="ml-auto flex gap-2">
-                    <Button size="sm" variant="outline" asChild><Link href="/dashboard/agents/templates"><LayoutTemplate /> Templates</Link></Button>
-                    <Button size="sm" variant="gradient" asChild><Link href="/dashboard/agents/new"><Plus /> Deploy agent</Link></Button>
+                    <Button size="sm" variant="outline" asChild><Link href={routes.templates}><LayoutTemplate /> Templates</Link></Button>
+                    <Button size="sm" variant="gradient" asChild><Link href={routes.create}><Plus /> Deploy agent</Link></Button>
                   </div>
                 </div>
 
@@ -163,7 +167,7 @@ export default function AgentFleetPage() {
                   {agents.length === 0 ? (
                     <p className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
                       {q ? `No agents match “${search}”.` : "No agents yet."}{" "}
-                      <Link href="/dashboard/agents/new" className="text-primary hover:underline">Deploy one</Link>
+                      <Link href={routes.create} className="text-primary hover:underline">Deploy one</Link>
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -201,6 +205,7 @@ export default function AgentFleetPage() {
                   {selected && (
                     <div ref={panelRef} className="scroll-mt-4">
                       <AgentPanel
+                        routes={routes}
                         agent={selected}
                         fleet={fleet}
                         liveSteps={live[selected.id]?.steps}
@@ -210,7 +215,7 @@ export default function AgentFleetPage() {
                         onTakeOver={() => {
                           updateAgent(selected.id, { autonomy: "manual" });
                           toast({ title: `You're in control`, description: `${selected.name} is on Manual until you change it back.` });
-                          router.push(TAKE_OVER[selected.kind].href);
+                          router.push(takeOver(routes)[selected.kind].href);
                         }}
                         onAutonomy={(autonomy) => updateAgent(selected.id, { autonomy })}
                         onDuplicate={() => {
@@ -229,18 +234,18 @@ export default function AgentFleetPage() {
                     <>
                       {pending.slice(0, 3).map((a) => <ApprovalCard key={a.id} approval={a} compact />)}
                       {pending.length > 3 && (
-                        <Button variant="outline" className="w-full" asChild><Link href="/dashboard/agents/approvals">See all {pending.length} <ChevronRight /></Link></Button>
+                        <Button variant="outline" className="w-full" asChild><Link href={routes.approvals}>See all {pending.length} <ChevronRight /></Link></Button>
                       )}
                     </>
                   )}
                 </TabsContent>
 
                 <TabsContent value="activity" className="mt-4">
-                  <ActivityFeed fleet={fleet} live={live} search={q} />
+                  <ActivityFeed runsHref={routes.runs} fleet={fleet} live={live} search={q} />
                 </TabsContent>
 
                 <TabsContent value="guardrails" className="mt-4">
-                  <QuickGuardrails fleet={fleet} onChange={updateGuardrails} />
+                  <QuickGuardrails guardrailsHref={routes.guardrails} fleet={fleet} onChange={updateGuardrails} />
                 </TabsContent>
               </Tabs>
             </section>
@@ -263,7 +268,7 @@ export default function AgentFleetPage() {
 
 // ---------------------------------------------------------------------------
 
-function Kpis({ fleet, bidCredits, pro }: { fleet: FleetState; bidCredits: number; pro: boolean }) {
+function Kpis({ fleet, bidCredits, pro, approvalsHref }: { fleet: FleetState; bidCredits: number; pro: boolean; approvalsHref: string }) {
   const today = runsToday(fleet);
   const y = new Date();
   y.setDate(y.getDate() - 1);
@@ -275,22 +280,17 @@ function Kpis({ fleet, bidCredits, pro }: { fleet: FleetState; bidCredits: numbe
   const pending = pendingApprovals(fleet).length;
   const delta = yesterday ? Math.round(((today.length - yesterday) / yesterday) * 100) : null;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-      <StatTile label="Agents" value={fleet.agents.length} sub={`${healthy} running healthy`} tone="success" />
-      <StatTile label="Runs today" value={today.length} sub={delta == null ? (today.length ? "first runs today" : "none yet") : `${delta >= 0 ? "+" : ""}${delta}% vs yesterday`} tone={delta != null && delta >= 0 ? "success" : "default"} />
-      <StatTile label="Success rate" value={rate == null ? "—" : `${rate}%`} sub={failed ? `${failed} failed today` : "no failures today"} tone={failed ? "warning" : "success"} />
-      <StatTile label="Waiting on you" value={pending} sub={pending ? "tap to review" : "all clear"} tone={pending ? "warning" : "default"} href="/dashboard/agents/approvals" pulse={pending > 0} />
-      <StatTile
-        label="Drafts today"
-        value={<span>{actionsToday(fleet)}<span className="text-base font-medium text-muted-foreground"> / {fleet.guardrails.dailyActionCap}</span></span>}
-        sub={pro ? "Pro: unlimited bids" : `${bidCredits} bid credits left`}
-        tone="primary"
-      />
-    </div>
+    <SummaryBar items={[
+      { label: "Agents", value: String(fleet.agents.length), hint: `${healthy} running healthy` },
+      { label: "Runs today", value: String(today.length), hint: delta == null ? (today.length ? "first runs today" : "none yet") : `${delta >= 0 ? "+" : ""}${delta}% vs yesterday` },
+      { label: "Success rate", value: rate == null ? "—" : `${rate}%`, hint: failed ? `${failed} failed today` : "no failures today", tone: failed ? "warning" : rate == null ? "default" : "success" },
+      { label: "Waiting on you", value: String(pending), hint: pending ? "tap to review" : "all clear", tone: pending ? "warning" : "default", href: approvalsHref },
+      { label: "Drafts today", value: `${actionsToday(fleet)} / ${fleet.guardrails.dailyActionCap}`, hint: pro ? "Pro: unlimited bids" : `${bidCredits} bid credits left` },
+    ]} />
   );
 }
 
-function Digest({ fleet, prevVisitAt, name }: { fleet: FleetState; prevVisitAt: string; name: string }) {
+function Digest({ fleet, prevVisitAt, name, approvalsHref }: { fleet: FleetState; prevVisitAt: string; name: string; approvalsHref: string }) {
   const since = prevVisitAt ? Date.parse(prevVisitAt) : 0;
   const runs = fleet.runs.filter((r) => !r.dryRun && since && Date.parse(r.startedAt) > since);
   const pending = pendingApprovals(fleet).length;
@@ -316,14 +316,14 @@ function Digest({ fleet, prevVisitAt, name }: { fleet: FleetState; prevVisitAt: 
           </div>
         </div>
         {pending > 0 && (
-          <Button variant="gradient" asChild><Link href="/dashboard/agents/approvals">Review {pending} <ChevronRight /></Link></Button>
+          <Button variant="gradient" asChild><Link href={approvalsHref}>Review {pending} <ChevronRight /></Link></Button>
         )}
       </div>
     </section>
   );
 }
 
-function SetupChecklist({ fleet, accounts, onQuery, onDismiss }: { fleet: FleetState; accounts: number; onQuery: (q: string) => void; onDismiss: () => void }) {
+function SetupChecklist({ fleet, accounts, accountsHref, onQuery, onDismiss }: { fleet: FleetState; accounts: number; accountsHref: string; onQuery: (q: string) => void; onDismiss: () => void }) {
   const scout = fleet.agents.find((a) => a.kind === "scout");
   const [query, setQuery] = React.useState(scout?.query ?? "");
   const steps = [
@@ -331,7 +331,7 @@ function SetupChecklist({ fleet, accounts, onQuery, onDismiss }: { fleet: FleetS
     { label: "Start Scout", done: fleet.agents.some((a) => a.kind === "scout" && a.state === "running") },
     { label: "Start Writer", done: fleet.agents.some((a) => a.kind === "writer" && a.state === "running") },
     { label: "Review your first draft", done: fleet.approvals.some((a) => a.status !== "pending") },
-    { label: "Link a platform account", done: accounts > 0, href: "/dashboard/accounts" },
+    { label: "Link a platform account", done: accounts > 0, href: accountsHref },
   ];
   const done = steps.filter((s) => s.done).length;
   if (fleet.setupDismissed || done === steps.length) return null;
@@ -368,8 +368,9 @@ function SetupChecklist({ fleet, accounts, onQuery, onDismiss }: { fleet: FleetS
 }
 
 function AgentPanel({
-  agent, fleet, liveSteps, onRun, onToggle, onStop, onTakeOver, onAutonomy, onDuplicate,
+  routes, agent, fleet, liveSteps, onRun, onToggle, onStop, onTakeOver, onAutonomy, onDuplicate,
 }: {
+  routes: FleetRoutes;
   agent: FleetAgent;
   fleet: FleetState;
   liveSteps?: { at: string; text: string; tone: "ok" | "info" | "warn" | "error" }[];
@@ -438,9 +439,9 @@ function AgentPanel({
       <div className="mt-4 flex flex-wrap gap-2">
         <Button size="sm" variant="gradient" onClick={() => onRun(false)} disabled={working}><Zap /> Run now</Button>
         <Button size="sm" variant="outline" onClick={() => onRun(true)} disabled={working}><FlaskConical /> Dry run</Button>
-        <Button size="sm" variant="outline" asChild><Link href={`/dashboard/agents/${agent.id}?tab=prompt`}><Settings2 /> Edit prompt and rules</Link></Button>
+        <Button size="sm" variant="outline" asChild><Link href={`${routes.agent(agent.id)}?tab=prompt`}><Settings2 /> Edit prompt and rules</Link></Button>
         <Button size="sm" variant="outline" onClick={onDuplicate}><Copy /> Duplicate</Button>
-        <Button size="sm" variant="ghost" asChild><Link href={`/dashboard/agents/runs?agent=${agent.id}`}><History /> View all runs</Link></Button>
+        <Button size="sm" variant="ghost" asChild><Link href={`${routes.runs}?agent=${agent.id}`}><History /> View all runs</Link></Button>
       </div>
 
       <ul className="mt-4 grid gap-1 text-xs text-muted-foreground sm:grid-cols-3">
@@ -450,7 +451,7 @@ function AgentPanel({
   );
 }
 
-function ActivityFeed({ fleet, live, search }: { fleet: FleetState; live: Record<string, { runId: string; steps: { at: string; text: string; tone: "ok" | "info" | "warn" | "error" }[] }>; search: string }) {
+function ActivityFeed({ fleet, live, search, runsHref }: { runsHref: string; fleet: FleetState; live: Record<string, { runId: string; steps: { at: string; text: string; tone: "ok" | "info" | "warn" | "error" }[] }>; search: string }) {
   const [errorsOnly, setErrorsOnly] = React.useState(false);
   const runs = fleet.runs
     .filter((r) => !errorsOnly || r.status === "error")
@@ -461,7 +462,7 @@ function ActivityFeed({ fleet, live, search }: { fleet: FleetState; live: Record
       <div className="mb-3 flex items-center gap-2">
         <button onClick={() => setErrorsOnly(false)} className={cn("rounded-full px-3 py-1 text-xs", !errorsOnly ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>All</button>
         <button onClick={() => setErrorsOnly(true)} className={cn("rounded-full px-3 py-1 text-xs", errorsOnly ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>Problems</button>
-        <Link href="/dashboard/agents/runs" className="ml-auto text-xs text-primary hover:underline">All runs</Link>
+        <Link href={runsHref} className="ml-auto text-xs text-primary hover:underline">All runs</Link>
       </div>
       {runs.length === 0 ? (
         <p className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">{errorsOnly ? "No problems. Nice." : "No runs yet. Press Run on an agent."}</p>
@@ -476,7 +477,7 @@ function ActivityFeed({ fleet, live, search }: { fleet: FleetState; live: Record
   );
 }
 
-function QuickGuardrails({ fleet, onChange }: { fleet: FleetState; onChange: (p: Partial<FleetState["guardrails"]>) => void }) {
+function QuickGuardrails({ fleet, onChange, guardrailsHref }: { guardrailsHref: string; fleet: FleetState; onChange: (p: Partial<FleetState["guardrails"]>) => void }) {
   const g = fleet.guardrails;
   return (
     <div className="space-y-3">
@@ -506,7 +507,7 @@ function QuickGuardrails({ fleet, onChange }: { fleet: FleetState; onChange: (p:
         </div>
         <Input type="number" min={0} max={99} value={g.minMatch} onChange={(e) => onChange({ minMatch: Math.max(0, Math.min(99, Number(e.target.value) || 0)) })} className="h-9 w-20" aria-label="Minimum match" />
       </div>
-      <Button variant="outline" className="w-full" asChild><Link href="/dashboard/agents/guardrails">All guardrails <ChevronRight /></Link></Button>
+      <Button variant="outline" className="w-full" asChild><Link href={guardrailsHref}>All guardrails <ChevronRight /></Link></Button>
     </div>
   );
 }

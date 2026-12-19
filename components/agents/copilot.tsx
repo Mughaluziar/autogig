@@ -8,6 +8,7 @@ import { COPILOT_SUGGESTIONS } from "@/lib/fleet-copilot";
 import { pendingApprovals, sumMetric, type ChatMessage, type FleetState } from "@/lib/fleet";
 import { HAS_BACKEND, useFleet } from "./fleet-provider";
 import { RunStatus, StepList } from "./agent-bits";
+import { useFleetRoutes } from "./fleet-routes";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -31,6 +32,7 @@ function greeting(fleet: FleetState, prevVisitAt: string, name: string): string 
 
 function TaskCard({ runId }: { runId: string }) {
   const { fleet, live } = useFleet();
+  const routes = useFleetRoutes();
   const run = fleet.runs.find((r) => r.id === runId);
   if (!run) return null;
   const liveRun = live[run.agentId]?.runId === runId ? live[run.agentId] : null;
@@ -45,11 +47,11 @@ function TaskCard({ runId }: { runId: string }) {
       {steps.length > 0 && <StepList steps={steps.slice(-6)} live={run.status === "running"} className="mt-2" />}
       <div className="mt-2 flex gap-2">
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
-          <Link href={`/dashboard/agents/runs?run=${run.id}`}>View run</Link>
+          <Link href={`${routes.runs}?run=${run.id}`}>View run</Link>
         </Button>
         {run.status !== "running" && (run.metrics.drafted ?? 0) + (run.metrics.followUps ?? 0) > 0 && (
           <Button size="sm" variant="gradient" className="h-7 px-2 text-xs" asChild>
-            <Link href="/dashboard/agents/approvals">Review drafts</Link>
+            <Link href={routes.approvals}>Review drafts</Link>
           </Button>
         )}
       </div>
