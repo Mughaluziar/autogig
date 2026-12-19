@@ -221,7 +221,11 @@ async def on_final(op: dict) -> dict:
         current = await operations.get(op["id"])
         if current is None or current.get("effects_pending") is not True:
             return current or op
-        done = await operations.update(op["id"], {"effects_pending": False}, expect_version=current["version"])
+        fields = {"effects_pending": False}
+        if subject.get("type") == "bank_transfer" and current["status"] in ("failed", "returned") \
+                and not current.get("reversed_at"):
+            fields["reversed_at"] = records.now()        # the hold went back to the balance: never send it again
+        done = await operations.update(op["id"], fields, expect_version=current["version"])
         if done:
             return done
     return op

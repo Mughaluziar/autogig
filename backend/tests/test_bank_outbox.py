@@ -96,6 +96,10 @@ def test_failed_withdrawal_is_reversed_and_frees_the_daily_limit(client, monkeyp
     assert res.json()["transfer"]["status"] == "failed" and wallet(client, "bank@example.com") == 500_00
     assert "Bank transfer failed" in [n["title"] for n in client.get("/api/notifications", headers=headers).json()]
     registry.use("payment_rails", None)
+    failed_op = op_for(client, res.json()["transfer"]["id"])
+    assert failed_op["reversed_at"]                                              # can't be retried into a double payout
+    with pytest.raises(outbox.OutboxError):
+        run(client, outbox.retry, {"id": "staff", "email": "s@example.com"}, failed_op["id"])
     assert withdraw(client, headers, acct, 100_00).status_code == 200            # the failed one didn't use the limit
     over = withdraw(client, headers, acct, 100_00)
     assert over.status_code == 409 and "a day" in over.json()["detail"]
