@@ -1025,6 +1025,7 @@ async def add_document(user: dict, app_id: str, label: str, data: bytes) -> dict
         raise CreditError(f"Each file must be between 1 byte and {MAX_DOC_BYTES // (1024 * 1024)} MB.", 422)
     mime, ext = sniff_document(data)
     import hashlib
+    from ..protection import fieldcrypt  # field-level encryption with TOKEN_ENCRYPTION_KEY; plain bytes without it
     existing = await store.find("credit_documents", {"application_id": app_id}, limit=20)
     if len(existing) >= MAX_DOCS:
         raise CreditError(f"At most {MAX_DOCS} documents per application.", 409)
@@ -1032,7 +1033,8 @@ async def add_document(user: dict, app_id: str, label: str, data: bytes) -> dict
     try:
         rec = await store.insert("credit_documents", user["id"], {
             "application_id": app_id, "slot": slot, "label": label, "mime": mime, "ext": ext, "size": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(), "data": data})
+            "sha256": hashlib.sha256(data).hexdigest(), "data": fieldcrypt.seal_bytes(data),
+            "encrypted": fieldcrypt.available()})
     except store.Conflict:
         raise CreditError("Another upload happened at the same moment. Try again.", 409)
     await audit(user, "document_uploaded", "credit_document", rec["id"], {"size": len(data), "mime": mime})
@@ -1050,7 +1052,8 @@ async def get_document(user: dict, doc_id: str, *, is_owner: bool) -> dict:
         raise CreditError("Document not found.", 404)
     if is_owner and doc["user_id"] != user["id"]:
         await audit(user, "document_viewed", "credit_document", doc_id, {"application_id": doc["application_id"]})
-    return doc
+    from ..protection import fieldcrypt
+    return {**doc, "data": fieldcrypt.open_bytes(doc.get("data"))}
 
 
 async def delete_document(user: dict, app_id: str, doc_id: str) -> None:
