@@ -117,7 +117,7 @@ function StatementSummaryBar({ s }: { s: PartnerStatement }) {
   const totals = Object.entries(s.summary.totalsCents ?? {}).filter(([, v]) => v);
   return (
     <div className="space-y-2">
-      <SummaryBar uniform items={[
+      <SummaryBar uniform className="sm:grid-flow-row sm:grid-cols-3" items={[
         { label: "Lines", value: String(s.summary.lines) },
         { label: "Matched", value: String(s.summary.matched), tone: "success" },
         { label: "Differ", value: String(s.summary.mismatch), tone: s.summary.mismatch ? "warning" : "default" },
