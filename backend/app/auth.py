@@ -44,7 +44,10 @@ RETIRED_ROLES = ("client",)
 MIN_PASSWORD_LENGTH = 8
 _ALGORITHM = "HS256"
 # PyJWT refuses a token whose `iat` is even a second ahead of this machine's clock. Instances (and a clock that steps
-# back, as WSL and VMs do after a sync) disagree by a little, which signed people out at random: allow that much.
+# back, as WSL and VMs do after a sync) disagree by a little, which signed people out at random. Our own tokens are
+# therefore decoded without the `iat` check: the signature and a strict `exp` are what make them valid, and PyJWT's
+# `leeway` would loosen `exp` too. Third-party id tokens (Apple) get CLOCK_LEEWAY_SECONDS on every time claim.
+OWN_TOKEN_OPTIONS = {"verify_iat": False}
 CLOCK_LEEWAY_SECONDS = 30
 _ph = PasswordHasher()
 
@@ -159,7 +162,7 @@ async def current_user(request: Request) -> dict:
     if not token:
         raise _unauthorized("Not signed in.")
     try:
-        claims = jwt.decode(token, get_settings().secret_key, algorithms=[_ALGORITHM], leeway=CLOCK_LEEWAY_SECONDS)
+        claims = jwt.decode(token, get_settings().secret_key, algorithms=[_ALGORITHM], options=OWN_TOKEN_OPTIONS)
     except jwt.ExpiredSignatureError:
         raise _unauthorized("Session expired — please sign in again.")
     except jwt.InvalidTokenError:

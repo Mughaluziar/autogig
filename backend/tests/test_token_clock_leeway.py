@@ -19,12 +19,12 @@ def test_a_token_from_a_clock_a_few_seconds_ahead_is_accepted(client, monkeypatc
     assert me.status_code == 200, me.text
 
 
-def test_leeway_is_small():
-    assert 0 < auth.CLOCK_LEEWAY_SECONDS <= 60
-    far = jwt.encode({"sub": "x", "iat": int(time.time()) + 600, "exp": int(time.time()) + 900},
-                     get_settings().secret_key, algorithm="HS256")
+def test_expiry_stays_strict():
+    """Skipping the iat check must not loosen exp: a token one second past expiry is refused."""
+    expired = jwt.encode({"sub": "x", "iat": int(time.time()) - 600, "exp": int(time.time()) - 1},
+                         get_settings().secret_key, algorithm="HS256")
     try:
-        jwt.decode(far, get_settings().secret_key, algorithms=["HS256"], leeway=auth.CLOCK_LEEWAY_SECONDS)
-        raise AssertionError("a token issued 10 minutes ahead must still be refused")
-    except jwt.ImmatureSignatureError:
+        jwt.decode(expired, get_settings().secret_key, algorithms=["HS256"], options=auth.OWN_TOKEN_OPTIONS)
+        raise AssertionError("an expired token must be refused")
+    except jwt.ExpiredSignatureError:
         pass
