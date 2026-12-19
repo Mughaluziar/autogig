@@ -29,7 +29,7 @@ refuses live money switches.
 
 ## Checks run
 
-- Backend: full suite on the combined branch (see the PR for the final count). Pre-existing order-dependent failures were
+- Backend: full suite on the combined branch: 1355 passed, 10 skipped, 0 failed. The earlier intermittent failures were
   traced to the `iat` issue above.
 - Frontend: `tsc --noEmit` clean, `next lint` clean, `npm run build` succeeds, deploy-guard tests 13/13, static QA 26 pass / 3 warn / 0 fail.
 - **Not done:** no browser pass of the new pages, no e2e run (`scripts/qa/e2e.mjs` labels were updated for the new
