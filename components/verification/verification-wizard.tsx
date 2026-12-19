@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { BankCard, ConsentForm, IdentityForm, IncomeForm } from "@/components/verification/verification-center";
-import { CHECK_STATUS, useVerification, type VerificationState } from "@/lib/verification";
+import { CHECK_STATUS, EXPIRED_TITLE, identityExpired, useVerification, type VerificationRequirement, type VerificationState } from "@/lib/verification";
 
 export type VerifyStep = "identity" | "bank" | "income" | "background" | "credit";
 
@@ -27,6 +27,8 @@ function stepState(step: VerifyStep, d: VerificationState): { done: boolean; lab
   if (step === "identity") {
     const ok = d.identityOk;
     const c = d.checks.identity;
+    // A check that passed once and lapsed is "expired — verify again", never "not started".
+    if (!ok && identityExpired(d)) return { done: false, label: "Expired · verify again", variant: "warning" };
     return { done: ok, ...(ok ? CHECK_STATUS.passed : c ? CHECK_STATUS[c.status] : { label: "Not started", variant: "secondary" as const }) };
   }
   if (step === "bank") {
@@ -49,21 +51,40 @@ export function bankingAccountsHref(pathname: string): string {
   return "/dashboard/banking/accounts";
 }
 
-export function VerificationWizard({ open, onClose, steps = ["identity"], reason, bankingHref: bankingHrefProp }: {
+/** A refusal's `requires` (server check types) as wizard steps, in the order the member should do them. */
+export function stepsFor(requires: VerificationRequirement[]): VerifyStep[] {
+  const steps = requires.map((r) => (r === "bank_account" ? "bank" : r) as VerifyStep);
+  return steps.length ? Array.from(new Set(steps)) : ["identity"];
+}
+
+export function VerificationWizard({ open, onClose, steps = ["identity"], reason, bankingHref: bankingHrefProp, initialStep, title, doneLabel = "Done" }: {
   open: boolean; onClose: () => void; steps?: VerifyStep[]; reason?: string; bankingHref?: string;
+  /** Open straight on this step's form (e.g. the first thing a refused action needs) instead of the checklist. */
+  initialStep?: VerifyStep;
+  title?: string; doneLabel?: string;
 }) {
   const pathname = usePathname() ?? "";
   const bankingHref = bankingHrefProp ?? bankingAccountsHref(pathname);
   const { data, loaded, refresh } = useVerification();
   const [active, setActive] = React.useState<VerifyStep | null>(null);
-  React.useEffect(() => { if (!open) setActive(null); }, [open]);
+  // Jump to the requested step once the state is known, unless it is already done or waiting on a reviewer.
+  const jumped = React.useRef(false);
+  React.useEffect(() => {
+    if (!open) { setActive(null); jumped.current = false; return; }
+    if (jumped.current || !initialStep || !data) return;
+    jumped.current = true;
+    const inFlight = ["pending", "in_review"].includes(data.checks[initialStep as "identity"]?.status ?? "");
+    const blocked = initialStep !== "identity" && initialStep !== "bank" && !data.identityOk;
+    if (!stepState(initialStep, data).done && !inFlight && !blocked) setActive(initialStep);
+  }, [open, initialStep, data]);
   const back = () => { setActive(null); refresh(); };
   const done = data ? steps.filter((s) => stepState(s, data).done).length : 0;
+  const expired = Boolean(data && steps.includes("identity") && identityExpired(data));
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       {!active && (
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" /> Verify your account</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" /> {title ?? (expired ? EXPIRED_TITLE : "Verify your account")}</DialogTitle>
           <DialogDescription>{reason ?? "Complete these checks to unlock funding. Each is checked by a provider and can be renewed later."}</DialogDescription>
         </DialogHeader>
       )}
@@ -100,7 +121,7 @@ export function VerificationWizard({ open, onClose, steps = ["identity"], reason
               })}
             </ul>
             <p className="text-xs text-muted-foreground">Simulated provider: no real checks run until a partner is approved.</p>
-            <DialogFooter><Button variant="ghost" onClick={onClose}>{done === steps.length ? "Done" : "Not now"}</Button></DialogFooter>
+            <DialogFooter>{done === steps.length ? <Button onClick={onClose}>{doneLabel}</Button> : <Button variant="ghost" onClick={onClose}>Not now</Button>}</DialogFooter>
           </div>
         )}
     </Dialog>

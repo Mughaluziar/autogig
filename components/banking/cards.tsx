@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { VerifyButton } from "@/components/verification/verification-wizard";
+import { useVerificationGate } from "@/components/verification/verification-gate";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Gift, Loader2, Lock, Snowflake, Sparkles, Undo2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -146,11 +147,14 @@ function DebitCardManager({ base }: { base: string }) {
   const { data, loaded, refresh } = useCards();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [needsVerification, setNeedsVerification] = React.useState(false);
+  const gate = useVerificationGate();
 
-  const issue = async () => {
+  const issue = async (): Promise<void> => {
     setBusy("issue");
     const res = await apiCall("/api/banking/cards");
     setBusy(null);
+    // Refused for verification: the wizard opens on the missing step, and the card is issued once it passes.
+    if (gate.intercept(res, () => void issue())) { setNeedsVerification(true); return; }
     if (!res || res.status >= 400) {
       if (res?.status === 403) setNeedsVerification(true);
       return toast({ title: "Card not issued", description: errorText(res?.data) });
@@ -188,12 +192,14 @@ function DebitCardManager({ base }: { base: string }) {
 
 function CardPanel({ data, card, refresh, base }: { data: CardOverview; card: DebitCard; refresh: () => void; base: string }) {
   const { toast } = useToast();
+  const gate = useVerificationGate();
   const [busy, setBusy] = React.useState<string | null>(null);
-  const status = async (action: "freeze" | "unfreeze" | "cancel") => {
+  const status = async (action: "freeze" | "unfreeze" | "cancel"): Promise<void> => {
     if (action === "cancel" && !window.confirm(`Cancel card ••${card.last4}? This can't be undone; you can get a new card afterwards.`)) return;
     setBusy(action);
     const res = await apiCall(`/api/banking/cards/${encodeURIComponent(card.id)}/status`, { action });
     setBusy(null);
+    if (gate.intercept(res, () => void status(action))) return;
     if (!res || res.status >= 400) return toast({ title: "Card not updated", description: errorText(res?.data) });
     toast({ title: action === "freeze" ? "Card frozen" : action === "unfreeze" ? "Card unfrozen" : "Card cancelled", variant: "success" });
     refresh();
