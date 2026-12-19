@@ -9,11 +9,11 @@
  * page until the window closes.
  */
 import * as React from "react";
-import Link from "next/link";
 import { Clock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoverForm } from "@/components/capital/protection-panel";
+import { VerificationWizard } from "@/components/verification/verification-wizard";
 import { API_URL, apiCall, apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { timeLeft, usd, type CoverOffer } from "@/lib/capital";
@@ -57,8 +57,14 @@ export function CoverOfferPrompt() {
     };
   }, [user, load]);
 
+  // Verification opens in place; the prompt snoozes itself first so only one dialog shows at a time.
+  const [verifying, setVerifying] = React.useState(false);
+  const wizard = (
+    <VerificationWizard open={verifying} onClose={() => { setVerifying(false); void load(); }} steps={["identity"]}
+      reason="Verify your identity so an operator can review it while the cover window is open." />
+  );
   const offer = offers.find((o) => !snoozed.has(o.order.id) && Date.parse(o.closesAt) > now);
-  if (!offer) return null;
+  if (!offer) return verifying ? wizard : null;
 
   const snooze = () => {
     const next = new Set(snoozed).add(offer.order.id);
@@ -84,6 +90,8 @@ export function CoverOfferPrompt() {
   const left = timeLeft(offer.closesAt, now);
 
   return (
+    <>
+    {wizard}
     <Dialog open onOpenChange={(v) => !v && snooze()}>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2 pr-6">
@@ -125,7 +133,7 @@ export function CoverOfferPrompt() {
               </p>
               <DialogFooter className="flex-wrap">
                 <Button variant="ghost" onClick={() => void dismiss()}>No thanks</Button>
-                <Button asChild onClick={snooze}><Link href="/dashboard/capital">Verify identity</Link></Button>
+                <Button onClick={() => { snooze(); setVerifying(true); }}>Verify identity</Button>
               </DialogFooter>
             </>
           )}
@@ -142,5 +150,6 @@ export function CoverOfferPrompt() {
         </>
       )}
     </Dialog>
+    </>
   );
 }

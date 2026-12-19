@@ -4,12 +4,11 @@ import Link from "next/link";
 import { BadgeCheck, ChevronRight, HandCoins, LifeBuoy } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreditApplyDialog } from "@/components/credit/borrower";
-import { VerificationWizard, type VerifyStep } from "@/components/verification/verification-wizard";
+import { FUNDING_STEPS, VerificationWizard, type VerifyStep } from "@/components/verification/verification-wizard";
 import { API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useVerification } from "@/lib/verification";
 
-const FUNDING_STEPS: VerifyStep[] = ["identity", "bank", "income"];
 
 /** Verification and credit as in-place steps: opens the wizard or the credit sheet, never a separate destination. */
 function useFundingFlow() {

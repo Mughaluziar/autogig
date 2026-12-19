@@ -1,6 +1,6 @@
 "use client";
-import { SectionHero } from "@/components/shared/section-hero";
 import * as React from "react";
+import { SectionHero } from "@/components/shared/section-hero";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, Briefcase, Coins, Loader2, PieChart, ShieldCheck, Sparkles } from "lucide-react";
