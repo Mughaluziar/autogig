@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
-import { apiCall, apiGet } from "@/lib/api";
+import { LoadState } from "@/components/shared/load-state";
+import { API_URL, apiCall, apiGet } from "@/lib/api";
 
 type Board = { provider: string; slug: string };
 type Provider = { id: string; name: string; hint: string; terms: string; enabled: boolean };
@@ -25,16 +26,20 @@ export function CompanyBoards({ onChange }: { onChange?: () => void }) {
   const [provider, setProvider] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let alive = true;
+    setFailed(false);
     apiGet<BoardsResponse>("/api/radar/boards").then((res) => {
-      if (!alive || !res) return;
+      if (!alive) return;
+      if (!res) return setFailed(true);
       setData(res);
       setProvider((current) => current || res.providers.find((p) => p.enabled)?.id || "");
     });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
 
   const save = async (boards: Board[], success: string) => {
     setSaving(true);
@@ -50,6 +55,9 @@ export function CompanyBoards({ onChange }: { onChange?: () => void }) {
     return true;
   };
 
+  if (!data && API_URL) {
+    return <LoadState loading={!failed} error={failed ? "Your company boards couldn’t be loaded." : ""} onRetry={() => setAttempt((n) => n + 1)} />;
+  }
   if (!data) {
     return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Company boards are available once the backend is connected.</CardContent></Card>;
   }

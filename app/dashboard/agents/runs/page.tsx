@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { successRate, sumMetric, type FleetRun } from "@/lib/fleet";
+import { MAX_RUNS, successRate, sumMetric, type FleetRun } from "@/lib/fleet";
 import { useFleet } from "@/components/agents/fleet-provider";
 import { RunRow, StatTile } from "@/components/agents/agent-bits";
 
@@ -64,7 +64,7 @@ function Runs() {
         <div>
           <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
           <h1 className="text-xl font-semibold tracking-tight">Runs</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Every run, step by step. The latest {fleet.runs.length} are kept.</p>
+          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Every run, step by step. The latest {MAX_RUNS} are kept.</p>
         </div>
         <Button variant="outline" onClick={exportCsv} disabled={!runs.length}><Download /> Export CSV</Button>
       </div>
