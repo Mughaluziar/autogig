@@ -165,9 +165,13 @@ await guard("auth", "email-first signup UI", async () => {
     return route.fulfill({ json: { verificationPending: true } });
   });
   const email = unique("proof");
-  await page.goto("/signup/investor");
+  await page.goto("/signup/freelancer");
   await page.fill("#first", "Email"); await page.fill("#last", "Proof"); await page.fill("#email", email);
   await pickCountry(page);
+  await page.getByRole("spinbutton", { name: /Hourly rate/ }).fill("55");
+  await page.getByRole("textbox", { name: "Primary skills" }).fill("React, Python");
+  await page.locator("select#experience").selectOption({ index: 1 });
+  await page.locator("select#availability").selectOption({ index: 1 });
   await page.fill("#password", PW); await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Sign up with Email", exact: true }).click();
   const input = page.getByLabel("Email confirmation code");
@@ -176,7 +180,7 @@ await guard("auth", "email-first signup UI", async () => {
     firstRequest?.email === email && !(await ctx.cookies()).some((c) => c.name === "autopilot_session"));
   await input.fill("local-browser-test-confirmation");
   await page.getByRole("button", { name: "Confirm email and create account" }).click();
-  await page.waitForURL((url) => url.pathname === "/investor", { timeout: 15000 });
+  await page.waitForURL((url) => url.pathname === "/freelancer", { timeout: 15000 });
   check("auth", "the form resubmits inbox proof and opens the signed-in portal", redeemed === "local-browser-test-confirmation");
   await ctx.close();
 });
@@ -397,7 +401,11 @@ const investor = { first: "Ivan", last: `Invest${RUN}`, email: unique("investor"
 const ctxs = {}; const pages = {};
 await guard("pool", "setup accounts", async () => {
   for (const [key, role, u] of [["agency", "admin", agency], ["agency2", "admin", agency2], ["bob", "freelancer", bob], ["investor", "investor", investor]]) {
-    ctxs[key] = await newCtx(); pages[key] = await signupUI(ctxs[key], role, u);
+    ctxs[key] = await newCtx();
+    if (role !== "investor") { pages[key] = await signupUI(ctxs[key], role, u); continue; }
+    const legal = await (await ctxs[key].request.get("/api/legal/versions")).json(); // investor signup UI is retired
+    await ctxs[key].request.post("/api/auth/signup", { headers: { Origin: BASE, "X-Session-Mode": "cookie" }, data: { name: `${u.first} ${u.last}`, email: u.email, password: PW, role, acceptedTerms: legal } });
+    pages[key] = await newPage(ctxs[key]);
   }
   ctxs.ann = await newCtx(); pages.ann = await loginUI(ctxs.ann, "Freelancer", ann.email, ann.pw2);
   ctxs.owner = await newCtx(); pages.owner = await signupUI(ctxs.owner, "admin", owner);
@@ -407,7 +415,7 @@ await guard("pool", "setup accounts", async () => {
 });
 
 await guard("pool", "agency creates a spec (UI)", async () => {
-  const p = pages.agency; await p.goto("/dashboard/pool"); await p.waitForTimeout(1500);
+  const p = pages.agency; await p.goto("/dashboard/pool"); await p.getByText("No specs yet").first().waitFor({ timeout: 20000 }).catch(() => {});
   check("pool", "agency pool page loads with an empty state", /No specs yet/.test(await text(p)), (await text(p)).slice(0, 100));
   await p.getByRole("button", { name: /New spec/ }).click();
   await p.fill("#sp-title", "Build an analytics dashboard"); await p.fill("#sp-sum", "React + charts, auth, CSV export.");
@@ -570,7 +578,8 @@ await guard("demo", "messages popup, sign-in buttons and saving before a reload"
     new URL(p.url()).pathname === "/freelancer" && boxes.messages.x < 400 && boxes.bot.x > 800, JSON.stringify(boxes));
   const anon = await newCtx(); const a = await newPage(anon);
   for (const path of ["/login", "/signup/freelancer"]) {
-    await a.goto(path, { waitUntil: "networkidle" }); await a.waitForTimeout(500);
+    await a.goto(path, { waitUntil: "networkidle" });
+    await a.getByText("not available yet").first().waitFor({ timeout: 20000 }).catch(() => {});
     const body = await text(a);
     check("demo", `${path}: Google, Apple and Microsoft are shown as not available yet, with no working link`,
       ["Google", "Apple", "Microsoft"].every((n) => body.includes(n)) && /not available yet/i.test(body) && (await a.locator('a[href*="/oauth/"]').count()) === 0);
@@ -624,8 +633,10 @@ await guard("responsive", "layouts", async () => {
         await p.getByRole("button").filter({ has: p.locator("svg") }).first().click().catch(() => {});
         await p.waitForTimeout(500);
         const nav = await text(p);
-        check("responsive", "mobile: the hamburger menu opens the navigation (Open Specs, My Bids visible)", /Open Specs/.test(nav) && /My Bids/.test(nav));
+        check("responsive", "mobile: the hamburger menu opens the navigation (Job Radar, My Contracts visible)", /Job Radar/.test(nav) && /My Contracts/.test(nav));
         await p.screenshot({ path: `${SHOTS}/mobile-nav.png` });
+        await p.goto("/freelancer/contracts"); await p.waitForTimeout(900);
+        check("responsive", "mobile: My Bids is reachable from My Contracts", /My Bids/.test(await text(p)));
       }
       await p.close();
     }
@@ -706,7 +717,10 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   const owedShown = (cc.match(/\$([\d,]+(?:\.\d+)?) owed to freelancers/) || [])[1];
   const owedApi = earn && typeof earn.owed === "number" ? earn.owed : 0;
   check("demo", "Command Center owed-to-freelancers figure equals the server's earnings summary", owedShown !== undefined && Number(owedShown.replace(/,/g, "")) === owedApi, `${owedShown} vs ${owedApi}`);
-  check("demo", "a new account's Revenue (MTD) is $0 with no trend badge and the chart shows its empty state", /Revenue \(MTD\)\s*\$0(?!\.?\d)/i.test(cc) && !/\+\d+%/.test(cc) && /No income recorded yet/i.test(cc), cc.slice(0, 200));
+  const fresh = await ctxs.agency2.newPage(); // records no income anywhere in this suite
+  await fresh.goto("/dashboard/command", { waitUntil: "networkidle" }); await fresh.getByText("Revenue (MTD)").first().waitFor({ timeout: 20000 }).catch(() => {});
+  const freshCc = await text(fresh); await fresh.close();
+  check("demo", "a new account's Revenue (MTD) is $0 with no trend badge and the chart shows its empty state", /Revenue \(MTD\)\s*\$0(?!\.?\d)/i.test(freshCc) && !/\+\d+%/.test(freshCc) && /No income recorded yet/i.test(freshCc), freshCc.slice(0, 200));
   const specsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/specs")).body;
   const contractsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/contracts")).body;
   const tile = async (label) => (await ag.locator("dl > *", { hasText: new RegExp(`^\\s*${label}`, "i") }).first().innerText()).replace(/\s+/g, " ");
@@ -717,7 +731,7 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   await ag.getByRole("tab", { name: /Activity/ }).click(); await ag.waitForTimeout(400);
   const activity = await text(ag);
   check("demo", "Command Center Activity tab opens and shows no 'never' timestamps", (await ag.getByRole("tab", { name: /Activity/, selected: true }).count()) === 1 && !/\bnever\b/i.test(activity), activity.slice(-300));
-  check("demo", "Command Center has no Agent Fleet panel", !/Agent Fleet/.test(cc));
+  check("demo", "Command Center links to the Agent Fleet", (await ag.locator('main a[href="/dashboard/agents"]').count()) > 0);
 
   // Coming soon pages stay on their URL and say so.
   await ag.goto("/dashboard/agents", { waitUntil: "networkidle" }); await ag.waitForTimeout(800);
@@ -812,7 +826,7 @@ await guard("reliability", "multi-tab workspace saves", async () => {
   const sent = puts.length;
   await add(t2, "AnotherStaleEdit"); await t2.waitForTimeout(2200);
   check("reliability", "after a conflict the stale tab sends nothing more (no blind retry, no overwrite)", puts.length === sent, puts.slice(sent).join(","));
-  const fresh = await ctx.newPage(); await refer(fresh); const serverText = await text(fresh);
+  const fresh = await ctx.newPage(); await refer(fresh); await fresh.getByText("Beta").first().waitFor({ timeout: 20000 }).catch(() => {}); const serverText = await text(fresh);
   check("reliability", "the server still has the first tab's data, with nothing from the stale tab", /Alpha/.test(serverText) && /Beta/.test(serverText) && !/FromStaleTab|AnotherStaleEdit/.test(serverText), serverText.slice(0, 200));
   // 4. Reload resolves it: latest data shown, new edits save again.
   await t2.getByRole("button", { name: "Reload now" }).click(); await t2.waitForLoadState("networkidle"); await t2.waitForTimeout(800);
@@ -853,7 +867,11 @@ await guard("reliability", "wrong-role URLs", async () => {
     const fl = r.calls.filter((c) => /^\/api\/pool\/(specs|my-|earnings)/.test(c));
     check("reliability", `agency opening ${route}: access-denied page and no freelancer API calls`, r.denied && fl.length === 0 && r.url === route, `${r.denied} ${fl.join(",")}`); await r.p.close();
   }
-  for (const route of ["/dashboard/command", "/dashboard/pool", "/dashboard/automation", "/investor", "/dashboard/capital"]) {
+  const moved = await probe(ctxs.agency, "/dashboard/automation");
+  await moved.p.waitForURL("**/dashboard/agents", { timeout: 20000 }).catch(() => {});
+  const landed = new URL(moved.p.url()).pathname;
+  check("reliability", "/dashboard/automation redirects the agency to the Agent Fleet", !moved.denied && landed === "/dashboard/agents", `${moved.denied} ${landed}`); await moved.p.close();
+  for (const route of ["/dashboard/command", "/dashboard/pool", "/investor", "/dashboard/capital"]) {
     const r = await probe(ctxs.agency, route);
     check("reliability", `agency can open ${route}`, !r.denied && r.url === route, `${r.denied} ${r.url}`); await r.p.close();
   }
@@ -1153,7 +1171,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   const lp = await newPage(await newCtx());
   await lp.goto("/", { waitUntil: "networkidle" }); await lp.waitForTimeout(800);
   const landing = await text(lp);
-  check("credit", "the public landing page no longer promises payment ('You still get paid') or says orders are 'insured'", !/You still get paid|Insure every|insured for up to/i.test(landing) && /Simulated/.test(landing), landing.match(/You still get paid|Insure every|insured for up to/i)?.[0] ?? "");
+  check("credit", "the public landing page no longer promises payment ('You still get paid') or says orders are 'insured'", !/You still get paid|Insure every|insured for up to/i.test(landing) && /simulated/i.test(landing), landing.match(/You still get paid|Insure every|insured for up to/i)?.[0] ?? "");
   const tablet = await newCtx({ width: 768, height: 1024 });
   await tablet.addCookies(await ctxs.investor.cookies());
   const tabletPage = await newPage(tablet);
