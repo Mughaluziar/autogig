@@ -6,6 +6,7 @@ Nango/Composio credentials alone.
 """
 import logging
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -397,7 +398,7 @@ async def delete_nango_connection(integration_id: str, user: dict = Depends(curr
         try:
             async with httpx.AsyncClient(timeout=15) as client:
                 response = await client.delete(
-                    f"{settings.nango_base_url.rstrip('/')}/connection/{connection_id}",
+                    f"{settings.nango_base_url.rstrip('/')}/connection/{quote(connection_id, safe='')}",
                     params={"provider_config_key": integration_id},
                     headers={"Authorization": f"Bearer {settings.nango_secret_key}"},
                 )
