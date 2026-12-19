@@ -8,6 +8,7 @@ POST   /api/orders/accounts                connect an account (API via Nango / o
 PATCH  /api/orders/accounts/{id}           rename
 DELETE /api/orders/accounts/{id}           disconnect (orders are kept)
 POST   /api/orders/accounts/{id}/sync      poll the platform now
+POST   /api/orders/accounts/{id}/reconnect re-check an API connection with the platform and resume syncing
 POST   /api/orders/accounts/{id}/inbound   create or rotate the account's forwarding address
 GET    /api/orders/{id}                    one order + its audit trail
 POST   /api/orders/{id}/verify             re-check with the platform now
@@ -24,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .. import repo
 from ..auth import current_user, is_owner
@@ -70,6 +71,7 @@ def account_out(account: dict) -> dict:
         "consecutiveFailures": account.get("consecutive_failures", 0),
         "nextSyncAt": _iso(account.get("next_sync_at")),
         "createdAt": _iso(account.get("created_at")),
+        "health": store.connection_health(account),
     }
 
 
@@ -202,7 +204,9 @@ async def capabilities(user: dict = Depends(current_user)):
     return {
         "platforms": rows,
         "unsupported": UNSUPPORTED_PLATFORMS,
-        "scheduler": bool(settings.redis_url),
+        # Background polling runs in the API process (JOBS_RUNNER) or an arq worker (REDIS_URL).
+        "scheduler": bool(settings.redis_url or (settings.jobs_runner and "order_sync" not in
+                                                  {n.strip() for n in settings.jobs_disabled.split(",")})),
         "inboundEmail": inbound_ready,
     }
 
@@ -357,6 +361,57 @@ async def sync_account(account_id: str, user: dict = Depends(current_user)):
     return {**result, "account": account_out(account)}
 
 
+class ReconnectBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    # A Nango connection the user just re-authorised, when the Connect flow gave a new id. Optional: by default the
+    # account's own connection is checked again.
+    connection_id: str | None = Field(default=None, alias="connectionId", min_length=1, max_length=200)
+
+
+@router.post("/orders/accounts/{account_id}/reconnect")
+async def reconnect_account(account_id: str, background: BackgroundTasks, body: ReconnectBody | None = None,
+                            user: dict = Depends(current_user)):
+    """After the user re-authorised an API connection (or to retry one that keeps failing): ask the platform who the
+    account is again, and only if it is the same account, clear the failure state and sync it now."""
+    account = await _own_account(user["id"], account_id)
+    connection = dict(account.get("connection") or {})
+    if connection.get("kind") not in store.API_CONNECTION_KINDS:
+        raise HTTPException(422, "Email-only accounts have no API connection to reconnect.")
+    adapter = get_adapter(account["platform"])
+    settings = get_settings()
+    if adapter is None or not _api_connect_ready(adapter, settings, _nango_integrations_allowed(settings), user):
+        raise HTTPException(503, f"{account['platform']} API access is not enabled in this environment.")
+    if connection["kind"] == "nango":
+        connection_id = (body.connection_id if body and body.connection_id else connection.get("connectionId")) or ""
+        if not connection_id:
+            raise HTTPException(422, "Connect the account again first; the connection id is missing.")
+        others = [a for a in await store.list_accounts(user["id"])
+                  if a["id"] != account_id and a.get("status") != "disabled"
+                  and (a.get("connection") or {}).get("connectionId") == connection_id]
+        if others:
+            raise HTTPException(409, "That connection is already used by another account.")
+        await verify_nango_connection(user["id"], adapter.integration_id, connection_id)
+        connection.update(integrationId=adapter.integration_id, connectionId=connection_id)
+    try:
+        identity = await adapter.identify({**account, "connection": connection})
+    except AdapterError as exc:
+        await store.update_account(user["id"], account_id, {"last_sync_status": "error",
+                                                            "last_sync_error": str(exc)[:300]})
+        raise HTTPException(502, f"Could not read the {adapter.platform} account: {exc}")
+    if account.get("external_account_id") and identity.external_account_id != account["external_account_id"]:
+        raise HTTPException(409, f"That is a different {adapter.platform} account. Add it as a new account instead.")
+    updated = await store.update_account(user["id"], account_id, {
+        "connection": connection, "status": "active", "consecutive_failures": 0, "last_sync_status": None,
+        "last_sync_error": None, "next_sync_at": store.now(),
+        "external_account_id": identity.external_account_id, "handle": identity.handle or account.get("handle") or "",
+    })
+    await service._event(user["id"], "account_reconnected", f"Reconnected {account.get('label')}",
+                         account_id=account_id, status="success")
+    await repo.log_activity(user["id"], "Order Sync", f"Reconnected {adapter.platform} account {account.get('label')}")
+    background.add_task(_safe_sync, user["id"], account_id)
+    return account_out(updated)
+
+
 @router.post("/orders/accounts/{account_id}/inbound")
 async def rotate_inbound(account_id: str, user: dict = Depends(current_user)):
     await _own_account(user["id"], account_id)
@@ -460,8 +515,10 @@ async def nango_webhook(request: Request, background: BackgroundTasks):
         payload = json.loads(raw)
     except ValueError:
         raise HTTPException(422, "Webhook body is not JSON.")
+    if isinstance(payload, dict) and payload.get("type") == "auth" and payload.get("success") is False:
+        return await _auth_failed(payload)
     if not isinstance(payload, dict) or payload.get("type") != "forward":
-        # Auth and sync notifications from Nango itself carry no orders.
+        # Other auth and sync notifications from Nango itself carry no orders.
         return {"accepted": True, "matched": 0}
     provider_key = str(payload.get("providerConfigKey") or "")
     connection_id = str(payload.get("connectionId") or "")
@@ -477,6 +534,33 @@ async def nango_webhook(request: Request, background: BackgroundTasks):
             hinted += len(ids)
             background.add_task(_safe_hint, account["user_id"], account, ids)
     return {"accepted": True, "matched": len(accounts), "hinted": hinted}
+
+
+async def _auth_failed(payload: dict) -> dict:
+    """Nango could not create, override or refresh a connection's credentials (e.g. the user revoked access on the
+    platform). Every account on that connection needs reconnecting: stop polling it and tell its owner."""
+    provider_key = str(payload.get("providerConfigKey") or "")[:120]
+    connection_id = str(payload.get("connectionId") or "")[:200]
+    if not provider_key or not connection_id:
+        return {"accepted": True, "matched": 0}
+    accounts = await store.accounts_for_connection(provider_key, connection_id)
+    error = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+    reason = str(error.get("type") or payload.get("operation") or "auth")[:60]
+    changed = 0
+    for account in accounts:
+        if account.get("status") == "needs_reauth":
+            continue
+        message = "The platform stopped accepting this connection. Reconnect the account to resume order sync."
+        await store.update_account(account["user_id"], account["id"], {
+            "status": "needs_reauth", "last_sync_status": "error", "last_sync_error": message, "next_sync_at": None,
+        })
+        await service._event(account["user_id"], "connection_expired", message, account_id=account["id"],
+                             status="error", data={"reason": reason})
+        await repo.notify(account["user_id"], f"Reconnect {account.get('label') or account['platform']}",
+                          f"{account['platform']} stopped accepting AutoGig's connection, so orders aren't syncing. "
+                          "Reconnect it in Accounts & Gigs.", "warning")
+        changed += 1
+    return {"accepted": True, "matched": len(accounts), "needsReauth": changed}
 
 
 async def _safe_hint(user_id: str, account: dict, ids: list[str]) -> None:

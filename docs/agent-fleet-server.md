@@ -188,7 +188,16 @@ Add a time-zone field to the Guardrails page. Fill it from
 - A run that is still in progress after 15 minutes is taken to be interrupted (for example, by a restart). It is
   closed as failed, and the agent can run again.
 - The scheduler does not run agents for accounts that are scheduled for deletion, have not accepted the current
-  terms, are not verified when verification is required, or are not agency accounts. Such an account's fleet
+  terms, are not verified when verification is required, or are not agency (`admin`) or freelancer accounts (platform
+  owners are allowed too; investors are not). Such an account's fleet
   is scheduled again at its next change, for example the next page visit.
 - Account export and deletion include `fleet_states`, `fleet_runs` and `fleet_approvals`
   (`docs/data-lifecycle.md`).
+
+## Account Keeper and connection health
+
+The Account Keeper reads `accounts.service.keeper_view`: each marketplace profile (`kind: "profile"`, with its level)
+followed by each API order connection (`kind: "connection"`, with `health`, see `docs/marketplace-accounts.md`). A
+connection whose health is `needs_reauth` ("Reconnect it in Accounts & Gigs") or `failing` ("order sync is failing (3
+attempts in a row)") counts as one issue each, next to unverified profiles and low bid credits. The run's metrics are
+`{accounts, connections, issues}`. Email-only order accounts are not connections and are never reported.
