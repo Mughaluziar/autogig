@@ -82,6 +82,8 @@ export function LiveMap({
   const router = useRouter();
   const routes = useFleetRoutes();
   const [fit, setFit] = React.useState(false);
+  // Phones start fitted to the width (the whole map at a glance); "Actual size" scrolls sideways inside the panel.
+  React.useEffect(() => { if (window.matchMedia("(max-width: 639px)").matches) setFit(true); }, []);
   const [replay, setReplay] = React.useState<{ agentId: string; caption: string } | null>(null);
   const replayTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => { if (replayTimer.current) clearTimeout(replayTimer.current); }, []);

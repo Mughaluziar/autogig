@@ -190,18 +190,18 @@ export function CopilotLauncher({ hideOnDesktop, userName }: { hideOnDesktop?: b
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105",
+          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-105",
           hideOnDesktop && "lg:hidden"
         )}
         aria-label="Open Copilot"
       >
         <Sparkles className="size-4" /> Copilot
-        {pending > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-primary">{pending}</span>}
+        {pending > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-primary-foreground text-[11px] font-bold text-primary">{pending}</span>}
       </button>
       {open && (
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] animate-fade-in sm:inset-y-0 sm:left-auto sm:right-0 sm:h-full sm:w-[420px]">
+          <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] animate-fade-in sm:inset-y-0 sm:left-auto sm:right-0 sm:h-full sm:w-[420px] sm:max-w-full">
             <CopilotPanel className="w-full rounded-b-none bg-card sm:rounded-none" onClose={() => setOpen(false)} userName={userName} />
           </div>
         </div>
