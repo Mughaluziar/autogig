@@ -243,6 +243,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: capital_store._mem["credit_agreements"], scrub=("title",)),
     Coll("credit_documents", _uid(), "delete", "Private supporting documents uploaded with a credit application (the file contents are never exported).", True,
          lambda: capital_store._mem["credit_documents"], exclude=("data",)),
+    Coll("credit_limits", _uid(), "delete", "The member's computed project-credit limit and the factors behind it.", True,
+         lambda: capital_store._mem["credit_limits"]),
     Coll("credit_audit", _uid(), "keep", "Append-only audit trail of credit actions (ids and amounts, no personal text).", True,
          lambda: capital_store._mem["credit_audit"]),
     # Simulated crypto investment pools (app/capital/crypto_pools.py; record collections from app/records.py).
