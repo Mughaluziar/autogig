@@ -71,8 +71,8 @@ function AgentDetail() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(agent);
   const blocked = blockedReason(fleet, agent, { scheduled: false });
 
-  const run = (dryRun: boolean) => {
-    const res = startRun(agent.id, { dryRun });
+  const run = async (dryRun: boolean) => {
+    const res = await startRun(agent.id, { dryRun });
     if ("blocked" in res) toast({ title: `${agent.name} can't run`, description: res.blocked });
     else setTab("overview");
   };
@@ -88,7 +88,12 @@ function AgentDetail() {
     writer: [weekStat("drafted", "Drafts (7d)"), { label: "Waiting", value: pending.length }],
     applier: [weekStat("followUps", "Follow-ups (7d)"), weekStat("ghosted", "Marked ghosted")],
     closer: [weekStat("drafted", "Replies (7d)"), { label: "Waiting", value: pending.length }],
-    keeper: [{ label: "Issues found", value: runs[0]?.metrics.issues ?? 0 }, { label: "Accounts", value: runs[0]?.metrics.accounts ?? 0 }],
+    keeper: [
+      { label: "Issues found", value: runs[0]?.metrics.issues ?? 0 },
+      { label: "Accounts", value: runs[0]?.metrics.accounts ?? 0 },
+      // API connections checked; only the server's Account Keeper reports it.
+      ...(runs[0]?.metrics.connections !== undefined ? [{ label: "Connections", value: runs[0].metrics.connections }] : []),
+    ],
   }[agent.kind];
 
   return (
@@ -110,8 +115,8 @@ function AgentDetail() {
             <p className="mt-1 text-xs text-muted-foreground">{SCHEDULE_LABEL[agent.schedule]} · {scheduleNote(fleet, agent)}</p>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-            <Button variant="gradient" onClick={() => run(false)} disabled={working}><Zap /> Run now</Button>
-            <Button variant="outline" onClick={() => run(true)} disabled={working}><FlaskConical /> Dry run</Button>
+            <Button variant="gradient" onClick={() => void run(false)} disabled={working}><Zap /> Run now</Button>
+            <Button variant="outline" onClick={() => void run(true)} disabled={working}><FlaskConical /> Dry run</Button>
             <Button variant="outline" onClick={() => setAgentState([agent.id], agent.state === "running" ? "paused" : "running", "Paused by you.")} disabled={fleet.guardrails.killSwitch && agent.state !== "running"}>
               {agent.state === "running" ? <><Pause /> Pause</> : <><Play /> {agent.state === "stopped" ? "Restart" : "Resume"}</>}
             </Button>
@@ -192,7 +197,7 @@ function AgentDetail() {
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
                 <Button variant="gradient" onClick={save} disabled={!dirty}><Save /> Save changes</Button>
                 <Button variant="ghost" onClick={() => setDraft(agent)} disabled={!dirty}>Discard</Button>
-                <Button variant="outline" className="ml-auto" onClick={() => { if (dirty) save(); run(true); }}><FlaskConical /> Save and dry run</Button>
+                <Button variant="outline" className="ml-auto" onClick={() => { if (dirty) save(); void run(true); }}><FlaskConical /> Save and dry run</Button>
               </div>
             </section>
           </TabsContent>

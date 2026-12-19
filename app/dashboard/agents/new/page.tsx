@@ -55,7 +55,7 @@ function NewAgent() {
     const final: FleetAgent = { ...agent, name, state: startNow && !fleet.guardrails.killSwitch ? "running" : "paused", createdAt: new Date().toISOString() };
     addAgent(final);
     toast({ title: `${name} deployed`, description: final.state === "running" ? "It's live and on its schedule." : "It's paused until you start it.", variant: "success" });
-    if (dryRun) startRun(final.id, { dryRun: true });
+    if (dryRun) void startRun(final.id, { dryRun: true });
     router.push(routes.agent(final.id));
   };
 

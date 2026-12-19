@@ -133,6 +133,13 @@ const TRIGGER_LABEL: Record<FleetRun["trigger"], string> = {
   manual: "You", schedule: "Schedule", chain: "Hand-off", copilot: "Copilot", "dry-run": "Dry run",
 };
 
+/** Readable names for run metrics; others show their key. Account Keeper reports accounts, connections and issues. */
+const METRIC_LABEL: Record<string, string> = {
+  followUps: "follow-ups", connections: "API connections", accounts: "accounts", issues: "issues",
+};
+const metricText = (key: string, value: number) =>
+  `${value} ${METRIC_LABEL[key] ?? key}`.replace(/^1 (API connections|accounts|issues)$/, (_m, w: string) => `1 ${w.replace(/s$/, "")}`);
+
 export function RunRow({ run, defaultOpen, liveSteps }: { run: FleetRun; defaultOpen?: boolean; liveSteps?: RunStep[] }) {
   const [open, setOpen] = React.useState(!!defaultOpen);
   const steps = liveSteps ?? run.steps;
@@ -150,7 +157,7 @@ export function RunRow({ run, defaultOpen, liveSteps }: { run: FleetRun; default
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             {TRIGGER_LABEL[run.trigger]} · {formatRelative(run.startedAt)}
             {run.finishedAt && ` · ${Math.max(1, Math.round((Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000))}s`}
-            {metrics.length > 0 && ` · ${metrics.map(([k, v]) => `${v} ${k}`).join(" · ")}`}
+            {metrics.length > 0 && ` · ${metrics.map(([k, v]) => metricText(k, v)).join(" · ")}`}
           </p>
         </div>
       </button>

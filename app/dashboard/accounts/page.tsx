@@ -8,6 +8,8 @@ import {
 import { SectionHero } from "@/components/shared/section-hero";
 import { SummaryBar } from "@/components/shared/summary-bar";
 import { AccountsNav } from "@/components/dashboard/accounts-nav";
+import { DisconnectNangoDialog } from "@/components/dashboard/connection-health";
+import { useProfileImport } from "@/lib/profile-import";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -91,6 +93,9 @@ export default function AccountsPage() {
   const [nangoIntegrations, setNangoIntegrations] = React.useState<string[]>([]);
   const [nangoConnections, setNangoConnections] = React.useState<Record<string, { connectionId: string; connectedAt?: string }>>({});
   const [nangoLoading, setNangoLoading] = React.useState<string | null>(null);
+  const [nangoDisconnect, setNangoDisconnect] = React.useState<string | null>(null);
+  // Marketplace profiles kept in this browser move to the server once (docs/marketplace-accounts.md).
+  useProfileImport();
 
   React.useEffect(() => {
     let active = true;
@@ -353,22 +358,44 @@ export default function AccountsPage() {
       ]} />
 
 
-      {nangoIntegrations.length > 0 && <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="text-base">Secure account connections</CardTitle>
-          <CardDescription>Nango manages OAuth credentials and refresh. Only integrations explicitly enabled by the service are shown; marketplace approval is still required.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {nangoIntegrations.map((integrationId) => <div key={integrationId} className="flex items-center gap-2 rounded-md border px-2 py-1">
-            <span className="text-sm">{integrationId}</span>
-            {nangoConnections[integrationId] && <Badge variant="success">Connected</Badge>}
-            <Button size="sm" variant="outline" disabled={!!nangoLoading} onClick={() => void startNangoConnect(integrationId)}>
-              {nangoLoading === integrationId ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />}
-              {nangoConnections[integrationId] ? "Reconnect" : "Connect"}
-            </Button>
-          </div>)}
-        </CardContent>
-      </Card>}
+      {nangoIntegrations.length > 0 && <section className="mt-6 space-y-2" data-testid="nango-connections">
+        <div>
+          <h2 className="text-base font-semibold">Secure account connections</h2>
+          <p className="text-sm text-muted-foreground">Nango manages OAuth credentials and refresh. Only integrations explicitly enabled by the service are shown; marketplace approval is still required.</p>
+        </div>
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Secure account connections">
+          {nangoIntegrations.map((integrationId) => {
+            const conn = nangoConnections[integrationId];
+            return (
+              <li key={integrationId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{integrationId}</p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className={`size-2 rounded-full ${conn ? "bg-success" : "bg-muted-foreground/50"}`} aria-hidden />
+                    {conn ? `Connected${conn.connectedAt ? ` ${formatRelative(conn.connectedAt)}` : ""}` : "Not connected"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={!!nangoLoading} onClick={() => void startNangoConnect(integrationId)}>
+                    {nangoLoading === integrationId ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />}
+                    {conn ? "Reconnect" : "Connect"}
+                  </Button>
+                  {conn && (
+                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={!!nangoLoading} onClick={() => setNangoDisconnect(integrationId)}>
+                      <Unlink className="size-4" /> Disconnect
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>}
+      <DisconnectNangoDialog integrationId={nangoDisconnect} onClose={() => setNangoDisconnect(null)}
+        onDone={(result) => {
+          setNangoDisconnect(null);
+          setNangoConnections((current) => { const next = { ...current }; delete next[result.integrationId]; return next; });
+        }} />
 
       {/* Platform connectors: profile details only. AutoGig never signs in to a marketplace on your behalf. */}
       <section className="mt-6">

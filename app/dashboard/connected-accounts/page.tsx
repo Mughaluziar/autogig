@@ -1,22 +1,44 @@
 "use client";
 import * as React from "react";
+import { Loader2, Plug, Trash2 } from "lucide-react";
 import { apiCall, apiGet } from "@/lib/api";
+import { useProfileImport } from "@/lib/profile-import";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BadgeCheck, Globe, Link2, Plug } from "lucide-react";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SectionHero } from "@/components/shared/section-hero";
 import { AccountsNav } from "@/components/dashboard/accounts-nav";
+import {
+  ConnectionsPanelView, HealthIndicator, ReconnectDialog, needsAttention, useAccountConnections,
+} from "@/components/dashboard/connection-health";
+import type { ConnectionHealth, OrderAccount } from "@/lib/orders";
 
 type Platform = { id: string; name: string; methods: { profileCode: boolean; platformEmail: boolean }; codeWhere?: string };
-type Account = { id: string; platform: string; platformName: string; handle: string; level: string; code?: { value: string; where: string } | null; connection?: { kind: string; label: string } | null };
+type Account = {
+  id: string; platform: string; platformName: string; handle: string; level: "self_declared" | "verified" | "connected";
+  code?: { value: string; where: string } | null;
+  connection?: { kind: string; label: string; ordersAccountId?: string; health?: ConnectionHealth } | null;
+};
+
+const LEVEL: Record<Account["level"], { label: string; variant: "secondary" | "success" | "default" }> = {
+  self_declared: { label: "Not verified", variant: "secondary" },
+  verified: { label: "Verified", variant: "success" },
+  connected: { label: "Connected", variant: "default" },
+};
 
 export default function ConnectedAccountsPage() {
   const [accounts, setAccounts] = React.useState<Account[]>([]);
   const [platforms, setPlatforms] = React.useState<Platform[]>([]);
+  const [loaded, setLoaded] = React.useState(false);
   const [platform, setPlatform] = React.useState("");
   const [handle, setHandle] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [removing, setRemoving] = React.useState<Account | null>(null);
+  const [reconnecting, setReconnecting] = React.useState<OrderAccount | null>(null);
+  const connections = useAccountConnections();
+
   const upload = async (account: Account, file?: File) => {
     if (!file) return;
     if (file.size > 1_000_000) { setError("Upload a single original email under 1 MB."); return; }
@@ -34,66 +56,115 @@ export default function ConnectedAccountsPage() {
       if (!data) throw new Error("Marketplace accounts are unavailable.");
       setAccounts(data.accounts); setPlatforms(data.platforms); setPlatform((old) => old || data.platforms[0]?.id || ""); setError("");
     } catch { setError("Marketplace accounts could not be loaded. Try again."); }
+    finally { setLoaded(true); }
   }, []);
   React.useEffect(() => { void reload(); }, [reload]);
+  useProfileImport(reload);
+
   const action = async (path: string, method: "POST" | "PATCH" | "PUT" | "DELETE" = "POST", body: object = {}) => {
     setBusy(true); setError("");
     try {
       const res = await apiCall<{ detail?: string }>(path, body, method);
       if (!res || res.status >= 400) throw new Error(res?.data?.detail || "The request could not be completed.");
       await reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "The request failed."); }
+      return true;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The request failed."); return false; }
     finally { setBusy(false); }
   };
-  const verified = accounts.filter((a) => a.level === "verified").length;
-  const api = accounts.filter((a) => a.connection).length;
-  return <main className="mx-auto max-w-5xl space-y-6 pb-12">
-    <SectionHero
-      eyebrow="Account"
-      icon={Plug}
-      title="Connected"
-      accent="Accounts"
-      description="Save and verify your marketplace profiles. A verified profile is not an API connection and does not authorize AutoGig to read private data or submit work."
-      pulse={[
-        { label: "Profiles", value: String(accounts.length), icon: Link2 },
-        { label: "Ownership verified", value: String(verified), icon: BadgeCheck, tone: verified ? "success" : "default" },
-        { label: "API connected", value: String(api), icon: Plug },
-      ]}
-    />
-    <AccountsNav />
-    {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-    <section className="space-y-2">
-      <h2 className="text-base font-semibold">Add a profile</h2>
-      <form className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-end" onSubmit={(event) => { event.preventDefault(); void action("/api/marketplace-accounts", "POST", { platform, handle }).then(() => setHandle("")); }}>
-        <label className="grid gap-1 text-sm font-medium">Platform<select className="h-10 rounded-md border border-input bg-background px-3 font-normal" value={platform} onChange={(event) => setPlatform(event.target.value)}>{platforms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium">Profile handle<Input value={handle} onChange={(event) => setHandle(event.target.value)} required maxLength={80} placeholder="Your public username" /></label>
-        <Button disabled={busy || !platform || !handle.trim()}>Add profile</Button>
-      </form>
-    </section>
-    <section className="space-y-2">
-      <h2 className="text-base font-semibold">Your profiles</h2>
-      <ul className="divide-y overflow-hidden rounded-xl border bg-card">{accounts.length === 0 && <li className="p-6 text-sm text-muted-foreground">No profiles saved yet.</li>}
-        {accounts.map((account) => <li key={account.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg ${account.connection || account.level === "verified" ? "bg-success/15 text-success" : "bg-primary/10 text-primary"}`}>
-              {account.connection || account.level === "verified" ? <BadgeCheck className="size-4" /> : <Globe className="size-4" />}
-            </span>
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold">{account.platformName} · @{account.handle}</h3>
-              <p className="text-xs text-muted-foreground">{account.connection ? `API connected: ${account.connection.label}` : account.level === "verified" ? "Profile ownership verified · API access unavailable" : "Self declared · ownership unverified"}</p>
-              {account.code && <p className="mt-2 break-words text-xs">Place <strong className="font-mono">{account.code.value}</strong> in {account.code.where}, then verify.</p>}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">{account.level === "self_declared" && platforms.find((p) => p.name === account.platformName)?.methods.profileCode && <>
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void action(`/api/marketplace-accounts/${account.id}/code`)}>Get code</Button>
-            {account.code && <Button type="button" size="sm" disabled={busy} onClick={() => void action(`/api/marketplace-accounts/${account.id}/verify/profile`)}>Verify profile</Button>}
-          </>}
-          {account.level === "self_declared" && platforms.find((p) => p.id === account.platform)?.methods.platformEmail && <label className="inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">
-            Verify with original email<input type="file" className="sr-only" accept=".eml,message/rfc822" disabled={busy} onChange={(e) => { void upload(account, e.target.files?.[0]); e.target.value = ""; }} />
-          </label>}
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void action(`/api/marketplace-accounts/${account.id}`, "DELETE")}>Remove</Button></div>
-        </li>)}</ul>
-    </section>
-    <p className="text-xs text-muted-foreground">Official API authorization is available only where a provider connection has been configured and approved. Profile verification alone grants no permissions.</p>
-  </main>;
+  const orderAccount = (a: Account) => connections.accounts?.find((o) => o.id === a.connection?.ordersAccountId) ?? null;
+  const verified = accounts.filter((a) => a.level !== "self_declared").length;
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 pb-12">
+      <SectionHero
+        eyebrow="Accounts"
+        icon={Plug}
+        title="Connected Accounts"
+        description="Save and verify your marketplace profiles, and keep an eye on the API connections that sync your orders. A verified profile is not an API connection and authorizes nothing."
+        pulse={loaded ? [
+          { label: "Profiles", value: String(accounts.length) },
+          { label: "Verified", value: String(verified), hint: accounts.length ? `${accounts.length - verified} not verified` : undefined, tone: verified ? "success" : "default" },
+        ] : undefined}
+      />
+      <AccountsNav />
+      {error && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
+
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold">Marketplace profiles</h2>
+        <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4" onSubmit={(event) => {
+          event.preventDefault();
+          void action("/api/marketplace-accounts", "POST", { platform, handle }).then((ok) => { if (ok) setHandle(""); });
+        }}>
+          <label className="grid gap-1 text-sm">Platform<select className="h-10 rounded-md border bg-background px-3" value={platform} onChange={(event) => setPlatform(event.target.value)}>{platforms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="grid min-w-[12rem] flex-1 gap-1 text-sm">Profile handle<Input value={handle} onChange={(event) => setHandle(event.target.value)} required maxLength={80} placeholder="Your public username" /></label>
+          <Button disabled={busy || !platform || !handle.trim()}>Add profile</Button>
+        </form>
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Marketplace profiles">
+          {loaded && accounts.length === 0 && <li className="p-6 text-sm text-muted-foreground">No profiles saved yet.</li>}
+          {accounts.map((account) => {
+            const p = platforms.find((x) => x.id === account.platform || x.name === account.platformName);
+            const health = account.connection?.health;
+            const linked = orderAccount(account);
+            return (
+              <li key={account.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center" data-testid="profile-row">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    {account.platformName} · @{account.handle}
+                    <Badge variant={LEVEL[account.level]?.variant ?? "secondary"}>{LEVEL[account.level]?.label ?? account.level}</Badge>
+                  </p>
+                  {health ? (
+                    <>
+                      <p className="text-xs text-muted-foreground">API connection: {account.connection?.label}</p>
+                      <HealthIndicator health={health} />
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{account.level === "verified" ? "Profile ownership verified · no API connection" : "Self declared · ownership not verified"}</p>
+                  )}
+                  {account.code && <p className="text-xs">Place <strong className="font-mono">{account.code.value}</strong> in {account.code.where}, then verify.</p>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {needsAttention(health) && linked && (
+                    <Button type="button" size="sm" variant={health?.status === "needs_reauth" ? "default" : "outline"} onClick={() => setReconnecting(linked)}>
+                      <Plug /> Reconnect
+                    </Button>
+                  )}
+                  {account.level === "self_declared" && p?.methods.profileCode && <>
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void action(`/api/marketplace-accounts/${account.id}/code`)}>Get code</Button>
+                    {account.code && <Button type="button" size="sm" disabled={busy} onClick={() => void action(`/api/marketplace-accounts/${account.id}/verify/profile`)}>Verify profile</Button>}
+                  </>}
+                  {account.level === "self_declared" && p?.methods.platformEmail && (
+                    <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">
+                      Verify with original email<input type="file" className="sr-only" accept=".eml,message/rfc822" disabled={busy} onChange={(e) => { void upload(account, e.target.files?.[0]); e.target.value = ""; }} />
+                    </label>
+                  )}
+                  <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setRemoving(account)}><Trash2 /> Remove</Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-xs text-muted-foreground">Official API authorization is available only where a provider connection has been configured and approved. Profile verification alone grants no permissions.</p>
+      </section>
+
+      <ConnectionsPanelView connections={connections} />
+
+      <ReconnectDialog account={reconnecting} integrationId={reconnecting ? connections.integrationFor(reconnecting.platform) : null}
+        onClose={() => setReconnecting(null)}
+        onDone={() => { setReconnecting(null); void connections.reload(); void reload(); }} />
+      {removing && (
+        <Dialog open onOpenChange={(v) => !v && !busy && setRemoving(null)}>
+          <DialogHeader>
+            <DialogTitle>Remove {removing.platformName} · @{removing.handle}?</DialogTitle>
+            <DialogDescription>The profile and its verification are removed from AutoGig. Order accounts and their API connections are not affected.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRemoving(null)} disabled={busy}>Cancel</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => {
+              void action(`/api/marketplace-accounts/${removing.id}`, "DELETE").then(() => setRemoving(null));
+            }}>{busy ? <Loader2 className="animate-spin" /> : <Trash2 />} Remove</Button>
+          </DialogFooter>
+        </Dialog>
+      )}
+    </main>
+  );
 }
