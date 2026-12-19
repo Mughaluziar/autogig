@@ -247,6 +247,8 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: capital_store._mem["credit_audit"]),
     # Simulated crypto investment pools (app/capital/crypto_pools.py; record collections from app/records.py).
     Coll("crypto_pools", (), "none", "Each pool's open/paused state. No personal data."),
+    # Background job leases and status (app/scheduler.py): one record per job name.
+    Coll("job_runs", (), "none", "Background job lease and last-run status per job name. No personal data."),
     Coll("crypto_pool_positions", _uid(), "delete", "The user's payout preference and when they accepted each pool's "
          "risk disclosure (their shares are in the ledger).", True, lambda: _crypto_pools().positions._mem),
     Coll("crypto_pool_deposits", _uid(), "scrub", "Simulated pool deposits (ledger consistency); the linked wallet "

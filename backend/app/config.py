@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     # Agent Fleet scheduler (app/fleet/service.py): every minute, starts the agents whose schedule is due, inside
     # each user's guardrails. Safe with several instances (an agent is claimed by compare-and-set). Off in tests.
     fleet_runner: bool = True
+    # In-process background jobs (app/scheduler.py): Radar alert scan, mailbox sync, order sync, capital jobs and token
+    # sync, each on its own interval with a MongoDB lease per job, so several API instances run each job once. Replaces
+    # the arq worker (app/queue.py), which still works where one is deployed; run one or the other. Off in tests.
+    jobs_runner: bool = True
+    # Comma-separated job names the runner skips (see GET /api/system/jobs for the names), e.g. "token_sync".
+    jobs_disabled: str = ""
     # Who may open the simulated money modules (Banking, Marketplace, Capital, Token): "off" = owners only,
     # "invited" = owners and accounts an owner granted access to, "all" = every signed-in user. Production
     # refuses "all" unless ALLOW_PUBLIC_SIMULATED_MODULES=true.
