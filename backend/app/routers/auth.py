@@ -267,6 +267,8 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
         raise HTTPException(422, f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
     if body.role in RETIRED_ROLES:
         raise HTTPException(422, "Client accounts are no longer offered. Choose another account type.")
+    if body.role == "investor" and get_settings().environment == "production":
+        raise HTTPException(422, "Investor registration is closed.")
     if body.role not in SIGNUP_ROLES:
         raise HTTPException(422, "Choose a valid account type.")
     if terms.required():
@@ -706,6 +708,8 @@ async def oauth_start(request: Request, provider: str, role: str = "admin", next
     Anything else (the registration page) signs in or creates the account with `role`."""
     if provider not in oauth.PROVIDERS:
         raise HTTPException(404, "Unknown sign-in provider.")
+    if role == "investor" and intent != "login" and get_settings().environment == "production":
+        raise HTTPException(422, "Investor registration is closed.")
     if not oauth.configured(provider):
         return _fail("not_configured")
     state = secrets.token_urlsafe(32)
@@ -757,6 +761,8 @@ async def _account_for(ident: oauth.Identity, provider: str, role: str, login_on
             return doc, False
         if login_only:
             raise oauth.OAuthError("no_account")
+        if role == "investor" and get_settings().environment == "production":
+            raise oauth.OAuthError("investor_closed")
         name = ident.name or ident.email.split("@")[0].replace(".", " ").title()
         created = await db.create_user(name, ident.email, "", role, None, extra={
             "email_verified": ident.email_verified, "profile": {}, "auth_provider": provider,

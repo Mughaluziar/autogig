@@ -17,7 +17,7 @@ import { nextFromLocation, rememberNext, withNext } from "@/lib/safe-next";
 const quickRoles: { role: Role; label: string; icon: typeof Gauge }[] = [
   { role: "admin", label: "Agency / Admin", icon: Gauge },
   { role: "freelancer", label: "Freelancer", icon: Briefcase },
-  { role: "investor", label: "Investor", icon: Landmark },
+  { role: "investor", label: "Existing investor", icon: Landmark },
 ];
 
 export default function LoginPage() {

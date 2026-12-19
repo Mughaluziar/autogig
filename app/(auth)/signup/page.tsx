@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Briefcase, Gauge, Landmark, Sparkles } from "lucide-react";
+import { ArrowRight, Briefcase, Gauge, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { safeNext, withNext } from "@/lib/safe-next";
@@ -17,12 +17,6 @@ const roles = [
     icon: Briefcase,
     title: "Freelancer",
     desc: "Join the vetted pool, bid on broadcast specs, deliver, and get paid.",
-  },
-  {
-    href: "/signup/investor",
-    icon: Landmark,
-    title: "Investor",
-    desc: "Fund early payments for verified freelancers. Accredited investors only.",
   },
 ];
 

@@ -79,3 +79,16 @@ def test_production_refuses_public_modules_without_the_opt_in(monkeypatch):
     assert not any("SIMULATED_MODULES" in p for p in s.production_problems())
     monkeypatch.setattr(s, "simulated_modules", "bogus")
     assert any("must be off, invited or all" in p for p in s.production_problems())
+
+
+def test_existing_investor_can_read_but_cannot_write_in_production(client, people, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "simulated_modules", "all")
+    monkeypatch.setattr(s, "environment", "production")
+    assert client.get("/api/capital/overview", headers=people["inv"]).status_code == 200
+    blocked = client.post("/api/capital/investor/deposit", headers=people["inv"], json={"amountCents": 10000})
+    assert blocked.status_code == 403
+    assert "Historical records" in blocked.json()["detail"]
+    assert client.post("/api/auth/signup", json={
+        "email": "new-investor@example.com", "password": "secure-password", "role": "investor"
+    }).status_code == 422

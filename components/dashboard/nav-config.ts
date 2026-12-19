@@ -175,15 +175,13 @@ export const freelancerNav: NavSection[] = [
 
 export const investorNav: NavSection[] = [
   {
-    title: "Invest",
+    title: "Historical records",
     items: [
       { href: "/investor", label: "Portfolio", icon: Landmark, simulated: true },
-      { href: "/investor/pools", label: "Crypto pools", icon: CircleDollarSign, simulated: true },
-      { href: "/investor/marketplace", label: "Marketplace", icon: TrendingUp, simulated: true },
-      { href: "/investor/credit", label: "Funding pool", icon: HandCoins, simulated: true },
-      { href: "/investor/banking", label: "Banking", icon: Wallet, simulated: true },
-      { href: "/investor/token", label: "Pool token", icon: Coins, simulated: true },
-      { href: "/investor/verification", label: "Verification", icon: BadgeCheck, simulated: true },
+      { href: "/investor/marketplace/portfolio", label: "Marketplace portfolio", icon: TrendingUp, simulated: true },
+      { href: "/investor/marketplace/agreements", label: "Agreements", icon: HandCoins, simulated: true },
+      { href: "/investor/banking/transactions", label: "Transactions", icon: Wallet, simulated: true },
+      { href: "/investor/banking/statements", label: "Statements", icon: Coins, simulated: true },
     ],
   },
   {

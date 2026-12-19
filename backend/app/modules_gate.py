@@ -35,6 +35,9 @@ def protection_state(account: dict | None, user: dict) -> str:
 
 
 def require_simulated_access(request: Request, user: dict = Depends(current_user)) -> dict:
+    if (get_settings().environment == "production" and user.get("role") == "investor"
+            and request.method not in {"GET", "HEAD", "OPTIONS"}):
+        raise HTTPException(403, "Investor actions are closed. Historical records remain available.")
     if not allowed(getattr(request.state, "account", None), user):
         raise HTTPException(403, DENIED)
     return user
