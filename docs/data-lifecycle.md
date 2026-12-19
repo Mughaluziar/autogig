@@ -156,7 +156,10 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `finance_config_versions` | no | Not applicable | Versioned finance settings; no investor data. |
 | `provider_events` | no | Not applicable | Provider webhook ids and results; no personal data. |
 | `circle_events` | no | Not applicable | Circle sandbox notification ids; no personal data. |
-| `circle_transactions` | no | Not applicable | Confirmed Circle sandbox testnet transactions; public chain data. |
+| `circle_transactions` | no | Not applicable | Confirmed, failed, denied and cancelled Circle sandbox testnet transactions; public chain data. |
+| `circle_transfers` | yes | Kept | Testnet USDC transfers started through the Circle sandbox (wallet id, public destination address, amount, state); operational evidence, no balance depends on them. |
+| `circle_wallets` | yes | Kept | The person's Circle sandbox wallet id and public testnet deposit address, kept so the address is never reissued to someone else. |
+| `stripe_connect_accounts` | yes | Kept | The person's Stripe Connect payout account id and Stripe's capability flags (no bank details, which Stripe holds); kept to reconcile payouts already sent. |
 | `credit_applications` | yes | **Kept, name removed** | Simulated project-credit applications; the title, description and applicant contact fields are replaced. |
 | `credit_agreements` | yes | **Kept, name removed** | Simulated credit agreements and their repayment schedule (ledger consistency). |
 | `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). |
@@ -172,6 +175,7 @@ until the client has chosen storage, scanning, encryption, retention, and incide
 | `edge_nonces` | no | Not personal data | Single-use request identifiers of the website proxy (replay protection); expire in about two minutes. No personal data. |
 | `revoked_sessions` | no | Not personal data | Revoked session ids; expire on their own. |
 | `stripe_events` | no | Not personal data | Stripe webhook event log: Stripe event and object ids, event type, what the webhook did with it and when. No names, emails, amounts or user ids; expires after 90 days. |
+| `payments_sync_state` | no | Not personal data | Cursor of the missed Stripe event replay (a timestamp and counts). |
 | `oauth_states` | no | Not personal data | Single-use sign-in state; expires on its own. |
 | `oauth_handoffs` | no | Not personal data | Single-use sign-in handoff; expires on its own. |
 | `oauth_signup_proofs` | no | Hashed email binding and signup proof | Single use and automatic expiry after 15 minutes. |

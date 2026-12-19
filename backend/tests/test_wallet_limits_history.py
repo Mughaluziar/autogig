@@ -7,6 +7,7 @@ import csv
 import io
 
 from conftest import run
+import wallet_proof
 from app import db
 from app.capital import activity, banking, ledger, limits
 from test_capital import assert_books_balance, key, owner, uid  # noqa: F401  (owner is a fixture)
@@ -61,7 +62,7 @@ def test_concurrent_deposits_and_usdc_receipts_cannot_beat_their_limits(client, 
                                                          bank_account_id=acct["id"]) for _ in range(6)])
     assert len(_ok(results)) == 2 and len(_limit_errors(results)) == 4     # 100 + 2 x 150 = 400 of 500
 
-    linked = client.post("/api/banking/crypto/addresses", headers=h, json={"address": OTHER, "label": "Mine"}).json()
+    linked = wallet_proof.link(client, h, OTHER, label="Mine").json()
     results = _gather(client, *[lambda: banking.transfer(user_id, kind="crypto_receive", amount_cents=100_00, idem=key(),
                                                          crypto_address_id=linked["id"]) for _ in range(5)])
     assert len(_ok(results)) == 3 and len(_limit_errors(results)) == 2

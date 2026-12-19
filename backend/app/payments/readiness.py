@@ -159,13 +159,13 @@ def config_checks(settings: Settings) -> list[dict]:
 def connect_config_checks(settings: Settings) -> list[dict]:
     """Stripe Connect payouts. Optional: warnings while Connect payouts are off, failures once they're selected."""
     on = connect_payouts(settings)
-    bad = "fail" if on else "warn"
     checks = []
     secret = (settings.stripe_connect_webhook_secret or "").strip()
     if not secret:
-        checks.append(_check("connect_webhook_secret", "Connect webhook secret", bad,
+        checks.append(_check("connect_webhook_secret", "Connect webhook secret", "fail" if on else "pass",
                              "STRIPE_CONNECT_WEBHOOK_SECRET is not set: payout-account updates (account.updated, payouts) "
-                             "from Stripe are refused, so onboarding status only changes when the member refreshes it."))
+                             "from Stripe are refused, so onboarding status only changes when the member refreshes it."
+                             + ("" if on else " Optional while Connect payouts are off.")))
     elif not secret.startswith("whsec_"):
         checks.append(_check("connect_webhook_secret", "Connect webhook secret", "fail",
                              "STRIPE_CONNECT_WEBHOOK_SECRET doesn't start with whsec_."))
@@ -176,7 +176,7 @@ def connect_config_checks(settings: Settings) -> list[dict]:
     else:
         checks.append(_check("connect_webhook_secret", "Connect webhook secret", "pass", f"Set ({mask(secret)})."))
     url = webhook_url(settings, CONNECT_WEBHOOK_PATH)
-    checks.append(_check("connect_webhook_url", "Connect webhook address", "pass" if url else "warn",
+    checks.append(_check("connect_webhook_url", "Connect webhook address", "pass" if url or not secret else "warn",
                          f"Register {url} for events on connected accounts." if url else
                          f"PUBLIC_API_URL is blank; the Connect endpoint is …{settings.api_prefix}{CONNECT_WEBHOOK_PATH}."))
     if on:
@@ -286,8 +286,10 @@ def _connect_endpoint_checks(settings: Settings, found: list[dict]) -> list[dict
     mine = [e for e in found if _same_endpoint(str(e.get("url") or ""), expected, settings.api_prefix, CONNECT_WEBHOOK_PATH)]
     where = expected or f"…{settings.api_prefix}{CONNECT_WEBHOOK_PATH}"
     if not mine:
-        return [_check("connect_endpoint", "Connect webhook endpoint", "fail" if connect_payouts(settings) else "warn",
-                       f"No endpoint for {where} in this Stripe mode. Add one listening to events on connected accounts.")]
+        on, secret = connect_payouts(settings), bool((settings.stripe_connect_webhook_secret or "").strip())
+        return [_check("connect_endpoint", "Connect webhook endpoint", "fail" if on else "warn" if secret else "pass",
+                       f"No endpoint for {where} in this Stripe mode. Add one listening to events on connected accounts."
+                       + ("" if on or secret else " Optional while Connect payouts are off."))]
     best = next((e for e in mine if e.get("status") == "enabled"), mine[0])
     subscribed = [str(x) for x in best.get("enabled_events") or []]
     missing = [] if "*" in subscribed else [ev for ev in CONNECT_REQUIRED_EVENTS if ev not in subscribed]
