@@ -108,6 +108,11 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: db._mem_identities),
     Coll("user_sessions", _uid(), "delete", "Where the account is signed in: device label, shortened network address "
          "and times of each session (never the session token).", True, lambda: _rec("user_sessions")),
+    Coll("user_known_devices", _uid(), "delete", "Keyed hashes of the device labels and shortened network addresses the "
+         "account has signed in from, so a sign-in from a new one can be flagged. No readable device or address.",
+         False, lambda: _rec("user_known_devices")),
+    Coll("pay_link_reminders", _uid(), "delete", "Which payment reminders were sent for a pay link's milestones (link, "
+         "milestone, kind, time), so each is sent once.", True, lambda: _rec("pay_link_reminders")),
     Coll("api_keys", _uid(), "delete", "Personal API keys (the export lists names and prefixes, never the key).", True,
          lambda: access_store._mem["keys"]),
     # --- the user's own working data (deleted) --------------------------------------------------------------
@@ -274,6 +279,9 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("protection_partner_calls", _uid(), "keep", "Log of calls to partners (operation, outcome, latency, a hash of "
          "what was sent). Kept with the records the calls created.", False, lambda: _rec("protection_partner_calls")),
     Coll("protection_settings", (), "none", "Program settings such as the assistance budget; no personal data."),
+    Coll("protection_products", (), "none", "The insurance product catalogue staff manage; no personal data."),
+    Coll("protection_partner_statements", (), "none", "Partner statements (policy references, premiums, commissions, "
+         "payouts) and how each line matched AutoGig's records. Financial records with references and amounts only."),
     Coll("protection_alerts", _uid(), "delete", "Income-gap and identity alerts shown to the person.", True,
          lambda: _rec("protection_alerts")),
     Coll("protection_scores", _uid(), "delete", "Monthly Safety Score snapshots (score and its components).", True,
@@ -453,8 +461,9 @@ def _jsonable(value: Any) -> Any:
 
 
 def _export_row(c: Coll, row: dict) -> dict:
+    from .protection.fieldcrypt import open_text   # field-level encrypted text (claim descriptions, incident notes)
     drop = NEVER_EXPORT | set(c.exclude)
-    return _jsonable({k: v for k, v in row.items() if k not in drop})
+    return _jsonable({k: open_text(v) for k, v in row.items() if k not in drop})
 
 
 async def build_export(user_doc: dict) -> dict:

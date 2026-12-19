@@ -51,14 +51,17 @@ from ..protection.retirement import RetirementError
 from ..protection.savings import SavingsError
 from ..protection.sponsored import SponsoredError
 from ..protection.admin import AdminError
+from ..protection.products import ProductError
+from ..protection.statements import StatementError
 from ..records import Conflict
 from .capital import _camel, _iso
 
 ERRORS = (InsuranceError, FundingError, AssistanceError, SavingsError, LegalError, CyberError, RetirementError,
-          SponsoredError, LiquidityError, AdminError, credit.CreditError)
+          SponsoredError, LiquidityError, AdminError, ProductError, StatementError, credit.CreditError)
 DENIED = "The Protection & Benefits Center isn't open to your account yet."
 PRESERVE = {"rules", "pocketsCents", "benefits", "tiers", "kinds", "sources", "funds", "fundCatalog", "perYear",
-            "readiness", "limits", "integrity", "counts", "agreements", "excluded", "summary", "limitBasis", "context"}
+            "readiness", "limits", "integrity", "counts", "agreements", "excluded", "summary", "limitBasis", "context",
+            "totalsCents"}
 
 
 def gate(request: Request, user: dict = Depends(current_user)) -> dict:
@@ -182,6 +185,7 @@ class ClaimBody(BaseModel):
     description: str = Field(max_length=2000)
     amount_cents: int = Field(alias="amountCents", ge=0, le=100_000_000)
     idempotency_key: str = Field(alias="idempotencyKey", max_length=80)
+    documents: list["DocumentBody"] = Field(default_factory=list, max_length=insurance.MAX_CLAIM_DOCS)
 
 
 class KeyBody(BaseModel):
@@ -222,6 +226,16 @@ class AssistanceBody(BaseModel):
 class DocumentBody(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     content_base64: str = Field(alias="contentBase64", min_length=4, max_length=int(assistance.MAX_DOC_BYTES * 4 / 3) + 16)
+
+
+ClaimBody.model_rebuild()
+
+
+def _decode(doc: DocumentBody) -> tuple[str, bytes]:
+    try:
+        return doc.label, base64.b64decode(doc.content_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, "The file could not be read.") from None
 
 
 class RulesBody(BaseModel):
@@ -388,7 +402,14 @@ async def premium(enrollment_id: str, body: PeriodBody, user: dict = Depends(cur
 async def claim(body: ClaimBody, user: dict = Depends(current_user)):
     return await call(insurance.file_claim(user, body.enrollment_id, kind=body.kind, incident_date=body.incident_date,
                                            description=body.description, amount_cents=body.amount_cents,
-                                           idem=_key(body.idempotency_key)))
+                                           idem=_key(body.idempotency_key), documents=[_decode(d) for d in body.documents]))
+
+
+@router.post("/insurance/claims/{claim_id}/documents", openapi_extra={
+    "requestBody": {"required": True, "content": {"application/json": {"schema": DocumentBody.model_json_schema()}}}})
+async def claim_document(claim_id: str, request: Request, user: dict = Depends(current_user)):
+    label, data = await _read_file(request, assistance.MAX_DOC_BYTES)
+    return await call(insurance.add_claim_document(user, claim_id[:64], label, data))
 
 
 @router.get("/insurance/documents/{doc_id}")
@@ -737,6 +758,140 @@ async def admin_liquidity_status(body: StatusBody, staff: dict = Depends(MANAGE)
 @admin_router.post("/events")
 async def admin_event(body: EventBody, staff: dict = Depends(MANAGE)):
     return await call(admin.simulate_event(actor_of(staff), body.partner[:40], body.type, body.data))
+
+
+# ---------------------------------------------------------------------------------------- staff console (spec §4.2)
+class ProductBody(BaseModel):
+    partner: str = Field(max_length=40)
+    code: str = Field(max_length=40)
+    category: str = Field(max_length=40)
+    name: str = Field(max_length=120)
+    options: list[dict] = Field(max_length=6)
+    description: str = Field(default="", max_length=600)
+    exclusions: str = Field(default="", max_length=600)
+    waiting_days: int = Field(default=0, alias="waitingDays", ge=0, le=365)
+    manual: bool = False
+    jurisdictions: list[str] | None = Field(default=None, max_length=80)
+
+
+class ProductPatch(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=600)
+    exclusions: str | None = Field(default=None, max_length=600)
+    waiting_days: int | None = Field(default=None, alias="waitingDays", ge=0, le=365)
+    manual: bool | None = None
+    jurisdictions: list[str] | None = Field(default=None, max_length=80)
+    status: str | None = Field(default=None, max_length=10)
+    options: list[dict] | None = Field(default=None, max_length=6)
+
+
+def _option_in(o: dict) -> dict:
+    """Options arrive camelCase from the console; the records keep snake_case."""
+    names = {"limitCents": "limit_cents", "basePremiumCents": "base_premium_cents", "deductibleCents": "deductible_cents"}
+    return {names.get(k, k): v for k, v in (o or {}).items()}
+
+
+class StatementBody(BaseModel):
+    partner: str = Field(max_length=40)
+    period: str = Field(max_length=7)
+    format: str = Field(max_length=5)
+    content: str = Field(min_length=1, max_length=2 * 1024 * 1024)
+    replace: bool = False
+
+
+class OverrideBody(BaseModel):
+    status: str = Field(max_length=20)
+    reason: str = Field(max_length=500)
+    provider_ref: str = Field(default="", alias="providerRef", max_length=80)
+    effective_date: str = Field(default="", alias="effectiveDate", max_length=10)
+    expires_on: str = Field(default="", alias="expiresOn", max_length=10)
+
+
+class CommissionBody(BaseModel):
+    partner: str = Field(max_length=40)
+    reference: str = Field(max_length=120)
+    amount_cents: int = Field(alias="amountCents", ge=1, le=1_000_000_000)
+    note: str = Field(max_length=300)
+
+
+@admin_router.get("/products")
+async def admin_products(staff: dict = Depends(VIEW)):
+    from ..protection import products
+    return await call(products.listing())
+
+
+@admin_router.post("/products")
+async def admin_product_create(body: ProductBody, staff: dict = Depends(MANAGE)):
+    from ..protection import products
+    fields = body.model_dump(by_alias=False)
+    fields["options"] = [_option_in(o) for o in body.options]
+    return await call(products.create(actor_of(staff), fields))
+
+
+@admin_router.patch("/products/{product_id}")
+async def admin_product_update(product_id: str, body: ProductPatch, staff: dict = Depends(MANAGE)):
+    from ..protection import products
+    fields = body.model_dump(by_alias=False, exclude_unset=True)
+    if "options" in fields:
+        fields["options"] = [_option_in(o) for o in fields["options"] or []]
+    return await call(products.update(actor_of(staff), product_id[:120], fields))
+
+
+@admin_router.get("/enrollments")
+async def admin_enrollments(status: str | None = Query(default=None, max_length=20),
+                            partner: str | None = Query(default=None, max_length=40),
+                            email: str | None = Query(default=None, max_length=254),
+                            kind: str | None = Query(default=None, max_length=20),
+                            limit: int = Query(default=100, ge=1, le=500), staff: dict = Depends(VIEW)):
+    return await call(admin.search_enrollments(status=status, partner=partner, email=email, kind=kind, limit=limit))
+
+
+@admin_router.post("/enrollments/{enrollment_id}/status")
+async def admin_enrollment_override(enrollment_id: str, body: OverrideBody, staff: dict = Depends(MANAGE)):
+    return await call(admin.override_enrollment(actor_of(staff), enrollment_id[:64], status=body.status, reason=body.reason,
+                                                provider_ref=body.provider_ref, effective_date=body.effective_date,
+                                                expires_on=body.expires_on))
+
+
+@admin_router.get("/claims")
+async def admin_claims(status: str | None = Query(default=None, max_length=20),
+                       partner: str | None = Query(default=None, max_length=40),
+                       email: str | None = Query(default=None, max_length=254),
+                       limit: int = Query(default=100, ge=1, le=500), staff: dict = Depends(VIEW)):
+    return await call(admin.search_claims(status=status, partner=partner, email=email, limit=limit))
+
+
+@admin_router.get("/claims/{claim_id}")
+async def admin_claim(claim_id: str, staff: dict = Depends(VIEW)):
+    return await call(admin.claim_detail(actor_of(staff), claim_id[:64]))
+
+
+@admin_router.post("/commissions")
+async def admin_commission(body: CommissionBody, staff: dict = Depends(MANAGE)):
+    return await call(admin.record_commission(actor_of(staff), partner=body.partner[:40], reference=body.reference,
+                                              amount_cents=body.amount_cents, note=body.note))
+
+
+@admin_router.post("/statements")
+async def admin_statement_import(body: StatementBody, staff: dict = Depends(MANAGE)):
+    from ..protection import statements
+    return await call(statements.import_statement(actor_of(staff), partner=body.partner[:40], period=body.period,
+                                                  fmt=body.format, content=body.content, replace=body.replace))
+
+
+@admin_router.get("/statements")
+async def admin_statements(partner: str | None = Query(default=None, max_length=40), staff: dict = Depends(VIEW)):
+    from ..protection import statements
+    return await call(statements.listing(partner))
+
+
+@admin_router.get("/statements/{statement_id}")
+async def admin_statement(statement_id: str, staff: dict = Depends(VIEW)):
+    from ..protection import statements
+    row = await statements.detail(statement_id[:64])
+    if row is None:
+        return JSONResponse(status_code=404, content={"detail": "Statement not found."})
+    return out(row)
 
 
 @admin_router.post("/run-jobs")

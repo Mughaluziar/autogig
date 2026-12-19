@@ -23,7 +23,7 @@ from datetime import date, datetime, timedelta
 
 from .. import records, repo
 from ..compliance import audit
-from . import catalog, consents, ledger
+from . import catalog, consents, fieldcrypt, ledger
 from .partners import registry
 from .partners.base import PartnerRefused, PartnerUnavailable
 from .store import (OPEN_ENROLLMENT, claims, commissions, documents, enrollments, premiums, profiles, quotes)
@@ -160,7 +160,8 @@ async def all_products() -> list[dict]:
             adapter = registry.adapter(partner)
         except PartnerUnavailable:
             continue
-        for product in adapter.products():
+        from . import products as product_records
+        for product in await product_records.for_partner(partner, adapter):
             out.append({**product, "partner_name": partner["name"], "commission_disclosed": partner.get("commission_bps", 0) > 0,
                         "premium_collection": partner.get("premium_collection", "direct"), "simulated": True})
     return out
@@ -595,11 +596,16 @@ async def remit(partner_slug: str, actor: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------------- claims
+MAX_CLAIM_DOCS = 5
+
+
 async def file_claim(user: dict, enrollment_id: str, *, kind: str, incident_date: str, description: str,
-                     amount_cents: int, idem: str) -> dict:
+                     amount_cents: int, idem: str, documents: list[tuple[str, bytes]] | None = None) -> dict:
+    """Hand a claim to the insurer. The description and any supporting files are stored encrypted (fieldcrypt); the
+    files are checked (type from their own bytes, size) before anything is recorded."""
     existing = await claims.find_one({"user_id": user["id"], "idem": idem})
     if existing:
-        return existing
+        return fieldcrypt.open_fields(existing, "description")
     enr = await enrollments.get(enrollment_id, user_id=user["id"])
     if enr is None:
         raise InsuranceError("Plan not found.", 404)
@@ -616,18 +622,69 @@ async def file_claim(user: dict, enrollment_id: str, *, kind: str, incident_date
         raise InsuranceError("Describe what happened in at least 20 characters.")
     if not 0 <= amount_cents <= 10_000_000_00:
         raise InsuranceError("Enter the amount you are claiming, or 0 if you don't know yet.")
+    if len(documents or []) > MAX_CLAIM_DOCS:
+        raise InsuranceError(f"At most {MAX_CLAIM_DOCS} documents per claim.", 422)
+    files = [_check_claim_file(label, data) for label, data in (documents or [])]
     try:
         claim = await claims.insert({"user_id": user["id"], "idem": idem, "enrollment_id": enr["id"],
                                      "partner": enr["partner"], "partner_name": enr["partner_name"],
                                      "product_name": enr["product_name"], "kind": kind,
-                                     "incident_date": incident.isoformat(), "description": description,
+                                     "incident_date": incident.isoformat(), "description": fieldcrypt.seal_text(description),
                                      "amount_cents": amount_cents, "status": "unavailable", "partner_claim_ref": None,
-                                     "decision": "", "insurer_paid_cents": 0, "last_event_at": None, "simulated": True})
+                                     "decision": "", "insurer_paid_cents": 0, "last_event_at": None, "documents": 0,
+                                     "simulated": True})
     except records.Conflict:
-        return await claims.find_one({"user_id": user["id"], "idem": idem})
+        return fieldcrypt.open_fields(await claims.find_one({"user_id": user["id"], "idem": idem}), "description")
+    for (label, data), (clean, mime, ext) in zip(documents or [], files):
+        claim = await _attach(user, claim, clean, data, mime, ext)
     await audit.record(_actor(user), "insurance.claim_filed", "insurance_claim", claim["id"], user_id=user["id"],
-                       detail={"partner": enr["partner"], "kind": kind, "amount_cents": amount_cents})
-    return await send_claim(claim, enr)
+                       detail={"partner": enr["partner"], "kind": kind, "amount_cents": amount_cents,
+                               "documents": len(files)})
+    return fieldcrypt.open_fields(await send_claim(claim, enr), "description")
+
+
+def _check_claim_file(label: str, data: bytes) -> tuple[str, str, str]:
+    from .assistance import AssistanceError, check_file
+    try:
+        return check_file(label, data)
+    except AssistanceError as exc:
+        raise InsuranceError(str(exc), exc.status)
+
+
+async def _attach(user: dict, claim: dict, label: str, data: bytes, mime: str, ext: str) -> dict:
+    from ..compliance import risk
+    from .assistance import store_file
+    doc, reused = await store_file(user["id"], label, data, mime, ext, claim_id=claim["id"])
+    claim = await _save(claims, claim, {"documents": int(claim.get("documents") or 0) + 1})
+    if reused:
+        risk.RULES.setdefault("insurance.duplicate_document",
+                              {"severity": "high", "title": "Claim document already used by another member"})
+        await risk.raise_flag("insurance.duplicate_document", user_id=user["id"], subject_type="insurance_claim",
+                              subject_id=claim["id"], detail={"other_uses": len(reused)},
+                              dedupe=f"insurance.duplicate_document:{claim['id']}")
+    await audit.record(_actor(user), "insurance.claim_document_added", "assistance_document", doc["id"],
+                       user_id=user["id"], detail={"claim": claim["id"], "size": len(data), "mime": mime})
+    return claim
+
+
+async def add_claim_document(user: dict, claim_id: str, label: str, data: bytes) -> dict:
+    """Add a supporting file to a claim while the insurer hasn't decided it."""
+    claim = await claims.get(claim_id, user_id=user["id"])
+    if claim is None:
+        raise InsuranceError("Claim not found.", 404)
+    if claim["status"] not in ("unavailable", "submitted", "under_review"):
+        raise InsuranceError("The insurer has decided this claim. Send anything new to the insurer directly.", 409)
+    if int(claim.get("documents") or 0) >= MAX_CLAIM_DOCS:
+        raise InsuranceError(f"At most {MAX_CLAIM_DOCS} documents per claim.", 409)
+    clean, mime, ext = _check_claim_file(label, data)
+    await _attach(user, claim, clean, data, mime, ext)
+    return {"claim": claim_id, "documents": await claim_documents(claim_id)}
+
+
+async def claim_documents(claim_id: str) -> list[dict]:
+    from .store import assistance_documents
+    return [{k: v for k, v in d.items() if k != "data"}
+            for d in await assistance_documents.find({"claim_id": claim_id}, limit=20)]
 
 
 async def send_claim(claim: dict, enr: dict | None = None) -> dict:
@@ -677,7 +734,7 @@ async def member_records(user_id: str) -> dict:
     return {
         "quotes": [q for q in await quotes.find({"user_id": user_id}, limit=100)],
         "enrollments": [{**e, "coverage_state": coverage_state(e)} for e in enrs],
-        "claims": await claims.find({"user_id": user_id}, limit=200),
+        "claims": fieldcrypt.open_rows(await claims.find({"user_id": user_id}, limit=200), "description"),
         "documents": await documents.find({"user_id": user_id}, limit=200),
         "premiums": await premiums.find({"user_id": user_id}, limit=500),
     }

@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from .. import records, repo
 from ..compliance import audit, risk
 from ..compliance.permissions import SYSTEM
-from . import consents, entitlements, store
+from . import consents, entitlements, fieldcrypt, store
 from .partners import registry
 from .partners.base import PartnerRefused, PartnerUnavailable
 
@@ -226,11 +226,12 @@ async def report_incident(user: dict, kind: str, description: str, lost_cents: i
         raise CyberError("Enter the amount lost, or 0.", 422)
     steps = [{"n": i + 1, "text": t, "done": False} for i, t in enumerate(spec[1])]
     row = await store.cyber_incidents.insert({
-        "user_id": user["id"], "kind": kind, "kind_label": spec[0], "description": " ".join((description or "").split())[:1000],
+        "user_id": user["id"], "kind": kind, "kind_label": spec[0],
+        "description": fieldcrypt.seal_text(" ".join((description or "").split())[:1000]),
         "lost_cents": lost_cents, "status": "open", "steps": steps,
         "assistance_suggested": lost_cents > 0 and kind in ("payment_fraud", "account_takeover", "phishing", "scam_client")})
     await audit.record(user, "cyber.incident_reported", "cyber_incident", row["id"], user_id=user["id"], detail={"kind": kind})
-    return row
+    return fieldcrypt.open_fields(row, "description")
 
 
 async def update_incident(user: dict, incident_id: str, *, step: int | None = None, done: bool = True,
@@ -249,11 +250,11 @@ async def update_incident(user: dict, incident_id: str, *, step: int | None = No
     out = await store.cyber_incidents.update(incident_id, fields, expect_version=row["version"]) if fields else row
     if out is None:
         raise CyberError("This incident changed meanwhile. Reload it.", 409)
-    return out
+    return fieldcrypt.open_fields(out, "description")
 
 
 async def incidents(user_id: str) -> list[dict]:
-    return await store.cyber_incidents.find({"user_id": user_id}, limit=100)
+    return fieldcrypt.open_rows(await store.cyber_incidents.find({"user_id": user_id}, limit=100), "description")
 
 
 # -------------------------------------------------------------------------------------------------- identity monitoring

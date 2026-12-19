@@ -69,6 +69,21 @@ commissions = records.collection(
     uniques=[Unique(("partner", "reference"), "one_commission_per_reference", "This commission is already recorded.")],
     indexes=[[("partner", 1), ("status", 1)], [("created_at", -1)]])
 
+# The product catalogue staff manage (products.py): seeded from each insurance partner's adapter, then edited or hidden.
+products = records.collection(
+    "protection_products",
+    uniques=[Unique(("product_id",), "one_product_record_per_id", "This product already exists.")],
+    indexes=[[("partner", 1)]])
+
+# Statements a partner sends (policies, premiums, commissions, payouts), matched both ways against AutoGig's records
+# (statements.py). One import per partner and file hash, and per partner and period.
+partner_statements = records.collection(
+    "protection_partner_statements",
+    uniques=[Unique(("partner", "digest"), "one_statement_per_file", "This statement was already imported."),
+             Unique(("partner", "period"), "one_statement_per_period", "A statement for this period is already imported.",
+                    partial={"superseded": False})],
+    indexes=[[("partner", 1), ("created_at", -1)]])
+
 sponsored_programs = records.collection("sponsored_programs", indexes=[[("status", 1)]])
 
 assistance_applications = records.collection(

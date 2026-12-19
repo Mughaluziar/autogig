@@ -6,8 +6,15 @@
                    reference, premiums held but not remitted, commissions overdue or different from expected, paid
                    grants without a payout reference, settled savings transfers missing from the ledger, a broken hash
                    chain, and an advance book that disagrees with its records
+                   and every unresolved line of an imported partner statement (statements.py, R10.9)
   partners         suspend or reactivate a partner; record readiness items (live use still needs
                    PROTECTION_LIVE_APPROVED, which production refuses in this release)
+  search           enrollments and claims across members, by status, partner or member email (staff views; a claim's
+                   detail decrypts its description and is audited)
+  override         `manual_admin` status change with a mandatory reason, for what an insurer confirmed outside its API
+                   (a phone call, a letter). It can never make cover active without the insurer's policy reference and
+                   effective date
+  commissions      manual entry of a commission an insurer paid outside its API (a cheque, a statement settlement)
   simulate_event   outside production only: sign an event with the sandbox partner's derived secret and send it
                    through the real webhook receiver, so operators can walk a policy, claim or payout through its states
 """
@@ -19,7 +26,8 @@ from .. import records
 from ..compliance import approvals, audit, risk
 from ..config import get_settings
 from ..providers import webhooks
-from . import assistance, events, ledger, liquidity, store
+from .. import db
+from . import assistance, events, fieldcrypt, insurance, ledger, liquidity, statements, store
 from .partners import registry
 
 KINDS = ("income_bridge", "assistance_grant", "liquidity_allocation", "sponsored_program")
@@ -121,6 +129,10 @@ async def reconcile() -> dict:
     liq = await liquidity.status()
     if not liq["ok"]:
         add("advance_book", "bridge", f"Integrity: {liq['integrity']}", "high")
+    for issue in await statements.open_issues():
+        issues.append({"kind": issue["kind"], "subject": issue["subject"], "detail": issue["detail"],
+                       "severity": issue["severity"], "source": "partner_statement", "statement": issue["statement"],
+                       "partner": issue["partner"], "period": issue["period"], "line": issue.get("line")})
     return {"ok": not issues, "issues": issues, "checkedAt": now}
 
 
@@ -165,4 +177,129 @@ async def simulate_event(actor: dict, partner: str, event_type: str, data: dict)
     return result
 
 
-__all__ = ["dashboard", "reconcile", "set_partner_status", "set_readiness", "simulate_event"]
+# ------------------------------------------------------------------------------------------------- search and detail
+async def _member_filter(email: str | None) -> dict | None:
+    if not email:
+        return {}
+    user = await db.find_user(email.strip().lower())
+    return {"user_id": user["id"]} if user else None
+
+
+async def search_enrollments(*, status: str | None = None, partner: str | None = None, email: str | None = None,
+                             kind: str | None = None, limit: int = 100) -> list[dict]:
+    query = await _member_filter(email)
+    if query is None:
+        return []
+    if status:
+        query["status"] = status
+    if partner:
+        query["partner"] = partner
+    if kind:
+        query["kind"] = kind
+    rows = await store.enrollments.find(query, limit=min(max(limit, 1), 500))
+    return [{**e, "coverage_state": insurance.coverage_state(e)} for e in rows]
+
+
+async def search_claims(*, status: str | None = None, partner: str | None = None, email: str | None = None,
+                        limit: int = 100) -> list[dict]:
+    query = await _member_filter(email)
+    if query is None:
+        return []
+    if status:
+        query["status"] = status
+    if partner:
+        query["partner"] = partner
+    rows = await store.claims.find(query, limit=min(max(limit, 1), 500))
+    return [{k: v for k, v in r.items() if k != "description"} for r in rows]    # the text is in the audited detail
+
+
+async def claim_detail(actor: dict, claim_id: str) -> dict:
+    claim = await store.claims.get(claim_id)
+    if claim is None:
+        raise AdminError("Claim not found.", 404)
+    await audit.record(actor, "insurance.claim_viewed", "insurance_claim", claim_id, user_id=claim["user_id"])
+    enr = await store.enrollments.get(claim["enrollment_id"])
+    return {"claim": fieldcrypt.open_fields(claim, "description"), "documents": await insurance.claim_documents(claim_id),
+            "enrollment": {**enr, "coverage_state": insurance.coverage_state(enr)} if enr else None}
+
+
+# --------------------------------------------------------------------------------------------------------- override
+MIN_REASON = 15
+
+
+async def override_enrollment(actor: dict, enrollment_id: str, *, status: str, reason: str, provider_ref: str = "",
+                              effective_date: str = "", expires_on: str = "") -> dict:
+    """Record a status the insurer confirmed outside its API. Mandatory reason, audited, and never `active` without the
+    insurer's policy reference and effective date (on the record already or given here)."""
+    from .store import ENROLLMENT_STATUSES
+    reason = " ".join((reason or "").split())[:500]
+    if len(reason) < MIN_REASON:
+        raise AdminError(f"Give the reason and the insurer's evidence (at least {MIN_REASON} characters).", 422)
+    if status not in ENROLLMENT_STATUSES:
+        raise AdminError("Unknown status.", 422)
+    enr = await store.enrollments.get(enrollment_id)
+    if enr is None:
+        raise AdminError("Enrollment not found.", 404)
+    if enr["status"] == status:
+        raise AdminError(f"The enrollment is already {status}.", 409)
+    extra: dict = {"override_reason": reason, "override_by": actor.get("id")}
+    if status in ("active", "cancel_requested"):
+        ref = (provider_ref or enr.get("provider_ref") or "").strip()[:80]
+        effective = insurance._day(effective_date or enr.get("effective_date"))
+        expires = insurance._day(expires_on or enr.get("expires_on"))
+        if not ref or effective is None:
+            raise AdminError("Cover can't be marked active without the insurer's policy reference and effective date.", 422)
+        if expires is not None and expires <= effective:
+            raise AdminError("The expiry date must be after the effective date.", 422)
+        clash = await store.enrollments.find_one({"partner": enr["partner"], "provider_ref": ref})
+        if clash and clash["id"] != enr["id"]:
+            raise AdminError("Another enrollment already holds this policy reference.", 409)
+        extra.update(provider_ref=ref, effective_date=effective.isoformat(),
+                     expires_on=expires.isoformat() if expires else None,
+                     renewal_date=enr.get("renewal_date") or (expires.isoformat() if expires else None), open=True)
+    try:
+        out = await insurance._transition(enr, status, source="manual_admin", extra=extra)
+    except records.Conflict as exc:
+        raise AdminError(str(exc), 409)
+    await audit.record(actor, "insurance.enrollment_overridden", "insurance_enrollment", enr["id"], user_id=enr["user_id"],
+                       detail={"from": enr["status"], "to": status, "reason": reason})
+    await insurance._tell(enr["user_id"], "Your plan's status was updated",
+                          f"{enr['product_name']}: {insurance.coverage_state(out)['label']}. Recorded by benefits operations "
+                          "from the insurer's confirmation.")
+    return {**out, "coverage_state": insurance.coverage_state(out)}
+
+
+# ----------------------------------------------------------------------------------------------- manual commissions
+async def record_commission(actor: dict, *, partner: str, reference: str, amount_cents: int, note: str) -> dict:
+    """A commission the insurer paid outside its API. Booked exactly like a signed commission event (operations fund)."""
+    p = await registry.get(partner)
+    reference = reference.strip()[:120]
+    note = " ".join((note or "").split())[:300]
+    if not reference:
+        raise AdminError("Give the commission reference (enrollment id:period, or the insurer's).", 422)
+    if not 1 <= amount_cents <= 10_000_000_00:
+        raise AdminError("Enter the amount received in cents.", 422)
+    if len(note) < 10:
+        raise AdminError("Say where the payment came from (at least 10 characters).", 422)
+    row = await store.commissions.find_one({"partner": p["slug"], "reference": reference})
+    if row is None:
+        try:
+            await store.commissions.insert({"partner": p["slug"], "reference": reference, "enrollment_id": None,
+                                            "user_id": None, "period": records.now().strftime("%Y-%m"),
+                                            "premium_cents": 0, "rate_bps": 0, "expected_cents": amount_cents,
+                                            "received_cents": 0, "status": "expected", "source": "manual",
+                                            "simulated": True})
+        except records.Conflict:
+            pass
+    out = await insurance.receive_commission(p["slug"], reference, amount_cents)
+    if out is None:
+        raise AdminError("The commission couldn't be recorded.", 409)
+    out = await store.commissions.update(out["id"], {"entered_by": actor.get("id"), "entry_note": note},
+                                         expect_version=out["version"]) or out
+    await audit.record(actor, "insurance.commission_entered", "insurance_commission", out["id"],
+                       detail={"partner": p["slug"], "reference": reference, "amount_cents": amount_cents, "note": note})
+    return out
+
+
+__all__ = ["dashboard", "reconcile", "set_partner_status", "set_readiness", "simulate_event", "search_enrollments",
+           "search_claims", "claim_detail", "override_enrollment", "record_commission"]

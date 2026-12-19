@@ -50,6 +50,8 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `deleted_accounts` | no | Kept as is | Tombstones: id and deletion date only. |
 | `oauth_identities` | yes | **Deleted** | Links a Google/GitHub/... login to the account. |
 | `user_sessions` | yes | **Deleted** | Where the account is signed in: device label, shortened network address and times of each session (never the session token). |
+| `user_known_devices` | no | **Deleted** | Keyed hashes of device labels and shortened network addresses seen at sign-in, to flag a new device. Nothing readable. |
+| `pay_link_reminders` | yes | **Deleted** | Which due-soon and overdue reminders were sent per pay-link milestone, so each goes once. |
 | `api_keys` | yes | **Deleted** | Personal API keys (the export lists names and prefixes, never the key). |
 | `workspaces` | yes | **Deleted** | Dashboard state: accounts, gigs, radar, growth. |
 | `settings` | yes | **Deleted** | Preferences. |
@@ -129,6 +131,8 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `protection_partners` | no | Not applicable | Partner settings; no personal data. |
 | `protection_partner_calls` | no | Kept | Log of partner calls (operation, outcome, latency, payload hash); kept with the records they created. |
 | `protection_settings` | no | Not applicable | Program settings such as the assistance budget. |
+| `protection_products` | no | Not applicable | Insurance product catalogue managed by benefits operations. |
+| `protection_partner_statements` | no | Not applicable | Imported partner statements and their match results; references and amounts only. |
 | `protection_alerts` | yes | Deleted | Income-gap and identity alerts shown to the person. |
 | `protection_scores` | yes | Deleted | Monthly Safety Score snapshots. |
 | `insurance_quotes` | yes | Deleted | Insurance quotes the person requested. |
