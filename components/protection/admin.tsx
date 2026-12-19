@@ -1,4 +1,5 @@
 "use client";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import * as React from "react";
 import Link from "next/link";
 import { ShieldAlert, ShieldOff } from "lucide-react";
@@ -10,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Stat } from "@/components/credit/common";
 import { API_URL } from "@/lib/api";
 import { pct, usd } from "@/lib/capital";
 import {
@@ -119,12 +119,8 @@ function OverviewTab({ d, reconcile, reconcileLoaded }: { d: AdminDashboard; rec
           </ul>
         )}
       </Panel>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Object.entries(d.counts).map(([k, v]) => (
-          <div key={k} className="panel p-4"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{COUNT_LABELS[k] ?? k}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{v}</p></div>
-        ))}
-      </div>
+      <SummaryBar uniform className="sm:grid-flow-row sm:grid-cols-4"
+        items={Object.entries(d.counts).map(([k, v]) => ({ label: COUNT_LABELS[k] ?? k, value: String(v) }))} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Ledger integrity" description="Full replay of the protection journal: hash chain, sequence, balance per entry and fund purity."
           actions={<Badge variant={d.ledger.ok ? "success" : "destructive"}>{d.ledger.ok ? "Verified" : "Problems found"}</Badge>}>
@@ -182,13 +178,13 @@ function FundsTab({ d, can }: { d: AdminDashboard; can: Can }) {
         </div>
       </Panel>
       <Panel title="Emergency assistance budget" description={`Grants approved for ${a.month}. Grants are decided in the approval queue.`}>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Free to grant" value={usd(a.cashCents)} />
-          <Stat label="Approved, not paid yet" value={usd(a.reservedCents)} />
-          <Stat label="Granted this month" value={`${usd(a.grantedThisMonthCents)} of ${usd(a.monthlyBudgetCents)}`} />
-          <Stat label="Paid in total" value={usd(a.paidCents)} />
-          <Stat label="Funded in total" value={usd(a.fundedCents)} />
-        </div>
+        <SummaryBar items={[
+          { label: "Free to grant", value: usd(a.cashCents), tag: "Demo" },
+          { label: "Approved, not paid yet", value: usd(a.reservedCents), tag: "Demo" },
+          { label: "Granted this month", value: `${usd(a.grantedThisMonthCents)} of ${usd(a.monthlyBudgetCents)}`, tag: "Demo" },
+          { label: "Paid in total", value: usd(a.paidCents), tag: "Demo" },
+          { label: "Funded in total", value: usd(a.fundedCents), tag: "Demo" },
+        ]} />
         {can.manage && (
           <div className="grid gap-5 border-t pt-4 lg:grid-cols-2">
             <BudgetForm current={a.monthlyBudgetCents} />
@@ -197,12 +193,12 @@ function FundsTab({ d, can }: { d: AdminDashboard; can: Can }) {
         )}
       </Panel>
       <Panel title="Commissions" description="Expected from partners when a premium is paid; booked to operations when the partner pays.">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Stat label="Expected" value={usd(d.commissions.expectedCents)} />
-          <Stat label="Received" value={usd(d.commissions.receivedCents)} />
-          <Stat label="Different from expected" value={d.commissions.variance} />
-          <Stat label="Still outstanding" value={d.commissions.outstanding} />
-        </div>
+        <SummaryBar uniform items={[
+          { label: "Expected", value: usd(d.commissions.expectedCents), tag: "Demo" },
+          { label: "Received", value: usd(d.commissions.receivedCents), tag: "Demo" },
+          { label: "Different from expected", value: String(d.commissions.variance) },
+          { label: "Still outstanding", value: String(d.commissions.outstanding) },
+        ]} />
         {d.commissions.byPartner.length > 0 && (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
             {d.commissions.byPartner.map((p) => <Row key={p.partner} label={p.partner}>{usd(p.receivedCents)} of {usd(p.expectedCents)}</Row>)}
@@ -303,12 +299,12 @@ function LiquidityTab({ l, can }: { l: Liquidity; can: Can }) {
       <Panel title="Safety Net lending facility" description={`Draws crypto-pool capital (${l.facility.pool}) into the Safety Net advance book. Every draw is a compliance approval.`}
         actions={<Badge variant={l.facility.status === "active" ? "success" : "warning"}>{l.facility.status === "active" ? "Active" : "Paused"}</Badge>}>
         {l.alerts.length > 0 && <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-warning">{l.alerts.map((a) => <li key={a}>{a}</li>)}</ul>}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Drawn from the pool" value={usd(l.book.drawnCents)} />
-          <Stat label="Free for new offers" value={usd(l.book.availableForOffersCents)} hint={`Loss reserve needed: ${usd(l.book.reserveNeededCents)}`} />
-          <Stat label="Out with members" value={usd(l.book.outstandingCents)} hint={`${usd(l.book.reservedCents)} reserved for offers`} />
-          <Stat label="Room to draw more" value={usd(l.pool.headroomCents)} hint={`Pool NAV ${usd(l.pool.navCents)}; exposure ${pct(l.pool.exposureBps)}`} />
-        </div>
+        <SummaryBar uniform items={[
+          { label: "Drawn from the pool", value: usd(l.book.drawnCents), tag: "Demo" },
+          { label: "Free for new offers", value: usd(l.book.availableForOffersCents), hint: `Loss reserve needed: ${usd(l.book.reserveNeededCents)}`, tag: "Demo" },
+          { label: "Out with members", value: usd(l.book.outstandingCents), hint: `${usd(l.book.reservedCents)} reserved for offers`, tag: "Demo" },
+          { label: "Room to draw more", value: usd(l.pool.headroomCents), hint: `Pool NAV ${usd(l.pool.navCents)}; exposure ${pct(l.pool.exposureBps)}`, tag: "Demo" },
+        ]} />
         <div className="grid gap-5 lg:grid-cols-2">
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
             <Row label="Most of pool NAV">{pct(lim.max_nav_bps)}</Row>
