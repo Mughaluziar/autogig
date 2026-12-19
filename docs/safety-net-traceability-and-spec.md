@@ -19,148 +19,151 @@ Owner key: **F** Fahim (backend), **Z** Zubaid (frontend), **C** this workstream
 
 ## 1. Traceability matrix
 
+Status as of 2026-12-19 (refreshed from the code; the original matrix predates the module). **BUILT (sim)**: implemented
+and tested end to end against sandbox partners in `backend/app/protection/`, off in production (`PROTECTION_CENTER`);
+going live needs the contracted partner in the Owner column. **PROV** / **LEGAL**: cannot be finished in code: a
+partner agreement or counsel sign-off is the remaining step. Test files are `backend/tests/test_protection_*.py`.
+
 ### 1.1 Seven essential feature groups (p.1-3)
 
-| Req | Blueprint item | Status | Existing code / gap | Owner | Phase |
+| Req | Blueprint item | Status | Where it is built / what remains | Owner | Phase |
 |---|---|---|---|---|---|
-| R1.1 | Insurance marketplace: accident, disability, life, health+dental, vision, occupational accident, general + professional liability | MISSING / PROV | No insurance catalogue, quotes or enrollment. Needs broker partner | F | P1 proto, P2 real |
-| R1.2 | Emergency cash assistance, emergency expense advances | PART | Advances exist (`capital/`, `/advances*`, simulated). Assistance grants missing | F | P2 |
-| R1.3 | Temporary income replacement via insurance partner | PROV | Partner product (short-term disability). We only hand off the claim | F | P3 |
-| R1.4 | Savings / emergency funds, hardship programs | MISSING / PROV | Savings need a bank partner (BaaS). Hardship = grant program (R3.x) | F | P2 |
-| R1.5 | Credit-building, small-business credit, invoice financing, emergency loans, overdraft, automated savings | PART / PROV / LEGAL | `credit/` + `capital/` simulate advances and credit. Real lending needs partner + licences | F | P2-P4 |
-| R1.6 | Legal protection: consultations, contract review, payment-dispute help, nonpayment support, IP, tax/formation | PART | `disputes.py` handles platform disputes. No legal marketplace or library | F+Z | P1 |
-| R1.7 | Cyber/fraud: identity theft, account takeover, scam detection, payment-fraud monitoring, cyber liability, secure comms, suspicious-client verification | PART | Alerts/flags in compliance (`/flags`), KYC `verifications`, rate limits, audit chain. MFA absent. No identity monitoring, scam detection, client risk score | F+C | P1 |
-| R1.8 | Retirement: SEP IRA, Solo 401(k), Roth, automated contributions | PROV / LEGAL | Provider links only; no custody | F | P4 |
-| R1.9 | Family: paid family leave, maternity, bereavement, dependent coverage, family health | PROV | Catalogue entries via broker | F | P3-4 |
+| R1.1 | Insurance marketplace: accident, disability, life, health+dental, vision, occupational accident, general + professional liability | BUILT (sim) / PROV | `insurance.py`, `products.py`: profile-matched catalogue (staff-managed product records), quotes, enrollment, documents, premiums, cancellation, claims. Real quotes need a broker partner | F | P2 real |
+| R1.2 | Emergency cash assistance, emergency expense advances | BUILT (sim) | `assistance.py` grants (maker-checker), `funding.py` Safety Net advances on the `bridge:*` book | F | P2 |
+| R1.3 | Temporary income replacement via insurance partner | BUILT (sim) / PROV | Income-protection and disability products; the claim is handed to the insurer, which decides | F | P3 |
+| R1.4 | Savings / emergency funds, hardship programs | BUILT (sim) / PROV | `savings.py` pockets at a bank partner (sync or async settlement), hardship grants in `assistance.py`. Real accounts need a BaaS partner | F | P2 |
+| R1.5 | Credit-building, small-business credit, invoice financing, emergency loans, overdraft, automated savings | PART / PROV / LEGAL | Advances and project credit simulated (`funding.py`, `credit/`); automated savings built. Real lending needs a partner and licences | F | P2-P4 |
+| R1.6 | Legal protection: consultations, contract review, payment-dispute help, nonpayment support, IP, tax/formation | BUILT (sim) / PROV | `legal.py` network requests and member pricing, contract templates; partner events (`legal.request.updated`) | F+Z | P1 |
+| R1.7 | Cyber/fraud: identity theft, account takeover, scam detection, payment-fraud monitoring, cyber liability, secure comms, suspicious-client verification | BUILT (sim) / PROV | `cyber.py` scam/link/client checks, incident checklists, identity monitoring (partner alerts), cyber liability products; MFA and new sign-in alerts in `account_settings/` | F+C | P1 |
+| R1.8 | Retirement: SEP IRA, Solo 401(k), Roth, automated contributions | BUILT (sim) / PROV / LEGAL | `retirement.py` links to a provider; no custody. Contributions stay with the provider | F | P4 |
+| R1.9 | Family: paid family leave, maternity, bereavement, dependent coverage, family health | BUILT (sim) / PROV | Catalogue entries (paid family leave, dependent add-on, bereavement grants) | F | P3-4 |
 
 ### 1.2 Differentiators (p.3-4)
 
-| Req | Feature | Status | Gap | Owner |
+| Req | Feature | Status | Where it is built / what remains | Owner |
 |---|---|---|---|---|
-| R2.1 | Freelancer Safety Score (coverage + stability, "not worthiness") | MISSING | Pure computation over profile + coverage + savings habit. Needs explainability and a rule that it never gates access to work | F (calc) + Z |
-| R2.2 | Automatic benefit contributions (% of earnings) | MISSING | Needs contribution rules + ledger. Real transfer = PROV | F |
-| R2.3 | Income interruption alerts | MISSING | Earnings are in orders/payments: z-score of rolling earnings, suggest assistance. Must not promise payout | F |
-| R2.4 | Emergency assistance center | MISSING | = R3.x application flow | F+Z |
-| R2.5 | Benefits portability (records survive leaving) | PART | Data export exists (`/me/export`, `datarights.py`). Needs policy/receipt records in the export and retention after account closure | F |
-| R2.6 | Protection wallet (insurance, savings, credits, assistance) | MISSING | UI aggregate. **Must not present them as one fungible balance** (blueprint p.4 note) | Z + F |
-| R2.7 | Tax protection (auto set-aside %) | MISSING | Set-aside rule + ledger sub-account. Not tax advice | F |
-| R2.8 | Verified client protection | PART | Client verification + milestones exist; no client risk score | F |
+| R2.1 | Freelancer Safety Score (coverage + stability, "not worthiness") | BUILT | `score.py`: explained components, never used for job access (AT-16) | F + Z |
+| R2.2 | Automatic benefit contributions (% of earnings) | BUILT (sim) | `savings.py` rules sweep each verified payment once | F |
+| R2.3 | Income interruption alerts | BUILT | `score.interruption_check`: free on every plan, zero or a drop of half or more against the six-month average, once per month, never promises a payout | F |
+| R2.4 | Emergency assistance center | BUILT (sim) | `assistance.py` + compliance approvals | F+Z |
+| R2.5 | Benefits portability (records survive leaving) | BUILT | `/protection/export`, `datarights` keeps insurance records after account deletion (AT-11 test) | F |
+| R2.6 | Protection wallet (insurance, savings, credits, assistance) | BUILT | `overview.py`: separate cards, never summed (AT-12) | Z + F |
+| R2.7 | Tax protection (auto set-aside %) | BUILT (sim) | `tax` savings pocket with a rule of thumb, not tax advice | F |
+| R2.8 | Verified client protection | PART | Client check heuristics in `cyber.py`; no client risk score | F |
 
 ### 1.3 Funding wallet and legal separation (p.4-5, 13, 15)
 
 | Req | Item | Status | Notes |
 |---|---|---|---|
-| R3.1 | Separate balances: emergency contributions, personal savings, benefit credits | MISSING | Separate ledger accounts per fund type; compile-time ban on cross-fund transfers |
-| R3.2 | Promotional/platform-funded credits | MISSING | `benefit_credit` ledger account, expiry, non-withdrawable |
-| R3.3 | Keep insurance, savings, lending, pooled assistance legally separate. No guaranteed payouts. No insurance risk pool | **DONE (by policy)** | Enforced as a design rule; add a test that no code path pays a claim from the protection reserve of `capital/` |
-| R3.4 | Three financial structures: Protection Operations, Assistance Program, External Partners | MISSING | Three ledger namespaces; partner funds are references only, never balances we hold |
-| R3.5 | Never use emergency contributions or premiums as investment capital | PART | Crypto pools are separate and simulated. Add a ledger invariant test |
+| R3.1 | Separate balances: emergency contributions, personal savings, benefit credits | BUILT | Protection ledger funds; one entry can never touch two funds (AT-6) |
+| R3.2 | Promotional/platform-funded credits | MISSING | Not built: plans never buy insurance or discounts (anti-rebating rule in `entitlements.py`) |
+| R3.3 | Keep insurance, savings, lending, pooled assistance legally separate. No guaranteed payouts. No insurance risk pool | BUILT | Ledger invariants + copy lint (AT-14) |
+| R3.4 | Three financial structures: Protection Operations, Assistance Program, External Partners | BUILT | `operations`, `assistance`, `premiums` (held for carriers) and `savings` (memo of partner-held money) funds |
+| R3.5 | Never use emergency contributions or premiums as investment capital | BUILT | Advances draw only from the approved liquidity facility; tests assert premiums and savings never move |
 
 ### 1.4 Seven modules and navigation (p.5, 7)
 
-Six sections of the benefits center (Insurance, Financial security, Legal, Fraud, Retirement, Emergency assistance) plus Career support:
-
-| Req | Module | Status | Gap |
+| Req | Module | Status | Notes |
 |---|---|---|---|
-| R4.1 | Unified Protection Dashboard (coverage, eligibility, benefits, contributions, claims) | MISSING | New `/dashboard/protection` |
-| R4.2 | Insurance | MISSING | see §1.1 |
-| R4.3 | Financial security | PART | `/dashboard/credit`, `/dashboard/capital`, `/dashboard/banking` exist |
-| R4.4 | Legal protection | MISSING | |
-| R4.5 | Cyber protection | PART | `/dashboard/security` exists (sessions, keys); extend |
-| R4.6 | Retirement | MISSING / PROV | |
-| R4.7 | Hardship / emergency assistance | MISSING | |
-| R4.8 | Career support (training credits, certifications, portfolio, AI job matching, client acquisition, profile optimisation, mentorship) | PART | Job Radar, AI proposals, portfolio, personas, Agent Fleet exist. Training credits + mentorship missing |
+| R4.1 | Unified Protection Dashboard | BUILT | `/api/protection/overview`; pages `/freelancer/protection`, `/dashboard/protection` |
+| R4.2 | Insurance | BUILT (sim) | §1.1 |
+| R4.3 | Financial security | BUILT (sim) | Savings, advances, assistance, wallet |
+| R4.4 | Legal protection | BUILT (sim) | `legal.py` |
+| R4.5 | Cyber protection | BUILT (sim) | `cyber.py`, MFA, sessions and new sign-in alerts |
+| R4.6 | Retirement | BUILT (sim) / PROV | `retirement.py` |
+| R4.7 | Hardship / emergency assistance | BUILT (sim) | `assistance.py` |
+| R4.8 | Career support | PART | `career.py` playbook and checklist; training credits and mentorship missing |
 
 ### 1.5 Insurance marketplace behaviour (p.8-9)
 
 | Req | Item | Status |
 |---|---|---|
-| R5.1 | Profile completion drives relevant categories | MISSING |
-| R5.2 | Compare plans; licensed partner provides quotes | MISSING / PROV |
-| R5.3 | Enroll and pay the provider (or approved arrangement) | PROV / LEGAL |
-| R5.4 | Provider issues policy documents; we show status and renewals | MISSING |
-| R5.5 | Claims submitted to insurer/administrator; **insurer decides** | MISSING / PROV |
-| R5.6 | **Never show "insured" because a plan was selected**; active only on provider confirmation + effective date | MISSING (acceptance test AT-1) |
-| R5.7 | Digital-freelancer extras: E&O, cyber, equipment, business interruption | MISSING / PROV |
+| R5.1 | Profile completion drives relevant categories | BUILT |
+| R5.2 | Compare plans; licensed partner provides quotes | BUILT (sim) / PROV |
+| R5.3 | Enroll and pay the provider (or approved arrangement) | BUILT (sim) / LEGAL: direct-bill and agency-bill (premiums fund, remittance), due/overdue reminders |
+| R5.4 | Provider issues policy documents; we show status and renewals | BUILT (sim): documents, renewal notice 30 days ahead, renewal through the insurer's poll or event |
+| R5.5 | Claims submitted to insurer/administrator; **insurer decides** | BUILT (sim): claims with encrypted documents; decisions only from the insurer |
+| R5.6 | **Never show "insured" because a plan was selected** | BUILT (AT-1); staff `manual_admin` status also needs the insurer's reference and effective date |
+| R5.7 | Digital-freelancer extras: E&O, cyber, equipment, business interruption | BUILT (sim) / PROV |
 
 ### 1.6 Financial security detail (p.9-10)
 
 | Req | Item | Status |
 |---|---|---|
-| R6.1 | Emergency savings: % of earnings to the user's own account at a regulated bank; AutoPilot holds no deposits | MISSING / PROV / LEGAL |
-| R6.2 | Income-interruption protection is insurance-backed; insurer decides; not unemployment-style | MISSING / PROV |
-| R6.3 | Assistance program: grants (not loans) with transparent flow: request -> identity/activity check -> documents -> rules -> authorised reviewer -> payout via payment partner -> decision + payment recorded | MISSING. Reuse `approval-requests` two-person approval, `compliance/audit.py` hash-chained audit |
-| R6.4 | Grant limits and eligibility set before advertising | MISSING (config + test) |
+| R6.1 | Emergency savings at a regulated bank; AutoGig holds no deposits | BUILT (sim) / PROV / LEGAL: memo ledger mirrors only what the bank confirmed (settled events for async banks) |
+| R6.2 | Income-interruption protection is insurance-backed; insurer decides | BUILT (sim) / PROV |
+| R6.3 | Assistance grants with a transparent flow to a payout partner | BUILT (sim) (AT-5) |
+| R6.4 | Grant limits and eligibility set before advertising | BUILT (kind maximums, monthly budget, eligibility rules) |
 
 ### 1.7 Legal and client-payment protection (p.10)
 
 | Req | Item | Status |
 |---|---|---|
-| R7.1 | Legal marketplace: contract review, templates, IP, nonpayment guidance, formation, tax, referrals | MISSING / PROV |
-| R7.2 | Milestone payments | **DONE** (`/milestones`, `/pool/.../milestones`, client approve) |
-| R7.3 | Escrow through licensed provider | PART (simulated funding; Circle sandbox pending; real = PROV/LEGAL) |
-| R7.4 | Automatic payment reminders | MISSING |
-| R7.5 | Contract and delivery records | PART (contracts, deliver endpoints) |
-| R7.6 | Dispute documentation | **DONE** (`disputes.py`, messages, status, resolve) |
-| R7.7 | Fraudulent-client detection, payment verification | PART / MISSING |
-| R7.8 | Escrow is not insurance; initial approach = funded milestones + provider dispute mechanisms | **DONE (by policy)** |
+| R7.1 | Legal marketplace | BUILT (sim) / PROV |
+| R7.2 | Milestone payments | **DONE** |
+| R7.3 | Escrow through licensed provider | PART (simulated; real = PROV/LEGAL) |
+| R7.4 | Automatic payment reminders | BUILT: `payments_reminders.run_payment_reminders()` reminds the pay-link owner 3 days before and after each milestone's due date. Client emails not sent: links store no client address or consent |
+| R7.5 | Contract and delivery records | PART |
+| R7.6 | Dispute documentation | **DONE** |
+| R7.7 | Fraudulent-client detection, payment verification | PART (client check heuristics) |
+| R7.8 | Escrow is not insurance | **DONE (by policy)** |
 
 ### 1.8 Cybersecurity (p.11)
 
 | Req | Item | Status |
 |---|---|---|
-| R8.1 | Identity monitoring | MISSING / PROV |
-| R8.2 | Account security: MFA, suspicious-login detection | PART. Session management and rate limits exist; **MFA missing**; no new-device/IP alert |
-| R8.3 | Payment-fraud monitoring | PART (compliance flags, velocity limits in `capital/limits.py`) |
+| R8.1 | Identity monitoring | BUILT (sim) / PROV |
+| R8.2 | Account security: MFA, suspicious-login detection | BUILT: two-step sign-in, sessions list, new device/network alerts (in-app, email, free Protection alert) |
+| R8.3 | Payment-fraud monitoring | PART (compliance flags, velocity limits, duplicate-document flags) |
 | R8.4 | Client verification | PART |
-| R8.5 | Device protection offers | MISSING / PROV |
-| R8.6 | Cyber insurance access | PROV |
-| R8.7 | Incident-assistance workflow | MISSING |
+| R8.5 | Device protection offers | PROV (equipment cover in the catalogue) |
+| R8.6 | Cyber insurance access | BUILT (sim) / PROV |
+| R8.7 | Incident-assistance workflow | BUILT |
 
 ### 1.9 Retirement, career, funding, membership (p.11-14)
 
 | Req | Item | Status |
 |---|---|---|
-| R9.1 | Compare/connect retirement accounts, no implied eligibility | MISSING / PROV |
-| R9.2 | Five funding sources incl. voluntary contributions, partner revenue, sponsors | MISSING (accounting only) |
-| R9.3 | Protection allocation is a board-approved budget policy, not a promise | MISSING (config + disclosure text) |
-| R9.4 | Membership Essential free / Plus $9.99 / Premium $19.99 (proposed) | PART. `billing` has plans/credits; tiers and entitlements missing |
-| R9.5 | Essential fraud alerts and basic safety resources never paywalled | MISSING (test AT-9) |
+| R9.1 | Compare/connect retirement accounts, no implied eligibility | BUILT (sim) / PROV |
+| R9.2 | Funding sources incl. contributions, partner revenue, sponsors | BUILT (accounting): assistance funding sources, commissions to operations, sponsored programs |
+| R9.3 | Protection allocation is a budget policy, not a promise | BUILT (configured budgets, disclosures) |
+| R9.4 | Membership Basic / Plus $9.99 / Pro $19.99 | BUILT (`entitlements.py` on the existing plans) |
+| R9.5 | Essential fraud alerts and basic safety resources never paywalled | BUILT (AT-9): safety tools, fraud and sign-in alerts, income-gap alerts on every plan |
 
 ### 1.10 Partners, architecture, compliance, roadmap, MVP (p.14-24)
 
 | Req | Item | Status | Owner |
 |---|---|---|---|
-| R10.1 | Partner abstraction layer (no single-insurer dependency) | MISSING | F designs, C test-harness |
-| R10.2 | Partner requirements: API docs, sandbox, fees, eligibility, webhooks, claims procedures, DSAs, SLAs | PROV (checklist, §6) | Client/partnership manager |
-| R10.3 | Authenticated, **idempotent** webhooks | PART. Pattern exists (`orders/webhooks/nango`, Stripe, `repo.add_unique` dedupe); generic partner webhook missing | F |
-| R10.4 | Immutable audit trail for every financial transaction | **DONE** for existing ledger (`/audit/verify`, hash chain). Extend to protection ledger | F |
-| R10.5 | Policy has provider reference + verified status | MISSING (AT-1) |
-| R10.6 | Partner outage never creates false coverage confirmation | MISSING (AT-2) |
-| R10.7 | Traceable assistance decisions | MISSING |
-| R10.8 | Download policy and transaction records | PART (`/me/export`, `/audit/export.csv`) |
-| R10.9 | Reconcile against partner statements | PART (ledger reconcile exists; partner statement import missing) |
-| R10.10 | RBAC for admin | **DONE** (`access/`, `compliance/staff`, role matrix tests) |
-| R10.11 | Encryption in transit/at rest | PART (TLS, Atlas at rest, token encryption). Field-level for sensitive protection docs missing |
-| R10.12 | Compliance engine: consents, disclosures, privacy (CCPA/CPRA), data minimisation, retention, breach procedure, MFA, vendor reviews | PART. `/consents`, `datarights.py`, `data-lifecycle.md`, `security-review.md` exist. Disclosure versioning, vendor reviews, breach runbook, MFA missing |
-| R10.13 | Legal review a prerequisite per product launch; MEWA caution (no pooled health); no insurer role; no investment-capital use | LEGAL | Client counsel |
-| R10.14 | MVP of 10 items (p.22) | see §2 |
-| R10.15 | Launch conditions (p.22) | see §5 acceptance tests |
+| R10.1 | Partner abstraction layer | BUILT (`partners/`: contracts, registry, logged calls, simulated adapters) | F |
+| R10.2 | Partner requirements checklist | BUILT (readiness checklist per partner) / PROV (the partner's side) | Client |
+| R10.3 | Authenticated, idempotent webhooks | BUILT (`providers/webhooks.py` + `protection/events.py`, ordered, scoped per partner) | F |
+| R10.4 | Immutable audit trail for every financial transaction | BUILT (hash-chained protection ledger + audit log) | F |
+| R10.5 | Policy has provider reference + verified status | BUILT (AT-1) | F |
+| R10.6 | Partner outage never creates false coverage confirmation | BUILT (AT-2) | F |
+| R10.7 | Traceable assistance decisions | BUILT | F |
+| R10.8 | Download policy and transaction records | BUILT (`/protection/export`, `/me/export`) | F |
+| R10.9 | Reconcile against partner statements | BUILT: `POST /protection/admin/statements` (CSV or JSON lines), matched both ways, issues in `/reconcile` | F |
+| R10.10 | RBAC for admin | BUILT (`benefits_admin`, `protection.view/manage`, role-matrix test over every admin route) | F |
+| R10.11 | Encryption in transit/at rest | BUILT: field-level encryption (`fieldcrypt.py`, TOKEN_ENCRYPTION_KEY) for assistance and claim documents, claim descriptions and incident notes. Credit documents (`credit/service.py`) still store raw bytes | F |
+| R10.12 | Compliance engine | PART: versioned disclosures and consents, datarights, MFA. Vendor reviews and breach runbook are process items | F + Client |
+| R10.13 | Legal review per product launch | LEGAL | Client counsel |
+| R10.14 | MVP of 10 items | see §2 | |
+| R10.15 | Launch conditions | see §5 | |
 
 ## 2. MVP checklist (blueprint p.22) against current state
 
-| # | MVP item | Status | Build in |
-|---|---|---|---|
-| 1 | Freelancer Protection dashboard | MISSING | P1 |
-| 2 | Insurance marketplace with **real** partner quotes | MISSING / PROV | P1 mock partner, P2 real |
-| 3 | Policy enrollment + coverage tracking | MISSING | P1 mock, P2 real |
-| 4 | Legal assistance marketplace | MISSING | P1 directory, P2 partner |
-| 5 | Emergency assistance application system | MISSING | P2 |
-| 6 | Fraud and account-security monitoring | PART | P1 |
-| 7 | Partner API and webhook infrastructure | MISSING (pattern exists) | P1 |
-| 8 | Financial transaction ledger and audit logs | PART (reuse) | P1 |
-| 9 | Admin dashboard for benefits | MISSING (operator console exists to extend) | P1-P2 |
-| 10 | Consent, disclosures, privacy controls | PART | P1 |
+| # | MVP item | Status |
+|---|---|---|
+| 1 | Freelancer Protection dashboard | BUILT |
+| 2 | Insurance marketplace with **real** partner quotes | BUILT (sim) / PROV (broker agreement) |
+| 3 | Policy enrollment + coverage tracking | BUILT (sim) |
+| 4 | Legal assistance marketplace | BUILT (sim) / PROV |
+| 5 | Emergency assistance application system | BUILT (sim) |
+| 6 | Fraud and account-security monitoring | BUILT (MFA, new sign-in alerts, scam checks; identity monitoring PROV) |
+| 7 | Partner API and webhook infrastructure | BUILT |
+| 8 | Financial transaction ledger and audit logs | BUILT |
+| 9 | Admin dashboard for benefits | BUILT (dashboard, reconcile with partner statements, products, search, manual status and commissions) |
+| 10 | Consent, disclosures, privacy controls | BUILT |
 
 ## 3. Reconciliation of the earlier plan
 
@@ -305,5 +308,5 @@ Differences from the specification above:
   capped grant budget, digital freelancers first, a licensed broker partner, Plus $9.99 and Pro $19.99, a configured
   protection budget, order protection kept and labelled as a protection fund, "AutoGig" as the name in disclosures). The client
   can still change any of them.
-* **Still open:** MFA and new-login alerts (§7 security row), partner agreements and counsel sign-off before any switch
-  is turned on.
+* **Still open:** partner agreements and counsel sign-off before any switch is turned on. (MFA and new sign-in alerts
+  were built after this note; see §1.8.)

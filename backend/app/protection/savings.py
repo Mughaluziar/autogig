@@ -10,7 +10,10 @@ Savings never pay premiums, grants or advances, and are never lent or invested b
   rules     a share of each payment per pocket, in basis points (0-30% each, 50% in total), or paused
   sweep     each new verified payment (earnings.verified_items) is split by the rules; one transfer per (payment, pocket)
             is enforced by a unique index, so a payment is never swept twice
-  move      a one-off deposit, or a withdrawal at any time: it is the member's money (a withdrawal can't exceed the pocket)
+  move      a one-off deposit, or a withdrawal at any time: it is the member's money (a withdrawal can't exceed the pocket,
+            less withdrawals still processing)
+  settle    a bank that settles later answers "pending": the transfer is `processing` and nothing enters the ledger
+            until its signed bank.transfer.settled event; bank.transfer.returned marks it `returned` (events.py)
 """
 from .. import records
 from ..compliance import audit
@@ -110,7 +113,7 @@ async def _transfer(row: dict, pocket: str, amount: int, direction: str, source:
         return await store.savings_transfers.find_one({"user_id": user_id, "source": source, "pocket": pocket})
     if direction == "out":
         bal = await ledger.balances()
-        if ledger.balance(bal, _held(pocket, user_id)) < amount:
+        if ledger.balance(bal, _held(pocket, user_id)) - await _processing_out(user_id, pocket) < amount:
             await store.savings_transfers.update(rec["id"], {"status": "refused", "error": "More than the pocket holds."},
                                                  expect_version=rec["version"])
             raise SavingsError("You can withdraw up to what the pocket holds.", 422)
@@ -122,17 +125,70 @@ async def _transfer(row: dict, pocket: str, amount: int, direction: str, source:
     except (PartnerRefused, PartnerUnavailable) as exc:
         await store.savings_transfers.update(rec["id"], {"status": "failed", "error": str(exc)[:300]}, expect_version=rec["version"])
         raise SavingsError(f"The bank partner couldn't make the transfer: {exc}", 503)
+    if result.get("status") == "pending":
+        out = await store.savings_transfers.update(rec["id"], {"status": "processing", "partner_ref": result["reference"]},
+                                                   expect_version=rec["version"])
+        await audit.record(actor, f"savings.{direction}_processing", "savings_transfer", rec["id"], user_id=user_id,
+                           detail={"pocket": pocket, "amount_cents": amount, "source": source.split(":")[0]})
+        return out or rec
+    out = await _book(rec, result["reference"])
+    await audit.record(actor, f"savings.{direction}", "savings_transfer", rec["id"], user_id=user_id,
+                       detail={"pocket": pocket, "amount_cents": amount, "source": source.split(":")[0]})
+    return out or rec
+
+
+async def _book(rec: dict, partner_ref: str) -> dict | None:
+    """The bank confirmed the transfer: mirror it in the savings fund and mark it settled."""
+    user_id, pocket, amount, direction = rec["user_id"], rec["pocket"], rec["amount_cents"], rec["direction"]
     sign = 1 if direction == "in" else -1
     await ledger.post("savings", f"savings_{direction}", [ledger.line(_held(pocket, user_id), sign * amount),
                                                           ledger.line(_member(pocket, user_id), -sign * amount)],
                       memo=f"Savings {'deposit to' if direction == 'in' else 'withdrawal from'} {pocket} (bank partner memo)",
-                      refs={"user_id": user_id, "transfer_id": rec["id"], "partner_ref": result["reference"]},
+                      refs={"user_id": user_id, "transfer_id": rec["id"], "partner_ref": partner_ref},
                       idem=f"savings:{rec['id']}", check=ledger.require_non_negative(_held(pocket, user_id)))
-    out = await store.savings_transfers.update(rec["id"], {"status": "settled", "partner_ref": result["reference"]},
-                                               expect_version=rec["version"])
-    await audit.record(actor, f"savings.{direction}", "savings_transfer", rec["id"], user_id=user_id,
-                       detail={"pocket": pocket, "amount_cents": amount, "source": source.split(":")[0]})
-    return out or rec
+    for _ in range(5):
+        current = await store.savings_transfers.get(rec["id"])
+        if current is None or current["status"] == "settled":
+            return current
+        out = await store.savings_transfers.update(rec["id"], {"status": "settled", "partner_ref": partner_ref,
+                                                               "settled_at": records.now()},
+                                                   expect_version=current["version"])
+        if out is not None:
+            return out
+    return None
+
+
+async def _processing_out(user_id: str, pocket: str) -> int:
+    rows = await store.savings_transfers.find({"user_id": user_id, "pocket": pocket, "direction": "out",
+                                               "status": "processing"}, limit=500)
+    return sum(r["amount_cents"] for r in rows)
+
+
+async def bank_event(provider: str, reference: str, *, settled: bool, reason: str = "") -> dict:
+    """A signed bank.transfer.settled / bank.transfer.returned event, scoped to that bank's own transfers."""
+    rec = await store.savings_transfers.find_one({"partner": provider, "partner_ref": reference})
+    if rec is None:
+        return {"matched": False}
+    if rec["status"] != "processing":
+        return {"matched": True, "ignored": f"transfer is {rec['status']}"}
+    if settled:
+        out = await _book(rec, reference)
+        await audit.record(SYSTEM, f"savings.{rec['direction']}", "savings_transfer", rec["id"], user_id=rec["user_id"],
+                           detail={"pocket": rec["pocket"], "amount_cents": rec["amount_cents"], "settled_by": "event"})
+        return {"matched": True, "status": (out or rec)["status"]}
+    out = await store.savings_transfers.update(rec["id"], {"status": "returned", "returned_at": records.now(),
+                                                           "error": (reason or "Returned by the bank.")[:300]},
+                                                   expect_version=rec["version"])
+    if out is None:
+        return {"matched": True, "ignored": "changed meanwhile"}
+    from .. import repo
+    await repo.notify(rec["user_id"], "A savings transfer was returned",
+                      f"The bank returned a ${rec['amount_cents'] / 100:,.2f} "
+                      f"{'deposit' if rec['direction'] == 'in' else 'withdrawal'} ({rec['pocket'].replace('_', ' ')}). "
+                      "Nothing moved. (Simulated.)", "warning")
+    await audit.record(SYSTEM, "savings.transfer_returned", "savings_transfer", rec["id"], user_id=rec["user_id"],
+                       detail={"reason": (reason or "")[:120]})
+    return {"matched": True, "status": "returned"}
 
 
 async def move(user: dict, pocket: str, amount: int, direction: str, idem: str) -> dict:
@@ -176,9 +232,12 @@ async def summary(user_id: str) -> dict:
     bal = await ledger.balances()
     pockets = {p: ledger.balance(bal, _held(p, user_id)) for p in catalog.POCKETS}
     transfers = await store.savings_transfers.find({"user_id": user_id}, limit=50)
+    processing = {p: sum((t["amount_cents"] if t["direction"] == "in" else -t["amount_cents"])
+                         for t in transfers if t["pocket"] == p and t["status"] == "processing") for p in catalog.POCKETS}
     return {"linked": row is not None, "partner": (row or {}).get("partner"), "paused": (row or {}).get("paused", False),
             "rules": (row or {}).get("rules") or dict(DEFAULT_RULES), "pocketsCents": pockets,
-            "totalCents": sum(pockets.values()), "transfers": transfers, "taxGuide": TAX_GUIDE,
+            "totalCents": sum(pockets.values()), "processingCents": processing, "transfers": transfers,
+            "taxGuide": TAX_GUIDE,
             "custody": "Held by the bank partner, not by AutoGig.", "settlement": "simulated", "notice": catalog.SIMULATED}
 
 
