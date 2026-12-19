@@ -43,6 +43,9 @@ SIGNUP_ROLES = ("admin", "freelancer", "investor")
 RETIRED_ROLES = ("client",)
 MIN_PASSWORD_LENGTH = 8
 _ALGORITHM = "HS256"
+# PyJWT refuses a token whose `iat` is even a second ahead of this machine's clock. Instances (and a clock that steps
+# back, as WSL and VMs do after a sync) disagree by a little, which signed people out at random: allow that much.
+CLOCK_LEEWAY_SECONDS = 30
 _ph = PasswordHasher()
 
 
@@ -156,7 +159,7 @@ async def current_user(request: Request) -> dict:
     if not token:
         raise _unauthorized("Not signed in.")
     try:
-        claims = jwt.decode(token, get_settings().secret_key, algorithms=[_ALGORITHM])
+        claims = jwt.decode(token, get_settings().secret_key, algorithms=[_ALGORITHM], leeway=CLOCK_LEEWAY_SECONDS)
     except jwt.ExpiredSignatureError:
         raise _unauthorized("Session expired — please sign in again.")
     except jwt.InvalidTokenError:

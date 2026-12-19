@@ -35,7 +35,7 @@ from ..account_settings import two_step
 from ..modules_gate import allowed as simulated_allowed, protection_state
 from ..compliance import permissions as compliance_permissions
 from ..auth import (
-    MIN_PASSWORD_LENGTH, RETIRED_ROLES, SIGNUP_ROLES, check_login_allowed, clear_login_failures,
+    CLOCK_LEEWAY_SECONDS, MIN_PASSWORD_LENGTH, RETIRED_ROLES, SIGNUP_ROLES, check_login_allowed, clear_login_failures,
     _token_from, carried, create_access_token, current_user, hash_password, is_owner, needs_rehash,
     record_login_failure, verify_password,
 )
@@ -553,7 +553,8 @@ async def logout(request: Request, response: Response):
     token, source = _token_from(request)
     if token:
         try:
-            claims = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"], options={"verify_exp": False})
+            claims = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"], options={"verify_exp": False},
+                                leeway=CLOCK_LEEWAY_SECONDS)
         except jwt.InvalidTokenError:
             claims = None
         if claims:

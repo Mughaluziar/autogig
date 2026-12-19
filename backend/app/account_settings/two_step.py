@@ -183,7 +183,7 @@ class ChallengeExpired(Exception):
 
 def read_challenge(token: str) -> dict:
     try:
-        claims = jwt.decode(token or "", _challenge_key(), algorithms=[_ALGORITHM])
+        claims = jwt.decode(token or "", _challenge_key(), algorithms=[_ALGORITHM], leeway=auth.CLOCK_LEEWAY_SECONDS)
     except jwt.InvalidTokenError as exc:
         raise ChallengeExpired() from exc
     if claims.get("purpose") != PURPOSE or not claims.get("sub") or not claims.get("jti"):
