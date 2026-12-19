@@ -1,11 +1,12 @@
 "use client";
-import { PageHeader } from "@/components/shared/page-header";
+import { LifeBuoy } from "lucide-react";
+import { SectionHero } from "@/components/shared/section-hero";
 import { ProtectionCenter } from "@/components/protection/center";
 
 export default function ProtectionPage() {
   return (
     <>
-      <PageHeader title="Protection & Benefits"
+      <SectionHero className="mb-5" eyebrow="Financial Safety Net" icon={LifeBuoy} title="Protection &" accent="Benefits"
         description="Insurance from licensed partners, emergency help, savings, Safety Net advances, legal and cyber support in one place. Simulated with sandbox partners." />
       <ProtectionCenter basePath="/dashboard" />
     </>

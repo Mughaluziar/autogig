@@ -29,7 +29,7 @@ export default function FreelancerEarningsPage() {
   return (
     <>
       <PageHeader title="Earnings" description="Approved milestones, and what your agency has recorded as paid."
-        actions={<div className="flex gap-2"><Button asChild size="sm" variant="outline"><Link href="/freelancer/contracts">Contracts</Link></Button><Button asChild size="sm" variant="outline"><Link href="/freelancer/banking">Banking status</Link></Button></div>} />
+        actions={<div className="flex gap-2"><Button asChild size="sm" variant="outline"><Link href="/freelancer/contracts">Contracts</Link></Button><Button asChild size="sm" variant="outline"><Link href="/freelancer/banking">Banking</Link></Button></div>} />
       <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
       {data && s && (
         <div className="space-y-5">

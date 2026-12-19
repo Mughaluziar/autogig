@@ -57,6 +57,8 @@ export type NavItem = {
   live?: "messages";
   /** Listed only when the session's `modules[module]` is true (the server's switch for that area). */
   module?: "protection";
+  /** Hidden when the session's `modules[module]` is true: a placeholder that the module's own page replaces. */
+  hideWithModule?: "protection";
 };
 export type NavSection = {
   title: string;
@@ -103,7 +105,7 @@ export const adminNav: NavSection[] = [
     items: [
       { href: "/dashboard/money", label: "Money", icon: DollarSign },
       { href: "/dashboard/banking", label: "Banking", icon: Wallet, simulated: true },
-      { href: "/dashboard/insurance", label: "Insurance", icon: ShieldCheck, simulated: true },
+      { href: "/dashboard/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
       { href: "/dashboard/marketplace", label: "Marketplace", icon: Coins, simulated: true },
       { href: "/dashboard/capital", label: "Capital", icon: Landmark, simulated: true },
       { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
@@ -155,7 +157,7 @@ export const freelancerNav: NavSection[] = [
     items: [
       { href: "/freelancer/earnings", label: "Money & Earnings", icon: Wallet },
       { href: "/freelancer/banking", label: "Banking", icon: Landmark, simulated: true },
-      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true },
+      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
       { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
       { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/freelancer/profile", label: "My Profile", icon: User },
