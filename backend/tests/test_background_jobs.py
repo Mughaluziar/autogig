@@ -240,3 +240,12 @@ def test_radar_scan_only_alerts_accounts_that_can_use_radar(client, monkeypatch)
         ["Strong job match: React app"]
     # A second scan does not repeat alerts.
     assert run(client, jobs.radar_scan)["notified"] == 0
+
+
+@pytest.mark.parametrize("name", ["stripe_event_replay", "circle_transfer_poll", "payment_reminders", "verification_retention"])
+def test_provider_and_reminder_jobs_are_registered_and_harmless_without_credentials(client, name):
+    """Wired from payments, Circle, pay-link reminders and verification retention: each runs cleanly with no
+    Stripe or Circle keys (a no-op), so switching the runner on before credentials exist is safe."""
+    assert name in scheduler.registered()
+    rec = run(client, lambda: scheduler.run_job(name, due_only=False, now=records.now()))
+    assert rec["last_status"] == "ok", rec.get("last_error")

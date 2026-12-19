@@ -242,6 +242,23 @@ def register_defaults() -> None:
              description="Age early payments, open loss claims, expire quotes and cover, finish ledger steps.")
     register("token_sync", 300, jobs.token_sync, timeout_seconds=300,
              description="Mirror confirmed token and USDC events into the ledger (no-op while the program is off).")
+    register("stripe_event_replay", 900, _lazy("app.payments.replay", "run_stripe_event_replay"), timeout_seconds=300,
+             description="Fetch recent Stripe events and apply any whose webhook never arrived (no-op without Stripe keys).")
+    register("circle_transfer_poll", 120, _lazy("app.circle.store", "run_circle_transfer_poll"), timeout_seconds=110,
+             description="Ask Circle about sandbox transfers that aren't final yet (no-op without Circle keys).")
+    register("payment_reminders", 3600, _lazy("app.payments_reminders", "run_payment_reminders"), timeout_seconds=600,
+             description="Remind pay-link owners of milestones due in 3 days and overdue ones (once each).")
+    register("verification_retention", 86400, _lazy("app.verification.retention", "run_verification_retention"),
+             timeout_seconds=900, description="Delete verification and credit documents past the retention period; audit records stay.")
+
+
+def _lazy(module: str, attr: str) -> Callable[[], Awaitable]:
+    """Import a job's module when it first runs, so registering jobs never creates an import cycle at startup."""
+    async def call():
+        import importlib
+        return await getattr(importlib.import_module(module), attr)()
+    call.__name__ = attr
+    return call
 
 
 register_defaults()

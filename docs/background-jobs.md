@@ -18,6 +18,10 @@ and capital and token jobs never ran on their own. The jobs now run inside the A
 | `order_sync` | 15 min | 10 min | Polls API-connected marketplace accounts that are due (each account has its own `next_sync_at` and backoff), retries pending order verifications, and clears platform data past its retention limit. |
 | `capital_jobs` | 15 min | 10 min | Ages early payments, opens loss claims, expires quotes and cover, finishes interrupted ledger steps (`capital.service.run_jobs`). |
 | `token_sync` | 5 min | 5 min | Mirrors confirmed token and USDC events into the ledger. A no-op while the token program is off. |
+| `stripe_event_replay` | 15 min | 5 min | Lists recent Stripe events and applies any whose webhook never arrived, through the same de-duplicated handler (`payments/replay.py`). A no-op without `STRIPE_SECRET_KEY`. |
+| `circle_transfer_poll` | 2 min | 110 s | Asks Circle about sandbox transfers that aren't final yet, as a fallback when webhooks don't arrive (`circle/store.py`). A no-op without Circle keys. |
+| `payment_reminders` | 1 h | 10 min | In-app reminder to a pay link's owner 3 days before a milestone is due and when it is overdue; one notice each (`payments_reminders.py`). Clients are not emailed: pay links hold no client consent. |
+| `verification_retention` | 1 day | 15 min | Deletes verification and credit documents once `VERIFICATION_RETENTION_YEARS` have passed after the decision; audit records stay (`verification/retention.py`). |
 
 Three older loops keep their own runners and are not registered here, so nothing runs twice:
 
