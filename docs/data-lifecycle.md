@@ -107,7 +107,7 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `market_distributions` | yes | **Kept, name removed** | Simulated distributions. |
 | `bank_accounts` | yes | **Deleted** | Simulated bank account details. |
 | `bank_transfers` | yes | **Kept, name removed** | Simulated transfers (ledger consistency). A transfer between two members appears in both members' records; when one deletes their account, their label in the other member's copy is replaced and transfer notes are removed. |
-| `crypto_addresses` | yes | **Deleted** | The user's own linked wallet addresses on Base (public addresses only; no keys or signatures). |
+| `crypto_addresses` | yes | **Deleted** | The user's own linked wallet addresses on Base (public addresses and when ownership was proven; no keys or signatures). |
 | `debit_cards` | yes | **Kept, name removed** | Simulated virtual debit cards: last four digits, expiry and limits only (no card number exists). Accounts with a live (active or frozen) card must cancel it before deletion. |
 | `card_transactions` | yes | **Kept, name removed** | Simulated card purchases and refunds (ledger consistency); the merchant text is removed. |
 | `financing_applications` | yes | **Kept, name removed** | Simulated financing applications. |
