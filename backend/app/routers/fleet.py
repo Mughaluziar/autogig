@@ -20,6 +20,7 @@ admin_router (agency and freelancer accounts) is the fleet itself, kept and run 
 server (app/fleet): agents, guardrails, runs, approvals and the scheduler. The
 contract for the page is docs/agent-fleet-server.md.
 """
+import asyncio
 import json
 import re
 from typing import Literal
@@ -247,9 +248,10 @@ async def _fleet(user: dict) -> dict:
     if any(not model.is_running(state, aid) for aid in state.get("running") or {}):
         await service.recover_stale(user["id"])
         state = await store.load(user["id"])
+    approvals, runs = await asyncio.gather(store.list_approvals(user["id"]), store.list_runs(user["id"]))
     return {"fleet": store.state_out(state),
-            "approvals": [store.approval_out(a) for a in await store.list_approvals(user["id"])],
-            "runs": [store.run_out(r) for r in await store.list_runs(user["id"])]}
+            "approvals": [store.approval_out(a) for a in approvals],
+            "runs": [store.run_out(r) for r in runs]}
 
 
 @admin_router.get("")

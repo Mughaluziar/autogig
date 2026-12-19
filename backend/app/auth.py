@@ -20,6 +20,7 @@ Platform owners (emails listed in OWNER_EMAILS) can also reach platform-wide
 endpoints — credential vault, all users, audit log, demo reset — and pass
 every role check.
 """
+import asyncio
 import re
 import hashlib
 import hmac
@@ -163,11 +164,14 @@ async def current_user(request: Request) -> dict:
         raise _unauthorized("Invalid session token.")
     if source == "cookie" and request.method in sessions.UNSAFE:
         sessions.check_csrf(request, claims.get("jti", ""))
-    if await sessions.is_revoked(claims.get("jti", "")):
+    # Read both at once: each is a database round trip on every request. Both are still checked, revocation first.
+    revoked, account = await asyncio.gather(sessions.is_revoked(claims.get("jti", "")), db.find_user(claims["email"]),
+                                            return_exceptions=True)
+    if isinstance(revoked, BaseException):
+        raise revoked
+    if revoked:
         raise _unauthorized("Session ended — please sign in again.")
-    try:
-        account = await db.find_user(claims["email"])
-    except Exception:
+    if isinstance(account, BaseException):
         raise HTTPException(503, "Account service is temporarily unavailable.")
     if account is None or account.get("id") != claims["sub"] or account.get("session_version", 0) != claims.get("sv", 0):
         raise _unauthorized("Session ended — please sign in again.")
