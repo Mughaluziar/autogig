@@ -1,21 +1,16 @@
 "use client";
 import * as React from "react";
+import { Store } from "lucide-react";
+import { SectionHero } from "@/components/shared/section-hero";
 import { BidScoreboard, GigsNav } from "./gigs-market";
 
-/** Header for the Gigs sub-pages: the marketplace look, compact. */
+/** Header for the Gigs sub-pages: the shared section hero with the bid scoreboard as its pulse. */
 export function GigsSubpage({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-primary/15 p-5">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">Gigs</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">{title}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{sub}</p>
-          </div>
-          <BidScoreboard />
-        </div>
-      </section>
+      <SectionHero eyebrow="Gigs" icon={Store} title={title} description={sub}>
+        <BidScoreboard />
+      </SectionHero>
       <GigsNav />
       {children}
     </div>

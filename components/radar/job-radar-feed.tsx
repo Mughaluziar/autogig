@@ -14,9 +14,9 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { API_URL } from "@/lib/api";
 import { cn, formatRelative } from "@/lib/utils";
 import { MatchRing, CompanyAvatar, Chip, SubNav, GoalRing, Prose } from "./bits";
-import {
-  BASE, ageMs, applyHref, facets, hostOf, jobPay, listingHref, matchBreakdown, skillList, type Facets,
-} from "./radar-data";
+import { ageMs, facets, hostOf, jobPay, matchBreakdown, skillList, type Facets } from "./radar-data";
+import { useRadarLinks } from "./radar-links";
+import { SectionHero } from "@/components/shared/section-hero";
 import { usePipeline, useRadarFeed, useSaved } from "./use-radar";
 import { SaveSearchDialog } from "./save-search-dialog";
 import type { Listing } from "./types";
@@ -40,6 +40,7 @@ const PRESETS = [
 ];
 
 export function JobRadarNav() {
+  const { BASE } = useRadarLinks();
   const { apps } = usePipeline();
   const { savedIds } = useSaved();
   const jobs = apps.filter((a) => a.kind !== "gig").length;
@@ -54,39 +55,38 @@ export function JobRadarNav() {
 }
 
 export function JobRadarHeader() {
+  const { BASE } = useRadarLinks();
   const pipe = usePipeline();
   const { goal, streak } = pipe;
   const weekly = pipe.weekly("job");
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <span className="relative flex size-11 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/30">
-          <Radar className="size-5" />
-          <span className="absolute -right-0.5 -top-0.5 size-2.5 animate-pulse rounded-full bg-success ring-2 ring-background" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Job Radar</h1>
-          <p className="text-sm text-muted-foreground">Roles from public job boards and approved APIs, ranked by fit.</p>
+    <SectionHero
+      eyebrow="Find work"
+      icon={Radar}
+      title="Job"
+      accent="Radar"
+      description="Roles from public job boards and approved APIs, ranked by fit."
+      actions={
+        <div className="flex items-center gap-2 text-xs">
+          <span className={cn("flex items-center gap-1.5 rounded-full border bg-background/60 px-2.5 py-1.5 font-medium",
+            streak > 0 ? "border-warning/30 bg-warning/10 text-warning" : "text-muted-foreground")}
+            title="Days in a row you scanned">
+            <Flame className="size-3.5" /> {streak}d streak
+          </span>
+          <Link href={`${BASE.job}/pipeline`} className="flex items-center gap-2 rounded-full border bg-background/60 px-2 py-1 font-medium hover:border-primary/50"
+            title="Applications sent in the last 7 days vs. your weekly goal">
+            <GoalRing value={weekly} goal={goal} size={22} />
+            <span className="tabular-nums">{weekly}/{goal}</span>
+            <span className="text-muted-foreground">this week</span>
+          </Link>
         </div>
-      </div>
-      <div className="flex items-center gap-2 text-xs">
-        <span className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-medium",
-          streak > 0 ? "border-orange-500/30 bg-orange-500/10 text-orange-500" : "text-muted-foreground")}
-          title="Days in a row you scanned">
-          <Flame className="size-3.5" /> {streak}d streak
-        </span>
-        <Link href={`${BASE.job}/pipeline`} className="flex items-center gap-2 rounded-full border px-2 py-1 font-medium hover:border-primary/50"
-          title="Applications sent in the last 7 days vs. your weekly goal">
-          <GoalRing value={weekly} goal={goal} size={22} />
-          <span className="tabular-nums">{weekly}/{goal}</span>
-          <span className="text-muted-foreground">this week</span>
-        </Link>
-      </div>
-    </div>
+      }
+    />
   );
 }
 
 export function JobRadarFeed() {
+  const { BASE, listingHref } = useRadarLinks();
   const router = useRouter();
   const feed = useRadarFeed("job");
   const saved = useSaved();
@@ -309,6 +309,7 @@ function JobRow({ job, f, isNew, saved, stage, active, onOpen }: {
 function JobPreview({ job, f, skills, saved, onSave, onDismiss }: {
   job: Listing; f: Facets; skills: string[]; saved: boolean; onSave: () => void; onDismiss: () => void;
 }) {
+  const { listingHref, applyHref } = useRadarLinks();
   const { matched, missing } = matchBreakdown(job, skills);
   const pay = jobPay(job);
   return (

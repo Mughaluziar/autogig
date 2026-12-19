@@ -13,7 +13,8 @@ import { useAuth } from "@/lib/auth";
 import { useWorkspaceSlice } from "@/lib/demo-store";
 import { cn } from "@/lib/utils";
 import { CompanyAvatar, Chip, MatchRing } from "./bits";
-import { BASE, facets, hostOf, jobPay, listingHref } from "./radar-data";
+import { facets, hostOf, jobPay } from "./radar-data";
+import { useRadarLinks } from "./radar-links";
 import { useAutoApply, useListing, usePipeline, useProposal, useSkills } from "./use-radar";
 import { AutoApplyPanel, Composer, StepHeading, copyText, proposalChecks } from "./apply-parts";
 import { DetailSkeleton, NotFound } from "./job-detail";
@@ -42,6 +43,7 @@ const LINKS: { key: keyof ApplicantProfile["links"]; label: string; ph: string }
 ];
 
 export function JobApply({ id }: { id: string }) {
+  const { BASE, listingHref } = useRadarLinks();
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();

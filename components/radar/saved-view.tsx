@@ -7,13 +7,15 @@ import { API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatRelative } from "@/lib/utils";
 import { CompanyAvatar, MatchRing } from "./bits";
-import { BASE, jobPay, kindOf, listingHref, readScan } from "./radar-data";
+import { jobPay, kindOf, readScan } from "./radar-data";
+import { useRadarLinks } from "./radar-links";
 import { usePipeline, useSaved } from "./use-radar";
 import { ListSkeleton } from "./job-radar-feed";
-import { GigCard } from "@/components/gigs/gig-card";
+import { GigList, GigRow } from "@/components/gigs/gig-card";
 import type { Kind, Listing } from "./types";
 
 export function SavedView({ kind }: { kind: Kind }) {
+  const { BASE, listingHref } = useRadarLinks();
   const { user } = useAuth();
   const saved = useSaved();
   const pipe = usePipeline();
@@ -37,13 +39,13 @@ export function SavedView({ kind }: { kind: Kind }) {
             Nothing saved yet. Tap the bookmark on any {kind === "gig" ? "gig" : "role"} to keep it here — saved items stay even after they drop out of your scans.
           </div>
         ) : kind === "gig" ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <GigList label="Saved gigs">
             {items.map((g) => (
-              <GigCard key={g.id} gig={g} saved onSave={() => void saved.toggle(g)} isNew={false} stage={pipe.tracked(g.id)?.stage} />
+              <GigRow key={g.id} gig={g} saved onSave={() => void saved.toggle(g)} isNew={false} stage={pipe.tracked(g.id)?.stage} />
             ))}
-          </div>
+          </GigList>
         ) : (
-          <ul className="panel divide-y divide-border/60 overflow-hidden">
+          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
             {items.map((j) => (
               <li key={j.id} className="flex items-center gap-3 p-3.5">
                 <CompanyAvatar name={j.company} size={40} />
@@ -70,31 +72,31 @@ export function SavedView({ kind }: { kind: Kind }) {
             No saved searches. Use the star next to the search box to save one — {API_URL ? "you'll get strong new matches in your scheduled alerts, and " : ""}you can re-run it in one tap.
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Saved searches">
             {saved.searches.map((s) => (
-              <div key={s.id} className="panel flex flex-col gap-3 p-4">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{s.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{s.query}</p>
-                  </div>
-                  {s.alertEnabled && <span title="Included in scheduled alerts"><Bell className="size-4 text-primary" /></span>}
-                  <Button variant="ghost" size="icon" className="-mr-2 -mt-2 size-8" aria-label="Remove search" onClick={() => void saved.removeSearch(s)}>
-                    <Trash2 className="size-4 text-muted-foreground" />
-                  </Button>
+              <li key={s.id} className="flex flex-wrap items-center gap-3 p-3.5 sm:flex-nowrap">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                    {s.name}
+                    {s.alertEnabled && <span title="Included in scheduled alerts"><Bell className="size-3.5 text-primary" /></span>}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{s.query}</p>
                 </div>
-                <div className="mt-auto flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground">
-                    {(s.newSinceLast ?? 0) > 0 ? <span className="font-semibold text-success">+{s.newSinceLast} new last scan</span>
-                      : s.lastScanAt ? `Scanned ${formatRelative(s.lastScanAt)}` : "Not run here yet"}
-                  </span>
+                <span className="text-xs text-muted-foreground sm:w-40 sm:text-right">
+                  {(s.newSinceLast ?? 0) > 0 ? <span className="font-semibold text-success">+{s.newSinceLast} new last scan</span>
+                    : s.lastScanAt ? `Scanned ${formatRelative(s.lastScanAt)}` : "Not run here yet"}
+                </span>
+                <div className="ml-auto flex items-center gap-1">
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`${BASE[kind]}?q=${encodeURIComponent(s.query)}`}><Play /> Run</Link>
                   </Button>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label="Remove search" onClick={() => void saved.removeSearch(s)}>
+                    <Trash2 className="size-4 text-muted-foreground" />
+                  </Button>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
     </div>
