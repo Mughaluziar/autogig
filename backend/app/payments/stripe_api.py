@@ -12,6 +12,7 @@ on the Stripe account first.
 import hashlib
 import hmac
 import logging
+import re
 import time
 
 import httpx
@@ -106,9 +107,14 @@ def subscription_period_end(sub: dict):
 async def create_checkout_session(
     settings: Settings, *, amount_cents: int, name: str, method: str, metadata: dict,
     success_url: str, cancel_url: str, client_reference_id: str,
+    transfer_destination: str | None = None, application_fee_cents: int | None = None,
 ) -> dict:
     """Create a one-off Checkout Session for a fixed USD amount. Returns
-    {"id", "url"}."""
+    {"id", "url"}.
+
+    transfer_destination (a Connect account id, acct_...) makes it a destination charge: Stripe moves the payment,
+    less application_fee_cents, to that connected account. Not used by default: AutoGig collects and pays out later
+    through the payout outbox (providers/outbox.py)."""
     pm_type = "crypto" if method == "crypto" else "card"
     form = {
         "mode": "payment",
@@ -125,6 +131,14 @@ async def create_checkout_session(
     for k, v in metadata.items():
         form[f"metadata[{k}]"] = str(v)
         form[f"payment_intent_data[metadata][{k}]"] = str(v)
+    if transfer_destination:
+        if not transfer_destination.startswith("acct_"):
+            raise StripeError("A destination charge needs a connected account id (acct_...).")
+        form["payment_intent_data[transfer_data][destination]"] = transfer_destination
+        if application_fee_cents:
+            if not isinstance(application_fee_cents, int) or not 0 < application_fee_cents < amount_cents:
+                raise StripeError("The application fee must be a positive amount below the charge.")
+            form["payment_intent_data[application_fee_amount]"] = str(application_fee_cents)
     headers = _headers(settings, form_idempotency_key("checkout", form))
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
@@ -159,18 +173,19 @@ async def _post(settings: Settings, path: str, form: dict, what: str, *, idem_ke
         except ValueError:
             message = ""
         log.warning("stripe %s rejected (%s): %s", what, res.status_code, message)
-        raise StripeError(message or "The payment provider rejected the request.")
+        raise StripeError(message or "The payment provider rejected the request.", status=res.status_code)
     try:
         return res.json()
     except ValueError as exc:
         raise StripeError("The payment provider sent an unreadable reply.") from exc
 
 
-async def _get(settings: Settings, path: str, params: dict, what: str) -> dict:
-    """Read-only call. Stripe's error text isn't passed on (it can echo part of the key), only the status."""
+async def _get(settings: Settings, path: str, params, what: str, *, account: str | None = None) -> dict:
+    """Read-only call. Stripe's error text isn't passed on (it can echo part of the key), only the status.
+    `params` is a dict or a list of (key, value) pairs (repeated keys such as types[])."""
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            res = await client.get(f"{API_BASE}{path}", params=params, headers=_headers(settings))
+            res = await client.get(f"{API_BASE}{path}", params=params, headers=_headers(settings, account=account))
     except httpx.HTTPError as exc:
         log.warning("stripe %s failed: %s", what, type(exc).__name__)
         raise StripeError("The payment provider couldn't be reached.") from exc
@@ -298,3 +313,122 @@ def verify_signature(payload: bytes, header: str, secret: str, *,
         return False
     expected = hmac.new(secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256).hexdigest()
     return any(hmac.compare_digest(expected, sig) for sig in signatures)
+
+
+# --------------------------------------------------------------------------- #
+# Reads used by recovery (missed webhooks, checkout return page)
+# --------------------------------------------------------------------------- #
+_OBJ_ID = re.compile(r"^[A-Za-z0-9_]{3,255}$")
+
+
+def _safe_id(value: str, what: str) -> str:
+    if not isinstance(value, str) or not _OBJ_ID.match(value):
+        raise StripeError(f"Invalid {what} id.", status=400)
+    return value
+
+
+async def retrieve_checkout_session(settings: Settings, session_id: str) -> dict:
+    return await _get(settings, f"/checkout/sessions/{_safe_id(session_id, 'checkout session')}", {}, "checkout session")
+
+
+async def list_events(settings: Settings, *, created_gte: int, types: list[str] | tuple[str, ...],
+                      starting_after: str | None = None, limit: int = 100) -> dict:
+    """One page of GET /v1/events (newest first). Stripe keeps events for 30 days and accepts up to 20 types."""
+    params: list[tuple[str, str]] = [("created[gte]", str(int(created_gte))), ("limit", str(min(max(limit, 1), 100)))]
+    params += [("types[]", t) for t in list(types)[:20]]
+    if starting_after:
+        params.append(("starting_after", _safe_id(starting_after, "event")))
+    return await _get(settings, "/events", params, "events")
+
+
+# --------------------------------------------------------------------------- #
+# Prices by lookup key, and plan changes with proration
+# --------------------------------------------------------------------------- #
+def plan_lookup_key(plan_id: str, interval: str, amount_cents: int) -> str:
+    """The amount is part of the key: a new price in app/pricing.py gets a new Stripe Price instead of silently
+    re-pointing the old key at a different amount."""
+    return f"autogig_{plan_id}_{interval}_{int(amount_cents)}_usd"
+
+
+async def find_price(settings: Settings, lookup_key: str) -> dict | None:
+    body = await _get(settings, "/prices", [("lookup_keys[]", lookup_key), ("active", "true"), ("limit", "1")], "prices")
+    data = body.get("data")
+    return data[0] if isinstance(data, list) and data and isinstance(data[0], dict) else None
+
+
+async def ensure_price(settings: Settings, *, lookup_key: str, amount_cents: int, name: str, interval: str) -> str:
+    """The id of the active recurring USD Price with this lookup key, creating the Product and Price once.
+    Idempotency keys make two concurrent first calls create one of each."""
+    found = await find_price(settings, lookup_key)
+    if found and found.get("id"):
+        if found.get("unit_amount") != amount_cents or found.get("currency") != "usd":
+            raise StripeError(f"The Stripe price {lookup_key} doesn't match the plan's amount.", status=409)
+        return str(found["id"])
+    product = await _post(settings, "/products", {"name": name[:250], "metadata[lookup_key]": lookup_key},
+                          "product create", idem_key=f"autogig:product:{lookup_key}")
+    price = await _post(settings, "/prices", {
+        "product": str(product.get("id") or ""), "currency": "usd", "unit_amount": str(amount_cents),
+        "recurring[interval]": interval, "lookup_key": lookup_key, "metadata[lookup_key]": lookup_key,
+    }, "price create", idem_key=f"autogig:price:{lookup_key}")
+    if not price.get("id"):
+        raise StripeError("The payment provider returned no price.")
+    return str(price["id"])
+
+
+async def retrieve_subscription(settings: Settings, subscription_id: str) -> dict:
+    return await _get(settings, f"/subscriptions/{_safe_id(subscription_id, 'subscription')}", {}, "subscription")
+
+
+async def change_subscription_price(settings: Settings, *, subscription_id: str, item_id: str, price_id: str,
+                                    metadata: dict, idem_key: str) -> dict:
+    """Swap the subscription's one item to another price, prorating the rest of the period."""
+    form = {"items[0][id]": _safe_id(item_id, "subscription item"), "items[0][price]": _safe_id(price_id, "price"),
+            "proration_behavior": "create_prorations", "cancel_at_period_end": "false"}
+    for k, v in metadata.items():
+        form[f"metadata[{k}]"] = str(v)
+    return await _post(settings, f"/subscriptions/{_safe_id(subscription_id, 'subscription')}", form,
+                       "subscription change", idem_key=idem_key)
+
+
+# --------------------------------------------------------------------------- #
+# Connect (Express accounts for freelancer payouts)
+# --------------------------------------------------------------------------- #
+async def create_express_account(settings: Settings, *, user_id: str, email: str | None, country: str | None,
+                                 generation: int = 0) -> dict:
+    form = {"type": "express", "capabilities[transfers][requested]": "true", "metadata[user_id]": user_id}
+    if email:
+        form["email"] = email
+    if country and re.fullmatch(r"[A-Z]{2}", country):
+        form["country"] = country
+    return await _post(settings, "/accounts", form, "connect account create", idem_key=f"autogig:connect:account:{user_id}:{generation}")
+
+
+async def retrieve_connected_account(settings: Settings, account_id: str) -> dict:
+    return await _get(settings, f"/accounts/{_safe_id(account_id, 'account')}", {}, "connected account")
+
+
+async def create_account_link(settings: Settings, *, account_id: str, refresh_url: str, return_url: str) -> str:
+    body = await _post(settings, "/account_links", {
+        "account": _safe_id(account_id, "account"), "refresh_url": refresh_url, "return_url": return_url,
+        "type": "account_onboarding", "collection_options[fields]": "eventually_due",
+    }, "account link")
+    if not body.get("url"):
+        raise StripeError("The payment provider returned no onboarding page.")
+    return body["url"]
+
+
+async def create_login_link(settings: Settings, account_id: str) -> str:
+    body = await _post(settings, f"/accounts/{_safe_id(account_id, 'account')}/login_links", {}, "login link")
+    if not body.get("url"):
+        raise StripeError("The payment provider returned no dashboard page.")
+    return body["url"]
+
+
+async def create_transfer(settings: Settings, *, amount_cents: int, destination: str, idem_key: str,
+                          metadata: dict, transfer_group: str | None = None) -> dict:
+    form = {"amount": str(amount_cents), "currency": "usd", "destination": _safe_id(destination, "account")}
+    if transfer_group:
+        form["transfer_group"] = transfer_group[:100]
+    for k, v in metadata.items():
+        form[f"metadata[{k}]"] = str(v)[:500]
+    return await _post(settings, "/transfers", form, "transfer", idem_key=idem_key)

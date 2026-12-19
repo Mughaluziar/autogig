@@ -254,6 +254,10 @@ class Settings(BaseSettings):
     # the Stripe account, then PAYMENTS_CRYPTO_ENABLED=true.
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None
+    # Stripe Connect (docs/payments.md, "Freelancer payouts"): signing secret of the separate Connect webhook endpoint
+    # (/api/payments/stripe/connect-webhook, "Events on Connected accounts"). Without it that endpoint answers 503.
+    # Payouts through Connect also need PAYMENT_RAILS_PROVIDER=stripe_connect and FINANCE_PROVIDERS_APPROVED=true.
+    stripe_connect_webhook_secret: str | None = None
     payments_crypto_enabled: bool = False
     # Circle SANDBOX (docs/circle-sandbox.md): developer-controlled wallets and USDC on Base Sepolia only. Backend secrets:
     # never a NEXT_PUBLIC_ variable, never logged. A key that isn't a sandbox key (TEST_API_KEY:...) is refused at
