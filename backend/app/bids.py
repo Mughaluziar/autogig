@@ -292,6 +292,30 @@ def check_editable(bid: dict, changes: dict) -> None:
         raise HTTPException(409, "AutoGig has sent this bid, so it can't move back to Saved or Drafted.")
 
 
+# The status an Upwork alert lead (routers/upwork_leads.py) takes when the bid on it moves. Status only: the user still
+# submits on upwork.com themselves; AutoGig never automates Upwork.
+LEAD_STATUS = {"Applied": "applied", "Interview": "applied", "Won": "won", "Lost": "closed", "Ghosted": "closed"}
+SYNCED_LEAD_STATUSES = frozenset(LEAD_STATUS.values())
+
+
+async def sync_lead_status(user_id: str, bid: dict) -> None:
+    """Mirror a bid's stage onto the Upwork alert lead it came from. A dismissed lead stays dismissed; a bid moved back
+    to Saved or Drafted puts a lead this sync had moved back to new."""
+    from .routers.upwork_leads import LEAD_ID_PREFIX
+    listing_id = str(bid.get("listing_id") or "")
+    if not listing_id.startswith(LEAD_ID_PREFIX):
+        return
+    lead_id = listing_id[len(LEAD_ID_PREFIX):][:64]
+    lead = await repo.get("upwork_leads", user_id, lead_id)
+    if not lead or lead.get("status") == "dismissed":
+        return
+    target = LEAD_STATUS.get(bid.get("stage"))
+    if target is None:
+        target = "new" if lead.get("status") in SYNCED_LEAD_STATUSES else None
+    if target and target != lead.get("status"):
+        await repo.update("upwork_leads", user_id, lead_id, {"status": target, "bidStage": bid.get("stage")})
+
+
 async def change(user_id: str, bid_id: str, changes: dict, *, via: str = "manual") -> dict:
     """Apply `changes` (stored field names; `stage` moves the bid) with a compare-and-set, retried on a race."""
     for _ in range(4):
@@ -304,6 +328,8 @@ async def change(user_id: str, bid_id: str, changes: dict, *, via: str = "manual
             return bid
         updated = await bids.update(bid_id, fields, expect_version=bid["version"])
         if updated is not None:
+            if "stage" in fields:
+                await sync_lead_status(user_id, updated)
             return updated
     raise HTTPException(409, "This bid changed while saving. Reload it and try again.")
 
@@ -319,6 +345,8 @@ async def create(user_id: str, listing_id: str, kind: str, listing: dict, change
     fields.update(user_id=user_id, listing_id=listing_id, kind=kind, listing=snapshot(listing),
                   tracked_at=tracked_at or records.now())
     bid = await bids.insert(fields)
+    if stage not in UNSENT:
+        await sync_lead_status(user_id, bid)
     if log:
         await repo.log_activity(user_id, "Bidding", f"Tracked {'gig bid' if kind == 'gig' else 'application'} — "
                                 f"{snapshot(listing).get('title', '')[:120]} → {stage}")

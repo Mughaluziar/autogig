@@ -13,6 +13,9 @@ Endpoints (any signed-in user; every row is scoped to the caller):
   GET    /api/upwork/leads/{id}           one lead
   POST   /api/upwork/leads/import         paste an alert email or a single job by hand
   PATCH  /api/upwork/leads/{id}           {status: new|dismissed}
+
+A lead's status also follows the bid tracked on it (app/bids.py sync_lead_status): applied (bid sent or shortlisted),
+won, or closed (lost or no reply). That is status bookkeeping only; nothing is sent to Upwork.
 """
 import logging
 import time
