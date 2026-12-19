@@ -800,6 +800,34 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
 });
 
 
+// ====================================================================== DASHBOARD ACTION, FINANCE PAGES, CHECKOUT
+await guard("client", "run automation, insurance marketplace, freelancer banking, checkout width", async () => {
+  for (const [who, base] of [["bob", "/freelancer"], ["agency2", "/dashboard"]]) {
+    const p = await ctxs[who].newPage();
+    await p.goto(base === "/freelancer" ? base : `${base}/command`, { waitUntil: "networkidle" });
+    check("client", `${base}: Run Automation is the dashboard action and Browse Open Specs is gone`, (await p.getByRole("button", { name: "Run Automation" }).count()) === 1 && !/Browse Open Specs/i.test(await text(p)));
+    const started = p.waitForResponse((r) => r.url().includes("/api/fleet/agents/scout/run"), { timeout: 20000 }).then((r) => r.status()).catch(() => 0);
+    await p.getByRole("button", { name: "Run Automation" }).click();
+    check("client", `${base}: Run Automation starts Scout and opens the Agent Fleet`, (await started) === 202 && (await p.waitForURL(`**${base}/agents`, { timeout: 15000 }).then(() => true).catch(() => false)));
+    await p.goto(`${base}/insurance`, { waitUntil: "networkidle" });
+    await p.getByText("Compare plans").first().waitFor({ timeout: 20000 }).catch(() => {});
+    check("client", `${base}/insurance shows the marketplace, labelled simulated`, /Insurance Marketplace/.test(await text(p)) && /Compare plans/.test(await text(p)) && /Simulated/.test(await text(p)));
+    await p.close();
+  }
+  const b = await ctxs.bob.newPage();
+  await b.goto("/freelancer/banking", { waitUntil: "networkidle" });
+  await b.getByText("Available balance").first().waitFor({ timeout: 20000 }).catch(() => {});
+  check("client", "freelancer banking has the same simulated workspace as agencies", /Available balance/.test(await text(b)) && /AutoGig is not a bank/.test(await text(b)));
+  await b.getByRole("link", { name: "Move money" }).click();
+  check("client", "freelancer banking tabs stay inside the freelancer area", await b.waitForURL("**/freelancer/banking/transfers", { timeout: 15000 }).then(() => true).catch(() => false));
+  await b.close();
+  const c = await newCtx(); const m = await newPage(c); await m.setViewportSize({ width: 390, height: 844 });
+  await m.goto("/checkout?plan=pro", { waitUntil: "networkidle" });
+  const over = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check("client", "checkout has no sideways scroll on a phone", over <= 0, String(over));
+  await c.close();
+});
+
 // ====================================================================== TEST 6 — RELIABILITY: MULTI-TAB SAVES AND WRONG-ROLE URLS
 await guard("reliability", "multi-tab workspace saves", async () => {
   const u = { first: "Tabby", last: `Tabs${RUN}`, email: unique("tabs"), company: "Tab Agency" };

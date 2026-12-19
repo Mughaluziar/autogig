@@ -161,7 +161,7 @@ export default function FreelancerBillingPage() {
               </CardHeader>
               <CardContent>
                 {!credits.data?.used.length ? (
-                  <p className="text-sm text-muted-foreground">No bids yet. <Link href="/freelancer/specs" className="font-medium text-primary hover:underline">Browse open specs</Link></p>
+                  <p className="text-sm text-muted-foreground">No bids yet. <Link href="/freelancer/contracts?tab=specs" className="font-medium text-primary hover:underline">Browse open specs</Link></p>
                 ) : (
                   <ul className="divide-y text-sm">
                     {credits.data.used.slice(0, 10).map((u) => (

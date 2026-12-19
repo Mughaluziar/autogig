@@ -176,7 +176,7 @@ function DebitCardManager({ base }: { base: string }) {
             {busy === "issue" && <Loader2 className="animate-spin" />} <CreditCard /> Get a virtual debit card
           </Button>
           {needsVerification && (
-            <p className="mt-2 text-xs text-muted-foreground">Cards need verified identity: <Link href="/dashboard/capital" className="font-medium text-primary hover:underline">verify in Capital</Link>.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Cards need verified identity: <Link href={base.startsWith("/freelancer") ? "/freelancer/verification" : "/dashboard/capital"} className="font-medium text-primary hover:underline">verify in Capital</Link>.</p>
           )}
         </div>
       </section>

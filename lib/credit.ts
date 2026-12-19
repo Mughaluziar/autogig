@@ -4,7 +4,7 @@
  * rates are basis points. Nothing here is a real loan, deposit, investment or insurance product.
  */
 import * as React from "react";
-import { API_URL, apiFetch } from "@/lib/api";
+import { API_URL, apiFetch, shareInFlight } from "@/lib/api";
 
 export type Pool = {
   settlement: "simulated"; notice: string; contributionsCents: number; cashCents: number; committedCents: number; availableCents: number;
@@ -81,7 +81,11 @@ export const AGREEMENT_LABELS: Record<AgreementStatus, { label: string; variant:
   defaulted: { label: "Defaulted", variant: "destructive" }, cancelled: { label: "Cancelled", variant: "secondary" },
 };
 
-async function readCredit<T>(path: string): Promise<{ status: number; data: T | null }> {
+function readCredit<T>(path: string): Promise<{ status: number; data: T | null }> {
+  return shareInFlight(path, () => fetchCredit<T>(path));
+}
+
+async function fetchCredit<T>(path: string): Promise<{ status: number; data: T | null }> {
   try {
     const response = await apiFetch(path);
     return { status: response.status, data: response.ok ? await response.json() as T : null };

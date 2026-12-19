@@ -4,7 +4,7 @@
  * Shapes mirror backend/app/routers/verification.py. SIMULATED provider until partner APIs are approved.
  */
 import * as React from "react";
-import { API_URL, apiGet } from "@/lib/api";
+import { API_URL, apiGet, shareInFlight } from "@/lib/api";
 
 export type CheckType = "identity" | "background" | "credit" | "bank_account" | "income";
 export type CheckStatus = "pending" | "in_review" | "passed" | "failed" | "needs_info" | "expired" | "cancelled";
@@ -44,7 +44,7 @@ export function useVerification() {
   React.useEffect(() => {
     if (!API_URL) return;
     let cancelled = false;
-    void apiGet<VerificationState>("/api/verification").then((data) => {
+    void shareInFlight("/api/verification", () => apiGet<VerificationState>("/api/verification")).then((data) => {
       if (!cancelled) setState({ data, loaded: true });
     });
     return () => { cancelled = true; };

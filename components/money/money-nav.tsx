@@ -15,6 +15,7 @@ const TABS = [
   { href: "/dashboard/money/transactions", label: "Transactions" },
   { href: "/dashboard/money/payments", label: "Payments" },
   { href: "/dashboard/money/plan", label: "Plan & credits" },
+  { href: "/dashboard/banking", label: "Banking" },
 ];
 
 export function MoneyHeader() {

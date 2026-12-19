@@ -68,7 +68,7 @@ export default function FreelancerContractsPage() {
         <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
         {!pool.loading && !pool.error && !contracts.length && (
           <EmptyState title="No contracts yet" description="When an agency awards one of your bids, the contract and its milestones appear here."
-            action={<Button asChild size="sm"><Link href="/freelancer/specs">Browse open specs</Link></Button>} />
+            action={<Button asChild size="sm"><Link href="/freelancer/contracts?tab=specs">Browse open specs</Link></Button>} />
         )}
         {contracts.map((c) => (
           <Card key={c.id}>

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Briefcase, CircleDollarSign, FileText, Gauge, Gavel, Mail, MessagesSquare, Radar, Rocket, ScrollText, Users, Workflow, Zap } from "lucide-react";
+import { Briefcase, CircleDollarSign, FileText, Gauge, Gavel, Mail, MessagesSquare, Radar, ScrollText, Users, Workflow, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
@@ -9,8 +9,9 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { HERO_PRIMARY, HERO_SECONDARY, MissionControl, RevenueCard, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
+import { HERO_SECONDARY, MissionControl, RevenueCard, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
 import { NextSteps } from "@/components/dashboard/next-steps";
+import { RunAutomation } from "@/components/dashboard/run-automation";
 import { useAuth } from "@/lib/auth";
 import { monthKey, monthlySeries, useLedger } from "@/lib/ledger";
 import { API_URL } from "@/lib/api";
@@ -76,7 +77,7 @@ export default function CommandCenter() {
       greeting={greeting}
       name={firstName}
       subtitle={`${active.length} active contract${active.length === 1 ? "" : "s"} · ${queue.length} need${queue.length === 1 ? "s" : ""} attention`}
-      actions={<><Button asChild className={HERO_PRIMARY}><Link href="/dashboard/pool"><Zap className="size-5" /> Post a spec</Link></Button><Button asChild variant="outline" className={HERO_SECONDARY}><Link href="/dashboard/gigs"><Rocket className="size-5" /> Get first clients</Link></Button></>}
+      actions={<><RunAutomation base="/dashboard" /><Button asChild variant="outline" className={HERO_SECONDARY}><Link href="/dashboard/pool"><Zap className="size-5" /> Post a spec</Link></Button></>}
       pulse={[
         { label: "Revenue (MTD)", value: formatCurrency(income), trend: delta, icon: CircleDollarSign, href: "/dashboard/money" },
         { label: "Live margin", value: formatCurrency(income - expenses), icon: Gauge, href: "/dashboard/money" },
@@ -84,11 +85,12 @@ export default function CommandCenter() {
         { label: "To approve", value: String(toReview.length), hint: `${formatCurrency(earnings.data?.owed ?? 0)} owed to freelancers`, icon: FileText, href: "/dashboard/pool" },
       ]}
       quick={[
-        { label: "Find Jobs", sub: "", href: "/dashboard/job-radar", icon: Radar, tone: "" },
-        { label: "Accounts & Gigs", sub: "", href: "/dashboard/gigs", icon: Mail, tone: "" },
-        { label: "Onboard Client", sub: "", href: "/dashboard/onboarding", icon: Users, tone: "" },
-        { label: "Freelancer pool", sub: "", href: "/dashboard/pool", icon: Gavel, tone: "" },
         { label: "Agent Fleet", sub: "", href: "/dashboard/agents", icon: Workflow, tone: "" },
+        { label: "Job Radar", sub: "", href: "/dashboard/job-radar", icon: Radar, tone: "" },
+        { label: "Gig Radar", sub: "", href: "/dashboard/gigs", icon: Mail, tone: "" },
+        { label: "Contracts", sub: "", href: "/dashboard/pool?tab=contracts", icon: FileText, tone: "" },
+        { label: "Freelancer pool", sub: "", href: "/dashboard/pool", icon: Gavel, tone: "" },
+        { label: "Onboard client", sub: "", href: "/dashboard/onboarding", icon: Users, tone: "" },
       ]}
       chart={<RevenueCard data={series} empty="No income recorded yet. Record a payment or send an invoice and your revenue and margin appear here." href="/dashboard/money" cta="Open Money" />}
       queue={queue}

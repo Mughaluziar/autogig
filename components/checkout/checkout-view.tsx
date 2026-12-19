@@ -272,7 +272,7 @@ function MethodOption({ active, disabled, onClick, icon: Icon, title, hint, cryp
 export function Shell({ children, back }: { children: React.ReactNode; back?: string }) {
   return (
     <div className="relative min-h-screen bg-background">
-      <header className="relative mx-auto flex h-14 w-full min-w-0 max-w-5xl border-b border-border/60 pt-[env(safe-area-inset-top)] box-content items-center justify-between gap-3 px-4">
+      <header className="relative mx-auto flex min-h-14 w-full min-w-0 max-w-5xl border-b border-border/60 pt-[env(safe-area-inset-top)] items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2 font-bold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white"><Bot className="size-4" /></span>
           AutoGig
