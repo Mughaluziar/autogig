@@ -70,8 +70,8 @@ export default function FreelancerContractsPage() {
           <EmptyState title="No contracts yet" description="When an agency awards one of your bids, the contract and its milestones appear here."
             action={<Button asChild size="sm"><Link href="/freelancer/contracts?tab=specs">Browse open specs</Link></Button>} />
         )}
-        {contracts.map((c) => (
-          <Card key={c.id}>
+        {contracts.length > 0 && <div className="divide-y overflow-hidden rounded-xl border bg-card">{contracts.map((c) => (
+          <Card key={c.id} className="rounded-none border-0 bg-transparent shadow-none">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
               <CardTitle className="text-base">{c.title}</CardTitle>
               <div className="flex items-center gap-3">
@@ -89,7 +89,7 @@ export default function FreelancerContractsPage() {
                 <Progress value={c.milestonesTotal ? (c.milestonesDone / c.milestonesTotal) * 100 : 0} />
               </div>
               {c.status === "active" && <ContractFunding id={c.id} title={c.title} />}
-              <ul className="divide-y rounded-lg border">
+              <ul className="divide-y border-t">
                 {c.milestones.map((m) => {
                   const key = `${c.id}:${m.id}`;
                   return (
@@ -113,7 +113,7 @@ export default function FreelancerContractsPage() {
               </ul>
             </CardContent>
           </Card>
-        ))}
+        ))}</div>}
       </div>
       <StartConversationDialog target={ask} onClose={() => setAsk(null)}
         onStarted={(id) => { setAsk(null); router.push(`/freelancer/messages?thread=${encodeURIComponent(id)}`); }} />

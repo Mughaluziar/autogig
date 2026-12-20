@@ -2,7 +2,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, Plus, Wallet } from "lucide-react";
+import { SectionHero } from "@/components/shared/section-hero";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
@@ -29,13 +30,9 @@ export function MoneyHeader() {
   if (focused) return null;
   return (
     <div className="mb-6 space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">Money</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
-            Create invoices, record payments and expenses, and review what you earn. Online payments are currently unavailable. {DEMO_MODE ? "Saved in this browser." : "Saved to your account."}
-          </p>
-        </div>
+      <SectionHero eyebrow="Finance" icon={Wallet} title="Money"
+        description={<>Create invoices, record payments and expenses, and review what you earn. Online payments are currently unavailable. {DEMO_MODE ? "Saved in this browser." : "Saved to your account."}</>}
+        actions={
         <div className="flex items-center gap-2">
           <Dropdown
             align="right"
@@ -48,7 +45,7 @@ export function MoneyHeader() {
             <Link href="/dashboard/money/invoices/new"><Plus className="size-4" /> New invoice</Link>
           </Button>
         </div>
-      </div>
+        } />
 
       <nav aria-label="Money sections" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
         <div className="inline-flex min-w-max items-center gap-1 rounded-xl bg-muted/70 p-1">

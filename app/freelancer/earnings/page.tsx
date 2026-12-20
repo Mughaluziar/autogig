@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { PageHeader } from "@/components/shared/page-header";
+import { SectionHero } from "@/components/shared/section-hero";
+import { Wallet } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -25,7 +26,7 @@ export default function FreelancerEarningsPage() {
 
   return (
     <>
-      <PageHeader title="Earnings" description="Approved milestones, and what your agency has recorded as paid."
+      <SectionHero className="mb-5" eyebrow="Money" icon={Wallet} title="Earnings" description="Approved milestones, and what your agency has recorded as paid."
         actions={<div className="flex gap-2"><Button asChild size="sm" variant="outline"><Link href="/freelancer/contracts">Contracts</Link></Button><Button asChild size="sm" variant="outline"><Link href="/freelancer/banking">Banking</Link></Button></div>} />
       <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
       {data && s && (
