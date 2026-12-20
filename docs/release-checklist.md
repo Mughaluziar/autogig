@@ -58,7 +58,7 @@ which are kept as history. **Built**: in the code. **Tested**: on a disposable s
 |---|---|
 | GitHub CI on PR #18 (frontend, backend, backend with MongoDB, Vercel preview) | all passed on `bc497e8`; **later commits not yet checked** |
 | Browser suite on a clean GitHub runner | 340 of 340 on the code of `cdbbd09` |
-| Browser suite, local, final code | SUITE_RESULT |
+| Browser suite, local, final code (busy machine) | 338 and 339 of 340 in the last two runs. Each failing check passed in another run; no single clean run of the last commits yet |
 | Type check, lint | pass on the final code |
 | Deploy guards, static QA, `npm audit`, `pip-audit` | pass on the final code (static QA 26 pass, 3 warnings; no known vulnerabilities) |
 | Production | AutoBot availability only, with one synthetic account (deletion scheduled for 2027-01-03) |
@@ -66,7 +66,7 @@ which are kept as history. **Built**: in the code. **Tested**: on a disposable s
 Not tested: this release in production, real provider integrations, iOS and Android builds.
 
 ## Open
-1. **GitHub push access:** the machine's active `gh` account can no longer write to the repository, so the last commits are local.
+1. **GitHub push access:** the machine's active `gh` account can no longer write to the repository, so the commits after `cdbbd09` are local. The throwaway branch `qa/e2e-runner-2026-12-20` should be deleted afterwards.
 2. **Database backup:** none usable exists; the 9 December dump is empty. Run `autogig-backups/backup-now.sh` before deploying.
 3. Deploy (Render, then Vercel by merging) and test production with the second synthetic account.
 4. Client confirmation of the Money and Earnings design.
