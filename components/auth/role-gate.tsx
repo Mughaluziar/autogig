@@ -31,7 +31,7 @@ export function RoleGate({ children }: { children: React.ReactNode }) {
             ledger. They are not financial services and no real money moves. They are open only to accounts invited to a
             demonstration.
           </p>
-          <Button asChild className="mt-6 w-full"><Link href={user.role === "investor" ? "/welcome" : "/dashboard/command"}>Continue</Link></Button>
+          <Button asChild className="mt-6 w-full"><Link href={user.role === "investor" ? "/welcome" : user.role === "freelancer" ? "/freelancer" : "/dashboard/command"}>Continue</Link></Button>
         </div>
       </main>
     );

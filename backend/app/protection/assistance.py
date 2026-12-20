@@ -23,7 +23,7 @@ from ..compliance import approvals, audit, risk
 from ..compliance.permissions import SYSTEM
 from ..credit.service import CreditError, sniff_document
 from ..verification import service as verification
-from . import catalog, consents, earnings, ledger, store
+from . import catalog, consents, earnings, fieldcrypt, ledger, store
 from .partners import registry
 from .partners.base import PartnerRefused, PartnerUnavailable
 
@@ -180,10 +180,9 @@ async def apply(user: dict, *, kind: str, amount_cents: int, description: str, i
     return app
 
 
-async def add_document(user: dict, app_id: str, label: str, data: bytes) -> dict:
-    app = await store.assistance_applications.get(app_id)
-    if not app or app["user_id"] != user["id"] or app["status"] != "submitted":
-        raise AssistanceError("Documents can be added while the request is waiting for review.", 404)
+def check_file(label: str, data: bytes) -> tuple[str, str, str]:
+    """A supporting file's label, MIME type and extension, the type read from the file's own bytes. Shared by assistance
+    requests and insurance claims (insurance.add_claim_document)."""
     label = " ".join((label or "").split())[:80]
     if not label:
         raise AssistanceError("Give the document a short label.", 422)
@@ -193,14 +192,29 @@ async def add_document(user: dict, app_id: str, label: str, data: bytes) -> dict
         mime, ext = sniff_document(data)
     except CreditError as exc:
         raise AssistanceError(str(exc), 422)
+    return label, mime, ext
+
+
+async def store_file(user_id: str, label: str, data: bytes, mime: str, ext: str, **link) -> tuple[dict, list[dict]]:
+    """Store one supporting file, encrypted (fieldcrypt), in assistance_documents. `link` names what it supports
+    (application_id or claim_id). Returns the stored row without its body, and other members' files with the same bytes."""
+    digest = hashlib.sha256(data).hexdigest()
+    reused = [d for d in await store.assistance_documents.find({"sha256": digest}, limit=20) if d["user_id"] != user_id]
+    doc = await store.assistance_documents.insert({
+        "user_id": user_id, "application_id": None, **link, "label": label, "mime": mime, "ext": ext, "size": len(data),
+        "sha256": digest, "data": fieldcrypt.seal_bytes(data), "encrypted": fieldcrypt.available()})
+    return {k: v for k, v in doc.items() if k != "data"}, reused
+
+
+async def add_document(user: dict, app_id: str, label: str, data: bytes) -> dict:
+    app = await store.assistance_applications.get(app_id)
+    if not app or app["user_id"] != user["id"] or app["status"] != "submitted":
+        raise AssistanceError("Documents can be added while the request is waiting for review.", 404)
+    label, mime, ext = check_file(label, data)
     existing = await store.assistance_documents.find({"application_id": app_id}, limit=20)
     if len(existing) >= MAX_DOCS:
         raise AssistanceError(f"At most {MAX_DOCS} documents per request.", 409)
-    digest = hashlib.sha256(data).hexdigest()
-    reused = [d for d in await store.assistance_documents.find({"sha256": digest}, limit=20) if d["user_id"] != user["id"]]
-    doc = await store.assistance_documents.insert({
-        "user_id": user["id"], "application_id": app_id, "label": label, "mime": mime, "ext": ext, "size": len(data),
-        "sha256": digest, "data": data})
+    doc, reused = await store_file(user["id"], label, data, mime, ext, application_id=app_id)
     await store.assistance_applications.update(app_id, {"documents": len(existing) + 1}, expect_version=app["version"])
     if reused:
         await risk.raise_flag("assistance.duplicate_document", user_id=user["id"], subject_type="assistance_application",
@@ -208,7 +222,7 @@ async def add_document(user: dict, app_id: str, label: str, data: bytes) -> dict
                               dedupe=f"assistance.duplicate_document:{app_id}")
     await audit.record(user, "assistance.document_added", "assistance_document", doc["id"], user_id=user["id"],
                        detail={"size": len(data), "mime": mime})
-    return {k: v for k, v in doc.items() if k != "data"}
+    return doc
 
 
 async def documents(app_id: str) -> list[dict]:
@@ -222,7 +236,7 @@ async def document(user: dict, doc_id: str, *, staff: bool) -> dict:
         raise AssistanceError("Document not found.", 404)
     if staff and doc["user_id"] != user["id"]:
         await audit.record(user, "assistance.document_viewed", "assistance_document", doc_id, user_id=doc["user_id"])
-    return doc
+    return {**doc, "data": fieldcrypt.open_bytes(doc.get("data"))}
 
 
 async def withdraw(user: dict, app_id: str) -> dict:

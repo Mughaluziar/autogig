@@ -62,7 +62,9 @@ export function DashboardShell({
   // A module page (the Protection & Benefits Center) is listed only when the server says this account may open it:
   // with the module off the server answers 404, so there is nothing to link to (also in the frontend-only demo).
   const modules = user?.modules;
-  const moduleOpen = (item: NavItem) => !item.module || (!demoMode && modules?.[item.module] === true);
+  const moduleOpen = (item: NavItem) => (!item.module || (!demoMode && modules?.[item.module] === true))
+    // Insurance is a section of the Protection & Benefits Center: list the placeholder only while that center is closed.
+    && !(item.hideWithModule && !demoMode && modules?.[item.hideWithModule] === true);
   const nav = React.useMemo(
     () => (demoMode ? navItems.map((section) => ({ ...section, items: section.items.filter(moduleOpen) })) : navItems.map((section) => ({
       ...section,

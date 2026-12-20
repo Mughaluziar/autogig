@@ -7,24 +7,26 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { inQuietHours, pendingApprovals } from "@/lib/fleet";
 import { useFleet } from "./fleet-provider";
+import { fleetRoutes, type FleetRoutes } from "./fleet-routes";
 
-const LINKS = [
-  { href: "/dashboard/agents", label: "Control center", icon: Workflow, exact: true },
-  { href: "/dashboard/agents/approvals", label: "Approvals", icon: Bell },
-  { href: "/dashboard/agents/runs", label: "Runs", icon: History },
-  { href: "/dashboard/agents/templates", label: "Templates", icon: LayoutTemplate },
-  { href: "/dashboard/agents/guardrails", label: "Guardrails", icon: ShieldCheck },
+const links = (r: FleetRoutes) => [
+  { href: r.base, label: "Control center", icon: Workflow, exact: true },
+  { href: r.approvals, label: "Approvals", icon: Bell },
+  { href: r.runs, label: "Runs", icon: History },
+  { href: r.templates, label: "Templates", icon: LayoutTemplate },
+  { href: r.guardrails, label: "Guardrails", icon: ShieldCheck },
 ];
 
 export function FleetNav() {
   const pathname = usePathname();
+  const routes = fleetRoutes(pathname);
   const { fleet, updateGuardrails, ready } = useFleet();
   const pending = pendingApprovals(fleet).length;
   const quiet = inQuietHours(fleet.guardrails);
   return (
     <div className="mb-5 space-y-3">
       <nav aria-label="Agent Fleet" className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1">
-        {LINKS.map((l) => {
+        {links(routes).map((l) => {
           const active = l.exact ? pathname === l.href : pathname.startsWith(l.href);
           return (
             <Link
@@ -44,7 +46,7 @@ export function FleetNav() {
           );
         })}
         <Button size="sm" variant="gradient" className="ml-auto h-8 shrink-0 rounded-full" asChild>
-          <Link href="/dashboard/agents/new"><Plus /> Deploy agent</Link>
+          <Link href={routes.create}><Plus /> Deploy agent</Link>
         </Button>
       </nav>
       {ready && fleet.guardrails.killSwitch && (

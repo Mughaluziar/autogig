@@ -50,6 +50,8 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `deleted_accounts` | no | Kept as is | Tombstones: id and deletion date only. |
 | `oauth_identities` | yes | **Deleted** | Links a Google/GitHub/... login to the account. |
 | `user_sessions` | yes | **Deleted** | Where the account is signed in: device label, shortened network address and times of each session (never the session token). |
+| `user_known_devices` | no | **Deleted** | Keyed hashes of device labels and shortened network addresses seen at sign-in, to flag a new device. Nothing readable. |
+| `pay_link_reminders` | yes | **Deleted** | Which due-soon and overdue reminders were sent per pay-link milestone, so each goes once. |
 | `api_keys` | yes | **Deleted** | Personal API keys (the export lists names and prefixes, never the key). |
 | `workspaces` | yes | **Deleted** | Dashboard state: accounts, gigs, radar, growth. |
 | `settings` | yes | **Deleted** | Preferences. |
@@ -107,13 +109,14 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `market_distributions` | yes | **Kept, name removed** | Simulated distributions. |
 | `bank_accounts` | yes | **Deleted** | Simulated bank account details. |
 | `bank_transfers` | yes | **Kept, name removed** | Simulated transfers (ledger consistency). A transfer between two members appears in both members' records; when one deletes their account, their label in the other member's copy is replaced and transfer notes are removed. |
-| `crypto_addresses` | yes | **Deleted** | The user's own linked wallet addresses on Base (public addresses only; no keys or signatures). |
+| `crypto_addresses` | yes | **Deleted** | The user's own linked wallet addresses on Base (public addresses and when ownership was proven; no keys or signatures). |
 | `debit_cards` | yes | **Kept, name removed** | Simulated virtual debit cards: last four digits, expiry and limits only (no card number exists). Accounts with a live (active or frozen) card must cancel it before deletion. |
 | `card_transactions` | yes | **Kept, name removed** | Simulated card purchases and refunds (ledger consistency); the merchant text is removed. |
 | `financing_applications` | yes | **Kept, name removed** | Simulated financing applications. |
 | `credit_contributions` | yes | **Kept, name removed** | Simulated contributions to the AutoGig demo credit pool (ledger consistency). |
 | `credit_withdrawals` | yes | **Kept, name removed** | Requests to withdraw simulated credit-pool contributions (ledger consistency); notes are removed. A waiting request blocks deletion until it is paid, declined or cancelled. |
 | `crypto_pools` | no | Not applicable | Each simulated crypto pool's open/paused state. No personal data. |
+| `job_runs` | no | Not applicable | Background job lease and last-run status, one record per job name (`app/scheduler.py`). No personal data. |
 | `crypto_pool_positions` | yes | **Deleted** | The user's payout preference and when they accepted each pool's risk disclosure. Holding shares in a pool blocks deletion until they are withdrawn. |
 | `crypto_pool_deposits` | yes | **Kept, wallet removed** | Simulated pool deposits (ledger consistency); the linked wallet is removed. A deposit still confirming blocks deletion. |
 | `crypto_pool_withdrawals` | yes | **Kept, wallet removed** | Simulated pool withdrawals (ledger consistency); the linked wallet and the reviewer's note are removed. An open withdrawal blocks deletion. |
@@ -129,6 +132,8 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `protection_partners` | no | Not applicable | Partner settings; no personal data. |
 | `protection_partner_calls` | no | Kept | Log of partner calls (operation, outcome, latency, payload hash); kept with the records they created. |
 | `protection_settings` | no | Not applicable | Program settings such as the assistance budget. |
+| `protection_products` | no | Not applicable | Insurance product catalogue managed by benefits operations. |
+| `protection_partner_statements` | no | Not applicable | Imported partner statements and their match results; references and amounts only. |
 | `protection_alerts` | yes | Deleted | Income-gap and identity alerts shown to the person. |
 | `protection_scores` | yes | Deleted | Monthly Safety Score snapshots. |
 | `insurance_quotes` | yes | Deleted | Insurance quotes the person requested. |
@@ -156,10 +161,14 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `finance_config_versions` | no | Not applicable | Versioned finance settings; no investor data. |
 | `provider_events` | no | Not applicable | Provider webhook ids and results; no personal data. |
 | `circle_events` | no | Not applicable | Circle sandbox notification ids; no personal data. |
-| `circle_transactions` | no | Not applicable | Confirmed Circle sandbox testnet transactions; public chain data. |
+| `circle_transactions` | no | Not applicable | Confirmed, failed, denied and cancelled Circle sandbox testnet transactions; public chain data. |
+| `circle_transfers` | yes | Kept | Testnet USDC transfers started through the Circle sandbox (wallet id, public destination address, amount, state); operational evidence, no balance depends on them. |
+| `circle_wallets` | yes | Kept | The person's Circle sandbox wallet id and public testnet deposit address, kept so the address is never reissued to someone else. |
+| `stripe_connect_accounts` | yes | Kept | The person's Stripe Connect payout account id and Stripe's capability flags (no bank details, which Stripe holds); kept to reconcile payouts already sent. |
 | `credit_applications` | yes | **Kept, name removed** | Simulated project-credit applications; the title, description and applicant contact fields are replaced. |
 | `credit_agreements` | yes | **Kept, name removed** | Simulated credit agreements and their repayment schedule (ledger consistency). |
-| `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). |
+| `credit_documents` | yes (metadata only; file contents are never exported) | **Deleted** | Private supporting documents uploaded with a credit application (PDF/PNG/JPEG, 3 per application, 2 MB each). Purged after decision + `VERIFICATION_RETENTION_YEARS` (verification/retention.py). |
+| `credit_limits` | yes | **Deleted** | The member's computed project-credit limit, its factors (verification level, credit band, repayment history) and what triggered the last recomputation. |
 
 Credit document bytes are stored in MongoDB, limited by size/type and applicant/owner access. Downloads are forced attachments
 with no-store, sandbox, same-origin resource policy, and no-index headers. The demo UI warns users not to upload real identity
@@ -172,6 +181,7 @@ until the client has chosen storage, scanning, encryption, retention, and incide
 | `edge_nonces` | no | Not personal data | Single-use request identifiers of the website proxy (replay protection); expire in about two minutes. No personal data. |
 | `revoked_sessions` | no | Not personal data | Revoked session ids; expire on their own. |
 | `stripe_events` | no | Not personal data | Stripe webhook event log: Stripe event and object ids, event type, what the webhook did with it and when. No names, emails, amounts or user ids; expires after 90 days. |
+| `payments_sync_state` | no | Not personal data | Cursor of the missed Stripe event replay (a timestamp and counts). |
 | `oauth_states` | no | Not personal data | Single-use sign-in state; expires on its own. |
 | `oauth_handoffs` | no | Not personal data | Single-use sign-in handoff; expires on its own. |
 | `oauth_signup_proofs` | no | Hashed email binding and signup proof | Single use and automatic expiry after 15 minutes. |

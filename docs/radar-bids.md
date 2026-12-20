@@ -166,6 +166,37 @@ The same fields, without `listingId` and `listing`. A move to a sent stage the f
 - `POST /radar/proposal`: add `"bidId"` to store the draft on the bid. The response then includes `bid`. A `Saved`
   bid becomes `Drafted`. Drafting is free and spends no credit.
 
+### Saved searches and Radar preferences
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `PATCH /radar/saved-searches/{id}` | any of `{name, query, alertEnabled}` (unknown fields: 422) | `{search, searches}`; the id stays the same |
+| `GET /radar/prefs` | none | `{dismissed: [listing id], weeklyGoal}` (defaults `[]` and `10`) |
+| `PUT /radar/prefs` | any of `{dismissed, weeklyGoal}` | the same shape; a field left out keeps its value |
+
+- `PATCH` refuses an empty name or query (422), a query another saved search already has (409, case ignored), and
+  an unknown id (404). `alertEnabled: false` keeps the search but stops its scheduled alerts.
+- `dismissed` replaces the stored list. At most 500 ids (more: 422); duplicates and blanks are dropped, each id is
+  cut to 200 characters. Scheduled Radar alerts skip dismissed listings. `weeklyGoal` is 1 to 50.
+- These replace `radar.dismissed` and `radar.weeklyGoal` in the browser's workspace; `saved` and `scanStreak` stay
+  there. Scheduled alerts run in the API process every 15 minutes (`docs/background-jobs.md`) and only for agency,
+  freelancer and owner accounts that are not scheduled for deletion and have accepted the current terms.
+
+### Upwork alert leads follow their bid
+
+A bid on an Upwork alert lead (`listingId` `upwork-lead:<leadId>`) moves the lead's `status` when its stage changes,
+both on `PATCH /bids/{id}` and when `POST /bids` tracks it at a sent stage:
+
+| Bid stage | Lead `status` |
+|---|---|
+| `Applied`, `Interview` | `applied` |
+| `Won` | `won` |
+| `Lost`, `Ghosted` | `closed` |
+| `Saved`, `Drafted` | back to `new`, only if this sync had moved it |
+
+A `dismissed` lead stays dismissed. This is status bookkeeping only: the user still submits on upwork.com, and nothing
+is sent to Upwork. `GET /upwork/leads?status=applied|won|closed` filters by these values.
+
 ## Sending
 
 ### By the user (any listing)
@@ -251,5 +282,4 @@ accepted.
 
 ## Not in this change
 
-- Moving an Upwork alert lead's own status when its bid moves.
 - Verified marketplace accounts.

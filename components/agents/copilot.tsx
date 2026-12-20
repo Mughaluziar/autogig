@@ -8,6 +8,7 @@ import { COPILOT_SUGGESTIONS } from "@/lib/fleet-copilot";
 import { pendingApprovals, sumMetric, type ChatMessage, type FleetState } from "@/lib/fleet";
 import { HAS_BACKEND, useFleet } from "./fleet-provider";
 import { RunStatus, StepList } from "./agent-bits";
+import { useFleetRoutes } from "./fleet-routes";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -31,6 +32,7 @@ function greeting(fleet: FleetState, prevVisitAt: string, name: string): string 
 
 function TaskCard({ runId }: { runId: string }) {
   const { fleet, live } = useFleet();
+  const routes = useFleetRoutes();
   const run = fleet.runs.find((r) => r.id === runId);
   if (!run) return null;
   const liveRun = live[run.agentId]?.runId === runId ? live[run.agentId] : null;
@@ -45,11 +47,11 @@ function TaskCard({ runId }: { runId: string }) {
       {steps.length > 0 && <StepList steps={steps.slice(-6)} live={run.status === "running"} className="mt-2" />}
       <div className="mt-2 flex gap-2">
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
-          <Link href={`/dashboard/agents/runs?run=${run.id}`}>View run</Link>
+          <Link href={`${routes.runs}?run=${run.id}`}>View run</Link>
         </Button>
         {run.status !== "running" && (run.metrics.drafted ?? 0) + (run.metrics.followUps ?? 0) > 0 && (
           <Button size="sm" variant="gradient" className="h-7 px-2 text-xs" asChild>
-            <Link href="/dashboard/agents/approvals">Review drafts</Link>
+            <Link href={routes.approvals}>Review drafts</Link>
           </Button>
         )}
       </div>
@@ -188,18 +190,18 @@ export function CopilotLauncher({ hideOnDesktop, userName }: { hideOnDesktop?: b
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105",
+          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-105",
           hideOnDesktop && "lg:hidden"
         )}
         aria-label="Open Copilot"
       >
         <Sparkles className="size-4" /> Copilot
-        {pending > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-primary">{pending}</span>}
+        {pending > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-primary-foreground text-[11px] font-bold text-primary">{pending}</span>}
       </button>
       {open && (
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] animate-fade-in sm:inset-y-0 sm:left-auto sm:right-0 sm:h-full sm:w-[420px]">
+          <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] animate-fade-in sm:inset-y-0 sm:left-auto sm:right-0 sm:h-full sm:w-[420px] sm:max-w-full">
             <CopilotPanel className="w-full rounded-b-none bg-card sm:rounded-none" onClose={() => setOpen(false)} userName={userName} />
           </div>
         </div>

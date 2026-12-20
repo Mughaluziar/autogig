@@ -74,6 +74,15 @@ export async function openBillingPortal(): Promise<string | null> {
   return typeof res?.data?.detail === "string" ? (res.data.detail as string) : "The billing page couldn't be opened.";
 }
 
+/** Move a paid subscription to another plan in place. Stripe prorates the difference on the next invoice. */
+export async function changePlan(plan: string): Promise<string | null> {
+  const res = await apiCall<{ detail?: unknown }>("/api/billing/subscription/change", { plan });
+  if (!res) return "Couldn't reach the server. Nothing changed.";
+  if (res.status === 200) return null;
+  const detail = res.data?.detail;
+  return typeof detail === "string" ? detail : "The plan couldn't be changed. Nothing was charged.";
+}
+
 export const planName = (id: string) => PLANS.find((p) => p.id === id)?.name ?? "Basic";
 /** The plan page for an account type: freelancers manage billing in their own workspace. */
 export const planPageFor = (role?: string | null) => (role === "freelancer" ? "/freelancer/billing" : "/dashboard/money/plan");

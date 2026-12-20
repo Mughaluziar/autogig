@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
-import { useAuth } from "@/lib/auth";
+import { DEMO_MODE, useAuth } from "@/lib/auth";
 import { useDemoStore } from "@/lib/demo-store";
 import { API_URL, apiCall, apiGet } from "@/lib/api";
 import {
@@ -147,7 +147,35 @@ export function useSaved() {
     else toast({ title: "Couldn't remove search", description: detailOf(res?.data, "Check your connection and try again.") });
   };
 
-  return { jobs: API_URL ? remoteJobs : [], savedIds, searches, toggle, saveSearch, removeSearch, loaded };
+  /**
+   * Rename a saved search, change its query, or switch its scheduled alerts (`PATCH /radar/saved-searches/{id}`).
+   * The alert switch shows at once and is rolled back if the server refuses. Returns whether the change stuck.
+   */
+  const updateSearch = async (s: SavedSearch, patch: Partial<Pick<SavedSearch, "name" | "query" | "alertEnabled">>): Promise<boolean> => {
+    if (!API_URL) {
+      // The browser-only demo has no edit: replace the search (alerts need the server).
+      demo?.radarRemoveSearch(s.id);
+      demo?.radarSaveSearch((patch.name ?? s.name).trim() || "Search", (patch.query ?? s.query).trim());
+      return true;
+    }
+    const before = current().searches;
+    if (patch.alertEnabled !== undefined) setRemoteSearches(before.map((x) => (x.id === s.id ? { ...x, ...patch } : x)));
+    const res = await apiCall<{ searches?: SavedSearch[] }>(`/api/radar/saved-searches/${encodeURIComponent(s.id)}`, patch, "PATCH");
+    if (res && res.status < 400) {
+      setRemoteSearches(res.data.searches ?? before);
+      if (patch.alertEnabled !== undefined && patch.name === undefined && patch.query === undefined) {
+        toast({ title: patch.alertEnabled ? "Alerts on" : "Alerts off", description: patch.alertEnabled ? "Strong new matches for this search are included in your scheduled alerts." : "The search stays saved; it just won't alert you." });
+      } else {
+        toast({ title: "Search updated", variant: "success" });
+      }
+      return true;
+    }
+    setRemoteSearches(before);
+    toast({ title: "Couldn't update search", description: detailOf(res?.data, "Check your connection and try again.") });
+    return false;
+  };
+
+  return { jobs: API_URL ? remoteJobs : [], savedIds, searches, toggle, saveSearch, removeSearch, updateSearch, loaded };
 }
 
 // ------------------------------------------------------------ pipeline ----
@@ -196,17 +224,143 @@ function bidToApplication(bid: ServerBid): Application {
   };
 }
 
+// ------------------------------------------------------- radar prefs ----
+
+type RadarPrefs = { dismissed: string[]; weeklyGoal: number };
+const DEFAULT_PREFS: RadarPrefs = { dismissed: [], weeklyGoal: 10 };
+const MAX_DISMISSED = 500;
+
+/**
+ * Dismissed listings and the weekly goal (`GET/PUT /radar/prefs`), one copy per signed-in user shared by every
+ * component, like `savedStore`. Changes show at once and are sent in the background; a refused change is rolled back
+ * to the last value the server confirmed.
+ */
+const prefsStore = {
+  owner: "" as string,
+  data: null as RadarPrefs | null,
+  confirmed: DEFAULT_PREFS as RadarPrefs,
+  pending: null as Promise<void> | null,
+  goalTimer: null as ReturnType<typeof setTimeout> | null,
+  subs: new Set<(d: RadarPrefs) => void>(),
+  publish(owner: string, d: RadarPrefs) {
+    if (owner !== this.owner) return;
+    this.data = d;
+    this.subs.forEach((fn) => fn(d));
+  },
+  load(owner: string) {
+    if (this.owner !== owner) {
+      this.owner = owner;
+      this.data = null;
+      this.pending = null;
+      this.confirmed = DEFAULT_PREFS;
+      if (this.goalTimer) clearTimeout(this.goalTimer);
+      this.goalTimer = null;
+    }
+    if (this.data || this.pending) return;
+    this.pending = apiGet<Partial<RadarPrefs>>("/api/radar/prefs").then((res) => {
+      this.pending = null;
+      if (!res) return; // not cached: the next mount retries
+      const d = { dismissed: res.dismissed ?? [], weeklyGoal: res.weeklyGoal ?? DEFAULT_PREFS.weeklyGoal };
+      this.confirmed = d;
+      this.publish(owner, d);
+    });
+  },
+  /** Send one field; on refusal restore that field from the last confirmed copy. */
+  async save(owner: string, body: Partial<RadarPrefs>, onFail: (detail: string) => void) {
+    if (DEMO_MODE || !owner) return; // dev sign-in bypass: keep the change in this page only
+    const res = await apiCall<RadarPrefs & { detail?: string }>("/api/radar/prefs", body, "PUT");
+    if (owner !== this.owner) return;
+    if (res && res.status < 400) {
+      this.confirmed = { dismissed: res.data.dismissed ?? [], weeklyGoal: res.data.weeklyGoal ?? DEFAULT_PREFS.weeklyGoal };
+      return;
+    }
+    const current = this.data ?? this.confirmed;
+    const field = "dismissed" in body ? { dismissed: this.confirmed.dismissed } : { weeklyGoal: this.confirmed.weeklyGoal };
+    this.publish(owner, { ...current, ...field });
+    onFail(detailOf(res?.data, "Check your connection and try again."));
+  },
+};
+
+/** Radar preferences on the server. Only used with a backend; the demo keeps them in the workspace. */
+function useRadarPrefs(owner: string) {
+  const { toast } = useToast();
+  const [prefs, setPrefs] = React.useState<RadarPrefs>(() => (prefsStore.owner === owner && prefsStore.data) || DEFAULT_PREFS);
+  React.useEffect(() => {
+    if (!API_URL || DEMO_MODE || !owner) return;
+    const sub = (d: RadarPrefs) => setPrefs(d);
+    prefsStore.subs.add(sub);
+    prefsStore.load(owner);
+    setPrefs((prefsStore.owner === owner && prefsStore.data) || DEFAULT_PREFS);
+    return () => { prefsStore.subs.delete(sub); };
+  }, [owner]);
+
+  const dismiss = React.useCallback((jobId: string) => {
+    const current = prefsStore.data ?? prefs;
+    if (current.dismissed.includes(jobId)) return;
+    const dismissed = [...current.dismissed, jobId].slice(-MAX_DISMISSED);
+    setPrefs({ ...current, dismissed });
+    prefsStore.publish(owner, { ...current, dismissed });
+    void prefsStore.save(owner, { dismissed }, (detail) => toast({ title: "Couldn't hide that listing", description: detail }));
+  }, [owner, prefs, toast]);
+
+  // Goal edits come from a stepper or a number field: show each change at once, send the last one.
+  const setGoal = React.useCallback((goal: number) => {
+    const weeklyGoal = Math.max(1, Math.min(50, Math.round(goal) || 1));
+    const current = prefsStore.data ?? prefs;
+    setPrefs({ ...current, weeklyGoal });
+    prefsStore.publish(owner, { ...current, weeklyGoal });
+    if (prefsStore.goalTimer) clearTimeout(prefsStore.goalTimer);
+    prefsStore.goalTimer = setTimeout(() => {
+      prefsStore.goalTimer = null;
+      void prefsStore.save(owner, { weeklyGoal }, (detail) => toast({ title: "Weekly goal not saved", description: detail }));
+    }, 600);
+  }, [owner, prefs, toast]);
+
+  return { dismissed: prefs.dismissed, goal: prefs.weeklyGoal, dismiss, setGoal };
+}
+
+// ----------------------------------------------------- pipeline import ----
+
+const IMPORT_CHUNK = 500;
+/** Owners whose browser pipeline was already tried this page load, so several `usePipeline` users import once. */
+const pipelineImports = new Set<string>();
+
+/**
+ * Once per browser: copy the workspace's `radar.applications` into server bids (`POST /bids/import`, safe to
+ * repeat), then clear them from the workspace with the normal save (docs/radar-bids.md).
+ */
+function usePipelineImport(owner: string, onImported: () => void) {
+  const demo = useDemoStore();
+  const hydrated = demo?.hydrated ?? false;
+  const rows = demo?.state.radar?.applications;
+  const clear = demo?.clearMigrated;
+  React.useEffect(() => {
+    if (!API_URL || DEMO_MODE || !owner || !hydrated || !rows?.length || !clear || pipelineImports.has(owner)) return;
+    pipelineImports.add(owner);
+    void (async () => {
+      let imported = 0;
+      for (let i = 0; i < rows.length; i += IMPORT_CHUNK) {
+        const res = await apiCall<{ imported?: number }>("/api/bids/import", { applications: rows.slice(i, i + IMPORT_CHUNK) });
+        // Keep the rows in the browser if the server didn't take them; the next page load tries again.
+        if (!res || res.status >= 400) return;
+        imported += res.data.imported ?? 0;
+      }
+      clear("radarApplications");
+      if (imported) onImported();
+    })();
+  }, [owner, hydrated, rows, clear, onImported]);
+}
+
 /** Real accounts share the bid API with Fleet and the send safeguards. */
 function useServerPipeline() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [apps, setApps] = React.useState<Application[]>([]);
   const [loaded, setLoaded] = React.useState(false);
-  const [dismissed, setDismissed] = React.useState<string[]>([]);
-  const [goal, setGoal] = React.useState(10);
   const inflight = React.useRef<Record<string, Promise<unknown>>>({});
   const pendingListings = React.useRef<Record<string, Listing>>({});
   const owner = user?.id ?? "";
+  const prefs = useRadarPrefs(owner);
 
   const reload = React.useCallback(async () => {
     if (!API_URL || !owner) return;
@@ -214,11 +368,12 @@ function useServerPipeline() {
     if (data) { setApps(data.bids.map(bidToApplication)); setLoaded(true); }
   }, [owner]);
   React.useEffect(() => {
-    setApps([]); setLoaded(false); setDismissed([]); inflight.current = {}; pendingListings.current = {};
+    setApps([]); setLoaded(false); inflight.current = {}; pendingListings.current = {};
     void reload();
     const timer = window.setInterval(() => { if (!document.hidden) void reload(); }, 15000);
     return () => window.clearInterval(timer);
   }, [reload]);
+  usePipelineImport(owner, reload);
 
   const submit = React.useCallback((listingId: string, body: object, id?: string) => {
     const prior = inflight.current[listingId] ?? Promise.resolve();
@@ -271,8 +426,8 @@ function useServerPipeline() {
   }, [apps, reload, toast]);
 
   return { hydrated: loaded, apps, tracked: (jobId: string) => apps.find((a) => a.jobId === jobId),
-    weekly: (kind?: Kind) => sentThisWeek(apps, kind), goal, streak: 0, lastScanDate: "", track, patch,
-    remove, setGoal, dismiss: (jobId: string) => setDismissed((current) => [...current, jobId]), dismissed };
+    weekly: (kind?: Kind) => sentThisWeek(apps, kind), goal: prefs.goal, streak: 0, lastScanDate: "", track, patch,
+    remove, setGoal: prefs.setGoal, dismiss: prefs.dismiss, dismissed: prefs.dismissed };
 }
 
 // ---------------------------------------------------------------- feed ----

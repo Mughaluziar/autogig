@@ -380,7 +380,9 @@ async def run_keeper(ctx: Ctx) -> Outcome:
     deps, step = ctx.deps, ctx.step
     out = Outcome()
     issues = 0
-    accounts = await deps.accounts()
+    listed = await deps.accounts()
+    accounts = [a for a in listed if a.get("kind", "profile") == "profile"]
+    connections = [a for a in listed if a.get("kind") == "connection"]
     if not accounts:
         issues += 1
         await step("No marketplace accounts added yet. Add them in Accounts & Gigs so agents know where you work.",
@@ -391,6 +393,18 @@ async def run_keeper(ctx: Ctx) -> Outcome:
         await step(f"{plural(len(unverified), 'account')} not verified yet: "
                    f"{', '.join(str(a.get('platform')) for a in unverified)}. Verify them in Accounts & Gigs."
                    if unverified else f"{plural(len(accounts), 'account')}, all verified", "warn" if unverified else "ok")
+    for conn in connections:
+        health = conn.get("health") or {}
+        name = conn.get("label") or conn.get("platform")
+        if health.get("status") == "needs_reauth":
+            issues += 1
+            await step(f"{name}: the platform stopped accepting this connection. Reconnect it in Accounts & Gigs.",
+                       "warn")
+        elif health.get("status") == "failing":
+            issues += 1
+            failures = int(health.get("consecutiveFailures") or 0)
+            streak = f" ({plural(failures, 'attempt')} in a row)" if failures else ""
+            await step(f"{name}: order sync is failing{streak}. Check it in Accounts & Gigs.", "warn")
     await step("Upwork: forward your job-alert emails to AutoGig to get jobs in Gigs. You submit proposals yourself.")
     inbox = await deps.inbox_status()
     if inbox:
@@ -405,7 +419,7 @@ async def run_keeper(ctx: Ctx) -> Outcome:
         await step(f"Only {plural(credits, 'bid credit')} left. Top up in Money before your next applications.", "warn")
     else:
         await step(f"{plural(credits, 'bid credit')} left.", "ok")
-    out.metrics = {"accounts": len(accounts), "issues": issues}
+    out.metrics = {"accounts": len(accounts), "connections": len(connections), "issues": issues}
     out.summary = f"{plural(issues, 'thing')} need attention" if issues else "Everything looks healthy"
     return out
 

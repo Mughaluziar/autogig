@@ -72,6 +72,11 @@ def _rec(name: str):
     return records._REGISTRY[name]._mem
 
 
+def _pay_link_reminders():
+    from .payments_reminders import reminders  # declared on import; the job may not have run in this process yet
+    return reminders._mem
+
+
 def _audit_mem():
     from .compliance import audit
     return audit._mem
@@ -109,6 +114,11 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: db._mem_identities),
     Coll("user_sessions", _uid(), "delete", "Where the account is signed in: device label, shortened network address "
          "and times of each session (never the session token).", True, lambda: _rec("user_sessions")),
+    Coll("user_known_devices", _uid(), "delete", "Keyed hashes of the device labels and shortened network addresses the "
+         "account has signed in from, so a sign-in from a new one can be flagged. No readable device or address.",
+         False, lambda: _rec("user_known_devices")),
+    Coll("pay_link_reminders", _uid(), "delete", "Which payment reminders were sent for a pay link's milestones (link, "
+         "milestone, kind, time), so each is sent once.", True, lambda: _pay_link_reminders()),
     Coll("api_keys", _uid(), "delete", "Personal API keys (the export lists names and prefixes, never the key).", True,
          lambda: access_store._mem["keys"]),
     # --- the user's own working data (deleted) --------------------------------------------------------------
@@ -244,10 +254,14 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: capital_store._mem["credit_agreements"], scrub=("title",)),
     Coll("credit_documents", _uid(), "delete", "Private supporting documents uploaded with a credit application (the file contents are never exported).", True,
          lambda: capital_store._mem["credit_documents"], exclude=("data",)),
+    Coll("credit_limits", _uid(), "delete", "The member's computed project-credit limit and the factors behind it.", True,
+         lambda: capital_store._mem["credit_limits"]),
     Coll("credit_audit", _uid(), "keep", "Append-only audit trail of credit actions (ids and amounts, no personal text).", True,
          lambda: capital_store._mem["credit_audit"]),
     # Simulated crypto investment pools (app/capital/crypto_pools.py; record collections from app/records.py).
     Coll("crypto_pools", (), "none", "Each pool's open/paused state. No personal data."),
+    # Background job leases and status (app/scheduler.py): one record per job name.
+    Coll("job_runs", (), "none", "Background job lease and last-run status per job name. No personal data."),
     Coll("crypto_pool_positions", _uid(), "delete", "The user's payout preference and when they accepted each pool's "
          "risk disclosure (their shares are in the ledger).", True, lambda: _crypto_pools().positions._mem),
     Coll("crypto_pool_deposits", _uid(), "scrub", "Simulated pool deposits (ledger consistency); the linked wallet "
@@ -275,6 +289,9 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("protection_partner_calls", _uid(), "keep", "Log of calls to partners (operation, outcome, latency, a hash of "
          "what was sent). Kept with the records the calls created.", False, lambda: _rec("protection_partner_calls")),
     Coll("protection_settings", (), "none", "Program settings such as the assistance budget; no personal data."),
+    Coll("protection_products", (), "none", "The insurance product catalogue staff manage; no personal data."),
+    Coll("protection_partner_statements", (), "none", "Partner statements (policy references, premiums, commissions, "
+         "payouts) and how each line matched AutoGig's records. Financial records with references and amounts only."),
     Coll("protection_alerts", _uid(), "delete", "Income-gap and identity alerts shown to the person.", True,
          lambda: _rec("protection_alerts")),
     Coll("protection_scores", _uid(), "delete", "Monthly Safety Score snapshots (score and its components).", True,
@@ -323,7 +340,17 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("finance_config_versions", (), "none", "Versioned finance settings (fees, limits, protection bands); no investor data."),
     Coll("provider_events", (), "none", "Received provider webhook ids and results; no personal data."),
     Coll("circle_events", (), "none", "Circle sandbox notification ids (de-duplication); no personal data."),
-    Coll("circle_transactions", (), "none", "Confirmed Circle sandbox testnet transactions (wallet ids, public chain data)."),
+    Coll("circle_transactions", (), "none", "Confirmed, failed, denied and cancelled Circle sandbox testnet transactions "
+         "(wallet ids, public chain data)."),
+    Coll("circle_transfers", _uid(), "keep", "Testnet USDC transfers started through Circle sandbox (wallet id, public "
+         "destination address, amount, state). Kept as operational evidence; no balance depends on them.", True,
+         lambda: _rec("circle_transfers")),
+    Coll("circle_wallets", _uid(), "keep", "The person's Circle sandbox wallet id and public testnet address. Kept so a "
+         "deposit address is never reissued to someone else.", True, lambda: _rec("circle_wallets")),
+    Coll("stripe_connect_accounts", _uid(), "keep", "The person's Stripe Connect payout account id and Stripe's "
+         "capability flags (no bank details). Kept to reconcile payouts already sent.", True,
+         lambda: _rec("stripe_connect_accounts")),
+    Coll("payments_sync_state", (), "none", "Cursor of the missed Stripe event replay; no personal data."),
     # --- records about the data rights themselves -----------------------------------------------------------
     Coll("terms_acceptances", _uid(), "keep", "Proof of which Terms/Privacy version was accepted and when "
          "(no personal content).", True, lambda: rights_store._mem["terms_acceptances"]),
@@ -469,8 +496,9 @@ def _jsonable(value: Any) -> Any:
 
 
 def _export_row(c: Coll, row: dict) -> dict:
+    from .protection.fieldcrypt import open_text   # field-level encrypted text (claim descriptions, incident notes)
     drop = NEVER_EXPORT | set(c.exclude)
-    return _jsonable({k: v for k, v in row.items() if k not in drop})
+    return _jsonable({k: open_text(v) for k, v in row.items() if k not in drop})
 
 
 async def build_export(user_doc: dict) -> dict:

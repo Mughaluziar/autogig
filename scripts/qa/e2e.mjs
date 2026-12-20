@@ -549,7 +549,7 @@ await guard("billing", "verification and project credit open in place", async ()
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   await p.getByRole("button", { name: /Project credit/ }).first().click();
   await p.getByText("Request project credit").waitFor();
-  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity first/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
+  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
   await p.keyboard.press("Escape");
   const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
   await p.goto("/checkout?plan=pro", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
@@ -813,6 +813,20 @@ await guard("client", "run automation, insurance marketplace, freelancer banking
     await p.getByText("Compare plans").first().waitFor({ timeout: 20000 }).catch(() => {});
     check("client", `${base}/insurance shows the marketplace, labelled simulated`, /Insurance Marketplace/.test(await text(p)) && /Compare plans/.test(await text(p)) && /Simulated/.test(await text(p)));
     await p.close();
+  }
+  // Production keeps the Protection Center off: the same page must then list the simulated plans, read-only.
+  for (const [who, base] of [["bob", "/freelancer"], ["agency2", "/dashboard"]]) {
+    const off = await ctxs[who].newPage();
+    await off.route("**/api/auth/me", async (route) => {
+      const res = await route.fetch(); const body = await res.json();
+      if (body.user?.modules) body.user.modules.protection = false;
+      await route.fulfill({ response: res, json: body });
+    });
+    await off.goto(`${base}/insurance`, { waitUntil: "networkidle" });
+    await off.getByText("Simulated plans for preview only").waitFor({ timeout: 20000 }).catch(() => {});
+    const shown = await text(off);
+    check("client", `${base}/insurance lists simulated plans read-only when the module is off`, /Simulated plans for preview only/.test(shown) && /\/month/.test(shown) && !/Compare plans|Get a quote/.test(shown));
+    await off.close();
   }
   const b = await ctxs.bob.newPage();
   await b.goto("/freelancer/banking", { waitUntil: "networkidle" });
@@ -1124,7 +1138,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   // freelancer: unverified account sees why it cannot apply; verified one applies through the form
   const bobPage = await newPage(ctxs.bob);
   await bobPage.goto("/freelancer/credit", { waitUntil: "networkidle" }); await bobPage.waitForTimeout(1000);
-  check("credit", "an unverified freelancer is told verification is needed and gets no application form", /Identity verification/.test(await text(bobPage)) && !(await bobPage.locator("#credit-title").count()), (await text(bobPage)).slice(0, 160));
+  check("credit", "an unverified freelancer is told verification is needed and gets no application form", /Identity verification|Verify your identity/i.test(await text(bobPage)) && !(await bobPage.locator("#credit-title").count()), (await text(bobPage)).slice(0, 160));
   await bobPage.close();
   const ap = await newPage(ctxs.ann);
   await ap.goto("/freelancer/credit", { waitUntil: "networkidle" }); await ap.waitForTimeout(1000);
@@ -1171,8 +1185,8 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   check("credit", "accepting is disabled until the terms checkbox is ticked", await ap.getByRole("button", { name: "Accept offer" }).isDisabled());
   await ap.getByRole("checkbox").last().click(); await ap.getByRole("button", { name: "Accept offer" }).click(); await ap.waitForTimeout(1500);
   check("credit", "the agreement shows a 3-line repayment schedule that adds up to $1,100.00", (await ap.locator("table tbody tr").count()) === 3 && /still owed \$1,100\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
-  await ap.getByRole("button", { name: "Record repayment" }).first().click(); await ap.waitForTimeout(300);
-  await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: "Record repayment" }).last().click(); await ap.waitForTimeout(1500);
+  await ap.getByRole("button", { name: "Repay", exact: true }).first().click(); await ap.waitForTimeout(300);
+  await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: /^Repay \$/ }).last().click(); await ap.waitForTimeout(1500);
   check("credit", "a partial repayment lowers what is still owed to $700.00", /still owed \$700\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
   await ap.screenshot({ path: `${SHOTS}/credit-borrower-desktop.png`, fullPage: true });
   await ap.close();

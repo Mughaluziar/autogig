@@ -91,7 +91,7 @@ function getContextForPath(pathname: string): ContextConfig {
       ],
     };
   }
-  if (pathname.startsWith("/dashboard/agents") || pathname.startsWith("/dashboard/automation")) {
+  if (pathname.startsWith("/dashboard/agents") || pathname.startsWith("/freelancer/agents") || pathname.startsWith("/dashboard/automation")) {
     return {
       label: "Agent Fleet",
       tip: "Tip: Review guardrails and pending approvals before enabling automated runs.",

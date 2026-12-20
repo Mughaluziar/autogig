@@ -108,7 +108,8 @@ def profile_out(profile: dict) -> dict:
 
 
 def _fail(exc: service.CapitalError):
-    return JSONResponse(status_code=exc.status, content={"detail": str(exc), "reasons": exc.reasons})
+    return JSONResponse(status_code=exc.status, content={"detail": str(exc), "reasons": exc.reasons,
+                                                         **getattr(exc, "extra", {})})
 
 
 async def _call(coro):

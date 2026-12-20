@@ -12,7 +12,8 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { PaywallDialog } from "@/components/dashboard/paywall";
 import { cn } from "@/lib/utils";
-import { BASE, gigBudget, hostOf, listingHref, money } from "@/components/radar/radar-data";
+import { gigBudget, hostOf, money } from "@/components/radar/radar-data";
+import { useRadarLinks } from "@/components/radar/radar-links";
 import { useAutoApply, useCredits, useListing, usePipeline, useProposal, useSkills } from "@/components/radar/use-radar";
 import { AutoApplyPanel, Composer, StepHeading, copyText } from "@/components/radar/apply-parts";
 import { isUpwork } from "@/components/radar/radar-data";
@@ -25,6 +26,7 @@ const DELIVERY = [1, 3, 5, 7, 14, 21, 30, 60];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function GigApply({ id }: { id: string }) {
+  const { BASE, listingHref } = useRadarLinks();
   const router = useRouter();
   const { toast } = useToast();
   const { listing, loading } = useListing(id);

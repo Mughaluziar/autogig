@@ -9,6 +9,7 @@ import { monthlySeries } from "@/lib/ledger";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NextSteps } from "@/components/dashboard/next-steps";
+import { PayoutAccount } from "@/components/money/payout-account";
 import { API_URL } from "@/lib/api";
 import { usePool, type PoolEarning } from "@/lib/pool";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -79,6 +80,7 @@ export default function FreelancerEarningsPage() {
               </Card>
             </div>
             <div className="space-y-4">
+              <PayoutAccount />
               <NextSteps base="/freelancer" />
               <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">{data.payoutsNote}</p>
             </div>

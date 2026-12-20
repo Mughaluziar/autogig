@@ -12,6 +12,8 @@ Endpoints
                                                      scans or saved jobs, full text + similar
   GET  /api/radar/sources                         -> every source, gate state and health
   POST /api/radar/proposal                        -> Groq-written proposal for a job; with bidId, stored on that bid
+  PATCH /api/radar/saved-searches/{id}            -> {name?, query?, alertEnabled?}
+  GET|PUT /api/radar/prefs                        -> {dismissed: [listing ids], weeklyGoal: 1..50}
 
 Every listing in /radar/jobs and /radar/jobs/{id} carries `bid` (the user's bid on it, see app/bids.py) or null.
 The match score is computed locally (fast, free). The proposal uses Groq.
@@ -23,7 +25,7 @@ import time
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .. import bids, job_sources, llm
 from .. import db, repo, seed
@@ -421,12 +423,80 @@ async def save_radar_search(body: SavedSearchBody, user: dict = Depends(current_
     return {"search": search, "searches": searches}
 
 
+class SavedSearchPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    query: str | None = Field(default=None, min_length=1, max_length=500)
+    alertEnabled: bool | None = None
+
+
+@router.patch("/radar/saved-searches/{search_id}")
+async def update_radar_search(search_id: str, body: SavedSearchPatch, user: dict = Depends(current_user)):
+    """Rename a saved search, change its query, or switch its alerts on or off. The id stays the same."""
+    settings = await repo.get_settings_doc(user["id"], seed.SETTINGS)
+    searches = [dict(item) for item in settings.get("radarSavedSearches", [])]
+    search = next((item for item in searches if item.get("id") == search_id), None)
+    if search is None:
+        raise HTTPException(404, "Saved search not found.")
+    if body.name is not None:
+        if not body.name.strip():
+            raise HTTPException(422, "Give the search a name.")
+        search["name"] = body.name.strip()
+    if body.query is not None:
+        query = body.query.strip()
+        if not query:
+            raise HTTPException(422, "Enter what to search for.")
+        if any(item is not search and str(item.get("query", "")).lower() == query.lower() for item in searches):
+            raise HTTPException(409, "You already saved a search for that query.")
+        search["query"] = query
+    if body.alertEnabled is not None:
+        search["alertEnabled"] = body.alertEnabled
+    await repo.update_settings_doc(user["id"], {"radarSavedSearches": searches}, seed.SETTINGS)
+    return {"search": search, "searches": searches}
+
+
 @router.delete("/radar/saved-searches/{search_id}")
 async def remove_radar_search(search_id: str, user: dict = Depends(current_user)):
     settings = await repo.get_settings_doc(user["id"], seed.SETTINGS)
     searches = [item for item in settings.get("radarSavedSearches", []) if item.get("id") != search_id]
     await repo.update_settings_doc(user["id"], {"radarSavedSearches": searches}, seed.SETTINGS)
     return {"searches": searches}
+
+
+# Radar preferences that used to live only in the browser. Bounded so the settings document stays small.
+MAX_DISMISSED = 500
+DEFAULT_WEEKLY_GOAL = 10
+
+
+class RadarPrefsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dismissed: list[str] | None = Field(default=None, max_length=MAX_DISMISSED)
+    weeklyGoal: int | None = Field(default=None, ge=1, le=50)
+
+
+def _prefs_out(settings: dict) -> dict:
+    return {"dismissed": list(settings.get("radarDismissed") or [])[-MAX_DISMISSED:],
+            "weeklyGoal": int(settings.get("radarWeeklyGoal") or DEFAULT_WEEKLY_GOAL)}
+
+
+@router.get("/radar/prefs")
+async def get_radar_prefs(user: dict = Depends(current_user)):
+    """Listings the user dismissed from the feed (and from Radar alerts) and their weekly application goal."""
+    return _prefs_out(await repo.get_settings_doc(user["id"], seed.SETTINGS))
+
+
+@router.put("/radar/prefs")
+async def put_radar_prefs(body: RadarPrefsBody, user: dict = Depends(current_user)):
+    """Replace the fields sent; a field left out keeps its value. `dismissed` keeps the last 500 distinct ids."""
+    values: dict = {}
+    if body.dismissed is not None:
+        ids = [str(i).strip()[:200] for i in body.dismissed if str(i).strip()]
+        values["radarDismissed"] = list(dict.fromkeys(ids))[-MAX_DISMISSED:]
+    if body.weeklyGoal is not None:
+        values["radarWeeklyGoal"] = body.weeklyGoal
+    settings = (await repo.update_settings_doc(user["id"], values, seed.SETTINGS) if values
+                else await repo.get_settings_doc(user["id"], seed.SETTINGS))
+    return _prefs_out(settings)
 
 
 class ProposalBody(BaseModel):

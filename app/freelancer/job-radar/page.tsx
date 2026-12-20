@@ -1,2 +1,2 @@
-import { FreelancerRadar } from "@/components/radar/freelancer-radar";
-export default function JobRadarPage() { return <FreelancerRadar kind="job" />; }
+// Freelancers use the same Job Radar and Gigs pages as agencies; links inside follow the area.
+export { default } from "@/app/dashboard/job-radar/page";

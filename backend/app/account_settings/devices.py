@@ -10,7 +10,15 @@ password change or "sign out everywhere" (session_version). Dead rows are remove
 also expires them at `expires_at` (TTL index).
 
 Requests made with a personal API key are not sessions and are never recorded.
+
+New sign-in alert (R8.2). When a session is first recorded, its device label and shortened address are compared with
+those the account has signed in from before (`user_known_devices`: keyed hashes, never the label or address itself).
+A device label or network never seen for the account notifies the member in the app, emails them when email is set
+up and the address is verified, and adds a free fraud alert in the Protection & Benefits Center when that module is
+on. The account's first-ever session is recorded silently. An account whose sessions predate this list has it seeded
+from its other live sessions first, so existing devices aren't reported as new.
 """
+import asyncio
 import hashlib
 import hmac
 import ipaddress
@@ -31,6 +39,10 @@ MAX_LISTED = 50
 _touched: dict[str, float] = {}           # jti -> monotonic time of this process's last write
 
 store = records.collection("user_sessions", indexes=[[("user_id", 1), ("last_seen_at", -1)]])
+known = records.collection(
+    "user_known_devices",
+    uniques=[records.Unique(("user_id", "key"), "one_known_device_key", "This device is already known.")])
+_mail_tasks: set = set()
 
 METHOD_LABELS = {"password": "Password", "google": "Google", "apple": "Apple", "github": "GitHub",
                  "microsoft": "Microsoft", "signup": "New account"}
@@ -120,6 +132,7 @@ async def touch(request: Request, claims: dict, *, force: bool = False) -> None:
                 "signed_in_at": _when(claims.get("auth_time") or claims.get("iat")), "expires_at": _when(claims.get("exp")),
                 **seen,
             }, record_id=jti)
+            await check_new_device(claims["sub"], jti, seen)
         elif row.get("user_id") == claims["sub"]:
             await store.update(jti, seen, expect_version=row["version"])
     except records.Conflict:
@@ -127,6 +140,92 @@ async def touch(request: Request, claims: dict, *, force: bool = False) -> None:
     except Exception as exc:
         _touched.pop(jti, None)
         log.warning("Couldn't record a session (%s)", type(exc).__name__)
+
+
+def _key(kind: str, value: str) -> str:
+    return hmac.new(get_settings().secret_key.encode(), f"known-device|{kind}|{value}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _keys_of(row: dict) -> set[str]:
+    out = {_key("device", row.get("device") or "Unknown device")}
+    if row.get("ip_hint"):
+        out.add(_key("net", row["ip_hint"]))
+    return out
+
+
+async def _remember(user_id: str, keys: set[str]) -> None:
+    for key in keys:
+        try:
+            await known.insert({"user_id": user_id, "key": key})
+        except records.Conflict:
+            pass
+
+
+async def check_new_device(user_id: str, jti: str, seen: dict) -> dict | None:
+    """Compare a new session with the devices and networks the account used before; alert on a new one. Never raises."""
+    try:
+        mine = _keys_of(seen)
+        before = {r["key"] for r in await known.find({"user_id": user_id}, limit=1000)}
+        if not before:
+            others = [r for r in await store.find({"user_id": user_id}, limit=200) if r["id"] != jti]
+            for row in others:
+                before |= _keys_of(row)
+            await _remember(user_id, before)
+            if not others:                     # the first session this account ever had: nothing to compare with
+                await _remember(user_id, mine)
+                return None
+        new = mine - before
+        await _remember(user_id, mine)
+        if not new:
+            return None
+        what = {"device": seen.get("device") or "Unknown device", "network": seen.get("ip_hint") or "",
+                "new_device": _key("device", seen.get("device") or "Unknown device") in new,
+                "session": public_id(jti)}
+        await _alert(user_id, what)
+        return what
+    except Exception as exc:  # bookkeeping: a failed alert must never fail the request
+        log.warning("Couldn't check a new sign-in (%s)", type(exc).__name__)
+        return None
+
+
+async def _alert(user_id: str, what: dict) -> None:
+    from .. import repo
+    where = f" from {what['network']}" if what["network"] else ""
+    title = "New sign-in to your account"
+    body = (f"{what['device']}{where} signed in{' for the first time' if what['new_device'] else ' from a new network'}. "
+            "If this wasn't you, change your password and sign out the other sessions in Settings.")
+    await repo.notify(user_id, title, body, "warning")
+    if get_settings().protection_center_mode != "off":
+        from ..protection import store as protection_store
+        try:
+            await protection_store.alerts.insert({
+                "user_id": user_id, "dedupe": f"new_sign_in:{what['session']}", "kind": "security", "severity": "medium",
+                "title": title, "body": body, "read": False, "source": "sign_in"})
+        except records.Conflict:
+            pass
+    task = asyncio.create_task(_email(user_id, what))
+    _mail_tasks.add(task)
+    task.add_done_callback(_mail_tasks.discard)
+
+
+async def _email(user_id: str, what: dict) -> None:
+    from html import escape
+    from .. import email as mail
+    try:
+        if not mail.enabled():
+            return
+        doc = await db.find_user_by_id(user_id)
+        if not doc or not db.is_email_verified(doc):
+            return
+        where = f" from <strong>{escape(what['network'])}</strong>" if what["network"] else ""
+        body = (f"<p><strong>{escape(what['device'])}</strong>{where} just signed in to your AutoGig account.</p>"
+                "<p>If this was you, there is nothing to do. If it wasn't, change your password now and sign out the "
+                "other sessions in Settings.</p>")
+        html_body = mail._layout("New sign-in to your account", body, preheader="If this wasn't you, change your password.",
+                                 button=("Review where you're signed in", f"{get_settings().site_url}/dashboard/settings"))
+        await mail.send_email(doc["email"], "New sign-in to your AutoGig account", html_body)
+    except Exception as exc:
+        log.warning("Couldn't email a new sign-in notice (%s)", type(exc).__name__)
 
 
 def _alive(row: dict, account: dict, revoked: set[str], stamp: datetime) -> bool:

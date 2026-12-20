@@ -1,13 +1,17 @@
 """Which adapter serves each capability, and whether the platform is ready to switch a real one on.
 
-Selection is by setting (PAYMENT_RAILS_PROVIDER, CARD_ISSUING_PROVIDER, VERIFICATION_PROVIDER). Only "simulated"
-exists today. Any other name fails closed: an unknown name has no adapter, and a known live adapter is refused until
-FINANCE_PROVIDERS_APPROVED=true (which production config also refuses for this release).
+Selection is by setting (PAYMENT_RAILS_PROVIDER, CARD_ISSUING_PROVIDER, VERIFICATION_PROVIDER). "simulated" exists for
+every capability, and "stripe_connect" for payment rails (payouts only, payments/connect.py). Any other name fails
+closed: an unknown name has no adapter, and a known live adapter is refused until FINANCE_PROVIDERS_APPROVED=true
+(which production config also refuses for this release).
 """
 from ..config import get_settings
+from ..payments.connect import StripeConnectRails
 from .simulated import SimulatedCardIssuer, SimulatedRails
 
-RAILS = {"simulated": SimulatedRails}
+# stripe_connect: payouts as Stripe transfers to the member's Express account (payments/connect.py). Collections
+# (money in from a member's bank) still need a bank partner; that rail refuses them.
+RAILS = {"simulated": SimulatedRails, "stripe_connect": StripeConnectRails}
 CARD_ISSUERS = {"simulated": SimulatedCardIssuer}
 
 _overrides: dict[str, object] = {}
@@ -54,6 +58,17 @@ def webhook_secret(provider: str) -> str | None:
     return sandbox_secret(provider.lower())
 
 
+def _secret_check(s, name: str) -> dict:
+    if name == "stripe_connect":  # Stripe signs with its own scheme and secret (routers/payments.py connect-webhook)
+        ok = bool((s.stripe_connect_webhook_secret or "").strip())
+        return {"id": "webhook_secret", "label": "Webhook signing secret set", "ok": ok,
+                "detail": "STRIPE_CONNECT_WEBHOOK_SECRET is set." if ok else
+                "STRIPE_CONNECT_WEBHOOK_SECRET is not set; account and payout updates from Stripe are rejected."}
+    ok = bool(webhook_secret(name))
+    return {"id": "webhook_secret", "label": "Webhook signing secret set", "ok": ok,
+            "detail": "Set." if ok else f"PROVIDER_WEBHOOK_SECRETS has no secret for {name}; its webhooks are rejected."}
+
+
 def readiness() -> dict:
     """Per capability: the selected provider, whether it's live, and what's still missing before a partner can be
     switched on. Reads settings only; never returns a secret."""
@@ -72,9 +87,7 @@ def readiness() -> dict:
              "detail": "Simulated provider: nothing to approve." if name == "simulated" else
              ("FINANCE_PROVIDERS_APPROVED is true." if s.finance_providers_approved else
               "Waiting for partner contracts and approved financial terms.")},
-            {"id": "webhook_secret", "label": "Webhook signing secret set", "ok": bool(webhook_secret(name)),
-             "detail": "Set." if webhook_secret(name) else
-             f"PROVIDER_WEBHOOK_SECRETS has no secret for {name}; its webhooks are rejected."},
+            _secret_check(s, name),
         ]
         mode = "simulated" if name == "simulated" else ("live" if all(c["ok"] for c in checks) else "blocked")
         rows.append({"capability": capability, "provider": name, "mode": mode, "checks": checks})

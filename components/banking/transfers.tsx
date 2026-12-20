@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { Figure, Frame, Loading } from "@/components/marketplace/common";
 import { bankingLinks } from "./links";
 import { TransferRow } from "./overview";
+import { useVerificationGate } from "@/components/verification/verification-gate";
 
 const KINDS: { kind: TransferKind; icon: typeof Send; short: string }[] = [
   { kind: "deposit", icon: ArrowDownLeft, short: "Add" },
@@ -84,6 +85,7 @@ function TransferForm({
   limits: { minTransferCents: number; maxTransferCents: number; network: string }; onDone: () => void;
 }) {
   const { toast } = useToast();
+  const gate = useVerificationGate();
   const [amount, setAmount] = React.useState("");
   const [bank, setBank] = React.useState(accounts[0]?.id ?? "");
   const [address, setAddress] = React.useState("");
@@ -133,8 +135,8 @@ function TransferForm({
     );
   }
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (e?: React.FormEvent): Promise<void> => {
+    e?.preventDefault();
     setBusy(true);
     const res = await apiCall("/api/banking/transfers", {
       kind, amountCents: cents, idempotencyKey: key, bankAccountId: needsBank ? bank : null,
@@ -144,11 +146,16 @@ function TransferForm({
       note: kind === "internal_send" && note.trim() ? note.trim() : null,
     });
     setBusy(false);
+    // Bank transfers need level 2 (identity and a verified bank account), member payments need identity: the wizard
+    // opens on the missing step and the same transfer (same idempotency key) is sent again once it passes.
+    if (gate.intercept(res, () => void submit())) return;
     if (!res || res.status >= 400) {
       toast({ title: "Transfer not made", description: errorText(res?.data) });
       return;
     }
-    setDone(`${TRANSFER_LABEL[kind]}: ${usd(cents)}${kind === "internal_send" ? ` to ${recipient.trim()}` : ""} (simulated)`);
+    const processing = (res.data as { transfer?: Transfer } | null)?.transfer?.status === "processing";
+    setDone(`${TRANSFER_LABEL[kind]}: ${usd(cents)}${kind === "internal_send" ? ` to ${recipient.trim()}` : ""}`
+      + (processing ? " · processing until your bank settles it" : " (simulated)"));
     setAmount("");
     setNote("");
     onDone();
@@ -216,7 +223,10 @@ function TransferForm({
       <Button type="submit" variant="gradient" className="w-full" disabled={busy || !cents || problems.length > 0 || !ready}>
         {busy && <Loader2 className="animate-spin" />} {TRANSFER_LABEL[kind]}{cents ? ` · ${usd(cents)}` : ""}
       </Button>
-      <p className="text-[11px] text-muted-foreground">Simulated settlement: recorded in your ledger instantly; no bank or blockchain is contacted.</p>
+      <p className="text-[11px] text-muted-foreground">
+        {needsBank ? "Bank transfers show as processing until the bank settles them; a failed or returned transfer is reversed and you're notified. Simulated rail: no real bank is contacted."
+          : "Simulated settlement: recorded in your ledger instantly; no bank or blockchain is contacted."}
+      </p>
     </form>
   );
 }

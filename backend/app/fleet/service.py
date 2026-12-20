@@ -154,8 +154,14 @@ async def track_listing(user_id: str, job: dict, stage: str, proposal: str, *, p
 # --------------------------------------------------------------------------- #
 async def _account(user_id: str) -> dict | None:
     """The user a background run acts for, or None when the account can't use the fleet now."""
-    doc = await db.find_user_by_id(user_id)
-    if not doc or doc.get("deletion_scheduled_for") or terms.needs_acceptance(doc):
+    return eligible_account(await db.find_user_by_id(user_id))
+
+
+def eligible_account(doc: dict | None) -> dict | None:
+    """The user dict background work (fleet runs, Radar alerts) acts for, from a stored account, or None when the
+    account can't use it now: deletion scheduled, Terms not accepted, email unverified where that's enforced, or a
+    role without the fleet and Radar (only agencies, freelancers and platform owners have them)."""
+    if not doc or not doc.get("id") or doc.get("deletion_scheduled_for") or terms.needs_acceptance(doc):
         return None
     if get_settings().verification_enforced and not db.is_email_verified(doc):
         return None

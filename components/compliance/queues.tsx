@@ -11,6 +11,7 @@ import {
   type Approval, type Flag, type StaffCheck,
 } from "@/lib/compliance";
 import { formatDate } from "@/lib/utils";
+import { AssessmentButton, AssistanceDocumentsButton } from "@/components/protection/reviewer-evidence";
 import { KeyValues, Loading, NoteDialog, Nothing, UserLink, useStaffAction } from "./common";
 
 // ---------------------------------------------------------------------------------------------------------- approvals
@@ -76,6 +77,7 @@ export function ApprovalsPanel({ onChanged }: { onChanged: () => void }) {
                       <p className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle className="size-3.5" />
                         Pays a claim the platform didn&apos;t report as a loss: two approvers needed.</p>
                     )}
+                    <ReviewerEvidence approval={a} />
                     <ApprovalContext approval={a} />
                     {a.decisions.length > 0 && (
                       <ul className="space-y-0.5 text-xs text-muted-foreground">
@@ -124,6 +126,22 @@ export function ApprovalsPanel({ onChanged }: { onChanged: () => void }) {
   );
 }
 
+/** Protection approvals carry evidence the reviewer opens in place: the advance assessment, or the grant's documents. */
+function ReviewerEvidence({ approval: a }: { approval: Approval }) {
+  const assessmentId = a.kind === "income_bridge" && typeof a.context?.assessment_id === "string" ? a.context.assessment_id : "";
+  const applicationId = a.kind === "assistance_grant" && a.subject.type === "assistance_application" ? a.subject.id : "";
+  if (!assessmentId && !applicationId) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {assessmentId && <AssessmentButton assessmentId={assessmentId} />}
+      {applicationId && <AssistanceDocumentsButton applicationId={applicationId} />}
+      {a.kind === "assistance_grant" && typeof a.context?.description === "string" && (
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">Member&apos;s account: {a.context.description}</p>
+      )}
+    </div>
+  );
+}
+
 function ApprovalContext({ approval: a }: { approval: Approval }) {
   const ctx = a.context ?? {};
   return (
@@ -147,6 +165,7 @@ function ApprovalContext({ approval: a }: { approval: Approval }) {
               <li key={c.path}><code>{c.path}</code>: {fmt(c.path, c.before)} → <strong>{fmt(c.path, c.after)}</strong></li>))}</ul>
           </div>
         )}
+        {typeof ctx.narrative?.text === "string" && <p className="md:col-span-2 text-muted-foreground">Assessment narrative: {ctx.narrative.text}</p>}
         {ctx.reasons?.length > 0 && <p className="md:col-span-2 text-muted-foreground">Why it needs review: {ctx.reasons.join(" ")}</p>}
         {ctx.reason && <p className="md:col-span-2 text-muted-foreground">{ctx.reason}</p>}
         {ctx.note && <p className="md:col-span-2 text-muted-foreground">Resolver&apos;s note: {ctx.note}</p>}

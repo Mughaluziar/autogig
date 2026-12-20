@@ -11,10 +11,12 @@ import { Select } from "@/components/ui/select";
 import { PaywallDialog } from "@/components/dashboard/paywall";
 import { cn, formatRelative } from "@/lib/utils";
 import { SubNav } from "@/components/radar/bits";
-import { BASE, ageMs } from "@/components/radar/radar-data";
+import { ageMs } from "@/components/radar/radar-data";
+import { useRadarLinks } from "@/components/radar/radar-links";
 import { useCredits, usePipeline, useRadarFeed, useSaved } from "@/components/radar/use-radar";
 import { SaveSearchDialog } from "@/components/radar/save-search-dialog";
-import { GigCard, GigGridSkeleton } from "./gig-card";
+import { GigList, GigListSkeleton, GigRow } from "./gig-card";
+import { SectionHero } from "@/components/shared/section-hero";
 import { UpworkImportDialog } from "./upwork-import-dialog";
 
 const CATEGORIES = [
@@ -31,6 +33,7 @@ const CATEGORIES = [
 type Sort = "match" | "new" | "budget" | "competition";
 
 export function GigsNav() {
+  const { BASE } = useRadarLinks();
   const { apps } = usePipeline();
   const { savedIds } = useSaved();
   return (
@@ -50,33 +53,35 @@ export function BidScoreboard({ compact = false }: { compact?: boolean }) {
   const sent = pipe.weekly("gig");
   const won = pipe.apps.filter((a) => a.kind === "gig" && a.stage === "Won").length;
   return (
-    <div className={cn("grid grid-cols-3 gap-2", compact && "text-sm")}>
+    <dl className={cn("grid grid-cols-3 gap-4", compact && "text-sm")} data-testid="bid-scoreboard">
       <Stat icon={Gavel} label="Bids this week" value={sent} />
       <Stat icon={Trophy} label="Won" value={won} tone="text-success" />
-      <button onClick={() => !isPro && setPaywall(true)} className="text-left" disabled={isPro}>
+      <button onClick={() => !isPro && setPaywall(true)} className="rounded-md text-left hover:text-primary" disabled={isPro}>
         <Stat icon={isPro ? Crown : Zap} label={isPro ? "Pro plan" : "Bid credits"} value={isPro ? "∞" : bidCredits}
           tone={!isPro && bidCredits <= 2 ? "text-destructive" : "text-primary"} hint={isPro ? undefined : "Top up"} />
       </button>
       <PaywallDialog open={paywall} onOpenChange={setPaywall} kind="bids" />
-    </div>
+    </dl>
   );
 }
 
+/** One figure in the Mission Control pulse style: uppercase label, large value, optional hint. */
 function Stat({ icon: Icon, label, value, tone = "text-foreground", hint }: {
   icon: React.ElementType; label: string; value: React.ReactNode; tone?: string; hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-background/60 p-2.5 backdrop-blur">
-      <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-        <Icon className="size-3" /> <span className="truncate">{label}</span>
-      </p>
-      <p className={cn("mt-0.5 text-xl font-bold tabular-nums", tone)}>{value}</p>
-      {hint && <p className="text-[10px] font-medium text-primary">{hint} →</p>}
+    <div className="min-w-0">
+      <dt className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        <Icon className="size-3.5 shrink-0 text-primary" /> <span className="truncate">{label}</span>
+      </dt>
+      <dd className={cn("mt-1 text-xl font-bold tabular-nums tracking-tight sm:text-2xl", tone)}>{value}</dd>
+      {hint && <p className="text-[11px] font-medium text-primary">{hint} →</p>}
     </div>
   );
 }
 
 export function GigsMarket() {
+  const { BASE, freelancer } = useRadarLinks();
   const router = useRouter();
   const feed = useRadarFeed("gig");
   const saved = useSaved();
@@ -122,55 +127,51 @@ export function GigsMarket() {
 
   return (
     <div className="space-y-5">
-      {/* Marketplace hero */}
-      <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-primary/15 p-5 md:p-7">
-        <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">Freelance marketplace</p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight md:text-4xl">Find your next paid gig</h1>
-            <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
-              Paid projects from freelance marketplaces that allow it, matched to what you do. Bid with an AI-drafted proposal in minutes.
-            </p>
-            <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void feed.scan(); }}>
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={feed.skills} onChange={(e) => feed.setSkills(e.target.value)} placeholder="What do you do? e.g. shopify, figma"
-                  className="h-12 rounded-xl border-primary/20 bg-background/80 pl-10 text-base backdrop-blur" aria-label="Skills" />
-              </div>
-              <Button type="submit" variant="gradient" className="h-12 shrink-0 rounded-xl px-4 md:px-6" disabled={feed.loading}>
-                {feed.loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                <span className="hidden sm:inline">{feed.loading ? "Searching…" : "Find gigs"}</span>
-              </Button>
-              <Button type="button" variant="outline" className="hidden h-12 shrink-0 rounded-xl bg-background/60 px-3 sm:inline-flex"
-                title="Save this search" onClick={() => setSaveOpen(true)}>
-                <Star />
-              </Button>
-            </form>
-            <div className="-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
-              {chips.map((c) => (
-                <button key={c.label} onClick={() => void feed.scan(c.q)}
-                  className={cn("flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-3 py-1.5 text-xs font-medium shadow-sm ring-1 ring-border backdrop-blur transition-colors hover:text-primary hover:ring-primary/50",
-                    feed.lastQuery === c.q && "text-primary ring-primary")}>
-                  {c.label}
-                  {(c.n ?? 0) > 0 && <span className="rounded-full bg-success/15 px-1.5 text-[10px] font-bold text-success">+{c.n}</span>}
-                </button>
-              ))}
-            </div>
+      <SectionHero
+        eyebrow="Freelance marketplace"
+        icon={Store}
+        title="Find your next paid"
+        accent="gig"
+        description="Paid projects from freelance marketplaces that allow it, matched to what you do. Bid with an AI-drafted proposal in minutes."
+        actions={
+          <Button type="button" variant="outline" className="w-full bg-background/60 sm:w-auto" onClick={() => setImportOpen(true)}>
+            <Plus /> Add Upwork jobs from an alert email
+          </Button>
+        }
+      >
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void feed.scan(); }}>
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={feed.skills} onChange={(e) => feed.setSkills(e.target.value)} placeholder="What do you do? e.g. shopify, figma"
+              className="h-11 rounded-xl bg-background/80 pl-10 text-base backdrop-blur" aria-label="Skills" />
           </div>
-          <div className="space-y-3">
-            <BidScoreboard />
-            <Button type="button" variant="outline" className="w-full bg-background/60" onClick={() => setImportOpen(true)}>
-              <Plus /> Add Upwork jobs from an alert email
-            </Button>
-          </div>
+          <Button type="submit" variant="gradient" className="h-11 shrink-0 rounded-xl px-4 md:px-6" disabled={feed.loading}>
+            {feed.loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            <span className="hidden sm:inline">{feed.loading ? "Searching…" : "Find gigs"}</span>
+          </Button>
+          <Button type="button" variant="outline" className="hidden h-11 shrink-0 rounded-xl bg-background/60 px-3 sm:inline-flex"
+            title="Save this search" onClick={() => setSaveOpen(true)}>
+            <Star />
+          </Button>
+        </form>
+        <div className="-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
+          {chips.map((c) => (
+            <button key={c.label} onClick={() => void feed.scan(c.q)}
+              className={cn("flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-3 py-1.5 text-xs font-medium shadow-sm ring-1 ring-border backdrop-blur transition-colors hover:text-primary hover:ring-primary/50",
+                feed.lastQuery === c.q && "text-primary ring-primary")}>
+              {c.label}
+              {(c.n ?? 0) > 0 && <span className="rounded-full bg-success/15 px-1.5 text-[10px] font-bold text-success">+{c.n}</span>}
+            </button>
+          ))}
         </div>
-      </section>
+        <div className="mt-4 border-t border-border/50 pt-4"><BidScoreboard /></div>
+      </SectionHero>
       <UpworkImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={() => void feed.scan()} />
 
       <GigsNav />
 
       {feed.jobs.length === 0 ? (
-        feed.loading ? <GigGridSkeleton /> : <EmptyMarket onScan={(q) => void feed.scan(q)} />
+        feed.loading ? <GigListSkeleton /> : <EmptyMarket onScan={(q) => void feed.scan(q)} />
       ) : (
         <>
           {/* Toolbar */}
@@ -219,17 +220,17 @@ export function GigsMarket() {
               <Button variant="outline" size="sm" onClick={reset}><RotateCcw /> Clear filters</Button>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <GigList>
               {visible.map((g) => (
-                <GigCard key={g.id} gig={g} saved={saved.savedIds.includes(g.id)} onSave={() => void saved.toggle(g)}
+                <GigRow key={g.id} gig={g} saved={saved.savedIds.includes(g.id)} onSave={() => void saved.toggle(g)}
                   isNew={feed.isNew(g)} stage={pipe.tracked(g.id)?.stage} />
               ))}
-            </div>
+            </GigList>
           )}
         </>
       )}
 
-      <SellCard />
+      {!freelancer && <SellCard />}
       <SaveSearchDialog open={saveOpen} onOpenChange={setSaveOpen} query={feed.skills} onSave={saved.saveSearch} noun="gigs" />
     </div>
   );
@@ -247,21 +248,22 @@ function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; c
 
 function EmptyMarket({ onScan }: { onScan: (q: string) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {CATEGORIES.map((c, i) => (
-        <button key={c.label} onClick={() => onScan(c.q)}
-          className="group flex items-center gap-3 rounded-xl border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/50">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-white"
-            style={{ background: `linear-gradient(135deg, hsl(${(265 + i * 28) % 360} 75% 58%), hsl(${(300 + i * 28) % 360} 70% 48%))` }}>
-            <Briefcase className="size-4" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold group-hover:text-primary">{c.label}</span>
-            <span className="block truncate text-xs text-muted-foreground">{c.q}</span>
-          </span>
-        </button>
-      ))}
-      <p className="text-center text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+    <div className="space-y-2">
+      <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Gig categories">
+        {CATEGORIES.map((c) => (
+          <li key={c.label}>
+            <button onClick={() => onScan(c.q)} className="group flex w-full items-center gap-3 p-3.5 text-left transition-colors hover:bg-accent/40">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Briefcase className="size-4" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold group-hover:text-primary">{c.label}</span>
+                <span className="block truncate text-xs text-muted-foreground">{c.q}</span>
+              </span>
+              <Search className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-center text-xs text-muted-foreground">
         Pick a category or type your skills above. Marketplace feeds only appear once that platform allows access.
       </p>
     </div>
