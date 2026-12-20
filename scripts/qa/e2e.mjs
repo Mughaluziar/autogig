@@ -548,7 +548,7 @@ await guard("billing", "verification and project credit open in place", async ()
   check("billing", "the wizard's identity step shows the full-legal-name form", await p.getByLabel("Full legal name").count() === 1);
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   await p.getByRole("button", { name: /Project credit/ }).first().click();
-  await p.getByText("Request project credit").waitFor();
+  await p.getByText("Request project credit", { exact: true }).waitFor();
   check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
   await p.keyboard.press("Escape");
   const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
@@ -1184,6 +1184,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   check("credit", "the offer states a flat fee, the total to repay and that nothing is really lent", /Flat fee \(10%\)/.test(offerText) && /\$1,100\.00/.test(offerText) && /nothing is lent/.test(offerText));
   check("credit", "accepting is disabled until the terms checkbox is ticked", await ap.getByRole("button", { name: "Accept offer" }).isDisabled());
   await ap.getByRole("checkbox").last().click(); await ap.getByRole("button", { name: "Accept offer" }).click(); await ap.waitForTimeout(1500);
+  await ap.locator("table tbody tr").nth(2).waitFor({ timeout: 20000 }).catch(() => {});
   check("credit", "the agreement shows a 3-line repayment schedule that adds up to $1,100.00", (await ap.locator("table tbody tr").count()) === 3 && /still owed \$1,100\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
   await ap.getByRole("button", { name: "Repay", exact: true }).first().click(); await ap.waitForTimeout(300);
   await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: /^Repay \$/ }).last().click(); await ap.waitForTimeout(1500);
