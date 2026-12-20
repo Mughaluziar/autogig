@@ -34,7 +34,23 @@ async function finish(summary, upworkRequests) {
 async function newCtx(viewport = { width: 1280, height: 860 }) {
   const ctx = await browser.newContext({ viewport, permissions: ["clipboard-read", "clipboard-write"], baseURL: BASE });
   ctx.errors = []; ctx.bad = [];
+  ctx.on("page", settleAfterPauses);
   return ctx;
+}
+/** A fixed pause is not enough on a slow machine: after each one, also wait (up to 15 s) until the page's requests
+ *  have been answered, so a check never reads a screen whose data is still on the way. */
+function settleAfterPauses(page) {
+  const pending = new Set();
+  let changed = Date.now();
+  page.on("request", (r) => { pending.add(r); changed = Date.now(); });
+  for (const event of ["requestfinished", "requestfailed"]) page.on(event, (r) => { pending.delete(r); changed = Date.now(); });
+  const pause = page.waitForTimeout.bind(page);
+  page.pause = pause;                             // for checks that look while a request is still open
+  page.waitForTimeout = async (ms) => {
+    await pause(ms);
+    const end = Date.now() + 15000;
+    while (!page.isClosed() && Date.now() < end && (pending.size || Date.now() - changed < 300)) await pause(100);
+  };
 }
 async function newPage(ctx) {
   const page = await ctx.newPage();
@@ -220,7 +236,9 @@ await guard("auth", "csrf", async () => {
 await guard("auth", "logout", async () => {
   const before = (await annCtx.cookies()).find((c) => c.name === "autopilot_session").value;
   await annPage.goto("/freelancer"); await annPage.waitForTimeout(1000);
-  await logoutUI(annPage, annName);
+  // The cookies are cleared by the server's reply, which can arrive after the redirect.
+  const replied = annPage.waitForResponse((r) => r.url().includes("/api/auth/logout"), { timeout: 20000 }).catch(() => null);
+  await logoutUI(annPage, annName); await replied;
   const after = await annCtx.cookies();
   check("auth", "logout through the UI redirects to /login", /\/login/.test(annPage.url()), annPage.url());
   check("auth", "logout clears both cookies", !after.some((c) => c.name === "autopilot_session" && c.value) && !after.some((c) => c.name === "autopilot_csrf" && c.value));
@@ -659,7 +677,7 @@ await guard("responsive", "loading and error states", async () => {
   const p = await ctxs.ann.newPage();
   await p.route("**/api/pool/specs", async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue(); });
   await p.goto("/freelancer/specs");
-  await p.waitForTimeout(700);
+  await p.pause(700);
   check("responsive", "specs page shows a loading state while the API is slow", /Loading/.test(await text(p)));
   await p.waitForTimeout(3500);
   check("responsive", "…and then the data", /Build an analytics dashboard|Mobile modal spec|No open specs/.test(await text(p)));

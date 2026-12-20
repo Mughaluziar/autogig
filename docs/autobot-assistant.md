@@ -49,3 +49,13 @@ per question, so about $0.45/day at the 1,000/day cap. Also set a monthly budget
 
 ## Switching it on (after the backend deploy)
 On Render set `ASSISTANT_PROVIDER=openai` and `OPENAI_API_KEY`. Nothing is needed on Vercel.
+
+### Alternative: the Groq key that already powers drafting
+Set `ASSISTANT_PROVIDER=groq`; `GROQ_API_KEY` is already on Render. Drafting is unchanged. Before doing it:
+1. **Privacy Policy:** it names OpenAI or Google for AutoBot. Add Groq, with Groq's retention terms, and bump the policy
+   version (every member is asked to accept it again).
+2. **Shared limits:** Groq counts requests and tokens per organisation, so chat can use up drafting's allowance (drafting
+   then falls back to templates). Check the console's Limits page and lower `ASSISTANT_GLOBAL_PER_DAY` to fit.
+3. **No live call has been made** with this model from AutoBot; tests use a stub. Send one question after switching on.
+
+Accounts whose email address is not verified get 10 questions a day and can use at most half of the daily platform cap.

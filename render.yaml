@@ -97,6 +97,12 @@ services:
       - key: MONGODB_DB
         value: autopilot
       # Groq — set in the Render dashboard (never commit the key).
+      # AutoBot chat: "openai" (with OPENAI_API_KEY) or "groq" (uses GROQ_API_KEY; name Groq in the Privacy Policy first).
+      - key: ASSISTANT_PROVIDER
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      # Leave JOBS_DISABLED unset to hold capital_jobs, order_sync and radar_scan on the first deploy.
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

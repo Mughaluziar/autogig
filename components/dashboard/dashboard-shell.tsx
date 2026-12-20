@@ -294,7 +294,7 @@ export function DashboardShell({
                 </DropdownItem>
               ))}
               <DropdownSeparator />
-              <Link href="/dashboard/notifications">
+              <Link href={`${basePath(pathname)}/notifications`}>
                 <DropdownItem className="justify-center text-primary">View all</DropdownItem>
               </Link>
             </Dropdown>

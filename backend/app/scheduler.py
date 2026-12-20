@@ -73,8 +73,17 @@ def registered() -> dict[str, Job]:
     return dict(_JOBS)
 
 
-def _disabled() -> set[str]:
-    return {n.strip() for n in (get_settings().jobs_disabled or "").split(",") if n.strip()}
+# These never ran in production before (the arq worker is off): the first pass would write off, expire and notify on
+# every old record at once. Check what is due on a database copy, then switch them on with JOBS_DISABLED.
+HELD_IN_PRODUCTION = "capital_jobs,order_sync,radar_scan"
+
+
+def disabled_jobs() -> set[str]:
+    settings = get_settings()
+    value = settings.jobs_disabled
+    if value is None:
+        value = HELD_IN_PRODUCTION if settings.environment == "production" else ""
+    return {n.strip() for n in value.split(",") if n.strip()}
 
 
 # --------------------------------------------------------------------------- #
@@ -185,7 +194,7 @@ async def _job_loop(job: Job) -> None:
 
 async def run_forever() -> None:
     """One loop per registered, enabled job. Cancel to stop them all."""
-    disabled = _disabled()
+    disabled = disabled_jobs()
     jobs = [job for name, job in _JOBS.items() if name not in disabled]
     log.info("background jobs started on %s: %s", INSTANCE, ", ".join(j.name for j in jobs) or "none")
     tasks = [asyncio.create_task(_job_loop(job), name=f"job:{job.name}") for job in jobs]
@@ -207,7 +216,7 @@ def _iso(value) -> str | None:
 
 async def status(now: datetime | None = None) -> dict:
     now = now or records.now()
-    disabled = _disabled()
+    disabled = disabled_jobs()
     settings = get_settings()
     rows = []
     for name, job in sorted(_JOBS.items()):

@@ -802,7 +802,13 @@ async def run_jobs(actor: dict | None = None, at=None) -> dict:
     terminal = {"status": {"$in": ["repaid", "defaulted"]}, "ledger_reconciled": {"$in": [None, False]}}
     for agr in await store.find("credit_agreements", terminal, limit=5000):
         async def finish(a=agr):
-            a = await _post_repayments(a)
+            try:
+                a = await _post_repayments(a)
+            except LedgerRejected:              # recorded as repaid but never collected: undo it, the money is still owed
+                pending = [r for r in a["repayments"] if not r["posted"]]
+                if pending:
+                    await _drop_repayment(a["id"], pending[-1]["id"])
+                return False
             if a["status"] == "defaulted":
                 await _finish_writeoff(a, who)
             return a.get("ledger_reconciled") or a["status"] == "defaulted"

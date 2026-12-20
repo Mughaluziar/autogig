@@ -3,7 +3,7 @@ import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { DEMO_MODE, useAuth } from "@/lib/auth";
 import { useDemoStore } from "@/lib/demo-store";
-import { API_URL, apiCall, apiGet } from "@/lib/api";
+import { API_URL, apiCall, apiGet, shareInFlight } from "@/lib/api";
 import {
   appToListing, findInScans, isUpwork, kindOf, readScan, similarFrom, skillList, writeScan, type ScanSnapshot,
 } from "./radar-data";
@@ -362,15 +362,17 @@ function useServerPipeline() {
   const owner = user?.id ?? "";
   const prefs = useRadarPrefs(owner);
 
-  const reload = React.useCallback(async () => {
+  // `shared` is for loading and polling only: after a write, a request already in flight could answer with old data.
+  const reload = React.useCallback(async (shared = false) => {
     if (!API_URL || !owner) return;
-    const data = await apiGet<{ bids: ServerBid[] }>("/api/bids?limit=1000");
+    const load = () => apiGet<{ bids: ServerBid[] }>("/api/bids?limit=1000");
+    const data = await (shared ? shareInFlight(`bids:${owner}`, load) : load());
     if (data) { setApps(data.bids.map(bidToApplication)); setLoaded(true); }
   }, [owner]);
   React.useEffect(() => {
     setApps([]); setLoaded(false); inflight.current = {}; pendingListings.current = {};
-    void reload();
-    const timer = window.setInterval(() => { if (!document.hidden) void reload(); }, 15000);
+    void reload(true);
+    const timer = window.setInterval(() => { if (!document.hidden) void reload(true); }, 15000);
     return () => window.clearInterval(timer);
   }, [reload]);
   usePipelineImport(owner, reload);

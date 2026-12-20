@@ -67,7 +67,7 @@ export default function CommandCenter() {
   const delta = prevIncome > 0 ? Math.round(((income - prevIncome) / prevIncome) * 100) : null;
   const series = monthlySeries(ledger.txns, 6).map((r) => ({ month: r.label, revenue: r.income, margin: r.income - r.expense }));
   const queue: QueueItem[] = [
-    ...toReview.slice(0, 4).map(({ c, m }) => ({ id: `m${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · review ${formatCurrency(m.amount)}`, href: "/dashboard/pool", cta: "Review", tone: "bg-warning/15 text-warning" })),
+    ...toReview.slice(0, 4).map(({ c, m }) => ({ id: `m${c.id}${m.id}`, icon: FileText, title: m.title, sub: `${c.title} · review ${formatCurrency(m.amount)}`, href: "/dashboard/pool?tab=contracts", cta: "Review", tone: "bg-warning/15 text-warning" })),
     ...openSpecs.filter((s) => s.bidsIn > 0).slice(0, 3).map((s) => ({ id: `s${s.id}`, icon: Gavel, title: s.title, sub: `${s.bidsIn} bid${s.bidsIn === 1 ? "" : "s"} awaiting your decision`, href: "/dashboard/pool", cta: "Compare" })),
     ...waiting.slice(0, 3).map((j) => ({ id: `j${j.id}`, icon: Zap, title: j.title || "Legacy automation job", sub: `${j.platform} · needs approval`, href: "/dashboard/automation/legacy", cta: "Review" })),
   ];
@@ -81,8 +81,8 @@ export default function CommandCenter() {
       pulse={[
         { label: "Revenue (MTD)", value: formatCurrency(income), trend: delta, icon: CircleDollarSign, href: "/dashboard/money" },
         { label: "Live margin", value: formatCurrency(income - expenses), icon: Gauge, href: "/dashboard/money" },
-        { label: "Active contracts", value: String(active.length), hint: `${openSpecs.length} open spec${openSpecs.length === 1 ? "" : "s"} · ${bidsIn} bids in`, icon: Briefcase, href: "/dashboard/pool" },
-        { label: "To approve", value: String(toReview.length), hint: `${formatCurrency(earnings.data?.owed ?? 0)} owed to freelancers`, icon: FileText, href: "/dashboard/pool" },
+        { label: "Active contracts", value: String(active.length), hint: `${openSpecs.length} open spec${openSpecs.length === 1 ? "" : "s"} · ${bidsIn} bids in`, icon: Briefcase, href: "/dashboard/pool?tab=contracts" },
+        { label: "To approve", value: String(toReview.length), hint: `${formatCurrency(earnings.data?.owed ?? 0)} owed to freelancers`, icon: FileText, href: "/dashboard/pool?tab=contracts" },
       ]}
       quick={[
         { label: "Agent Fleet", sub: "", href: "/dashboard/agents", icon: Workflow, tone: "" },

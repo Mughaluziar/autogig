@@ -180,8 +180,8 @@ function AgentDetail() {
               </section>
               <section className="panel space-y-2 p-4">
                 <h2 className="font-semibold">Manage</h2>
-                <Button variant="outline" className="w-full justify-start" onClick={() => {
-                  const copy = duplicateAgent(agent.id);
+                <Button variant="outline" className="w-full justify-start" onClick={async () => {
+                  const copy = await duplicateAgent(agent.id);
                   if (copy) { toast({ title: "Duplicated", description: "The copy starts paused.", variant: "success" }); router.push(routes.agent(copy.id)); }
                 }}><Copy /> Duplicate</Button>
                 <Button variant="outline" className="w-full justify-start border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setConfirmDelete(true)}><Trash2 /> Delete agent</Button>

@@ -249,3 +249,13 @@ def test_provider_and_reminder_jobs_are_registered_and_harmless_without_credenti
     assert name in scheduler.registered()
     rec = run(client, lambda: scheduler.run_job(name, due_only=False, now=records.now()))
     assert rec["last_status"] == "ok", rec.get("last_error")
+
+
+def test_production_holds_the_backlog_jobs_until_told_otherwise(monkeypatch):
+    from app import scheduler
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "jobs_disabled", None)
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    assert scheduler.disabled_jobs() == {"capital_jobs", "order_sync", "radar_scan"}
+    monkeypatch.setattr(get_settings(), "jobs_disabled", "")
+    assert scheduler.disabled_jobs() == set()

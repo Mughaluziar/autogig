@@ -68,7 +68,9 @@ class Settings(BaseSettings):
     # the arq worker (app/queue.py), which still works where one is deployed; run one or the other. Off in tests.
     jobs_runner: bool = True
     # Comma-separated job names the runner skips (see GET /api/system/jobs for the names), e.g. "token_sync".
-    jobs_disabled: str = ""
+    # Unset: production holds the jobs that would act on the whole backlog of existing data the first time they run
+    # (app/scheduler.py HELD_IN_PRODUCTION). Set it (even to "") to choose yourself.
+    jobs_disabled: str | None = None
     # Who may open the simulated money modules (Banking, Marketplace, Capital, Token): "off" = owners only,
     # "invited" = owners and accounts an owner granted access to, "all" = every signed-in user. Production
     # refuses "all" unless ALLOW_PUBLIC_SIMULATED_MODULES=true.

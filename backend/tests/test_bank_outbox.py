@@ -175,3 +175,69 @@ def test_withdrawal_interrupted_after_the_hold_is_resumed_by_the_jobs(client, mo
     assert run(client, store.get, "bank_transfers", stuck["id"])["status"] == "completed"
     assert wallet(client, "bank@example.com") == 400_00
     assert ledger.usd(run(client, ledger.balances), "clearing:bank_payouts") == 0
+
+
+def _interrupted(client, monkeypatch, headers, acct, idem):
+    """The process dies after the hold, before the status is written: the record is still `posting`."""
+    from app.capital import banking, store
+
+    async def die(*args, **kwargs):
+        raise RuntimeError("process died")
+
+    with monkeypatch.context() as m:
+        m.setattr(banking, "_update", die)
+        assert withdraw(client, headers, acct, 100_00, idem=idem).status_code == 500
+    return run(client, store.find, "bank_transfers", {"idem": idem})[0]
+
+
+def test_withdrawal_stuck_before_its_status_was_written_is_resumed(client, monkeypatch):
+    from datetime import timedelta
+
+    from app.capital import banking, store
+    headers, acct = member(client)
+    stuck = _interrupted(client, monkeypatch, headers, acct, "interrupted-0002")
+    assert stuck["status"] == "posting" and wallet(client, "bank@example.com") == 400_00
+    assert run(client, banking.resume_pending_transfers, store.now() + timedelta(minutes=10)) == 1
+    assert run(client, store.get, "bank_transfers", stuck["id"])["status"] == "completed"
+    assert wallet(client, "bank@example.com") == 400_00
+    assert ledger.usd(run(client, ledger.balances), "clearing:bank_payouts") == 0
+
+
+def test_transfer_booked_by_the_previous_release_is_not_paid_twice(client, monkeypatch):
+    from datetime import timedelta
+
+    from app.capital import banking, market, store
+    headers, acct = member(client)
+
+    async def die(*args, **kwargs):
+        raise RuntimeError("process died")
+
+    with monkeypatch.context() as m:
+        m.setattr(banking, "_start_bank_transfer", die)
+        assert withdraw(client, headers, acct, 100_00, idem="old-release-0001").status_code == 500
+    stuck = run(client, store.find, "bank_transfers", {"idem": "old-release-0001"})[0]
+    lines = [ledger.line(market.wallet(stuck["user_id"]), -100_00), ledger.line("external:bank", 100_00)]
+    run(client, lambda: ledger.post("bank_withdraw", lines, memo="old release", idem=f"bank:{stuck['id']}"))
+    assert run(client, banking.resume_pending_transfers, store.now() + timedelta(minutes=10)) == 1
+    assert run(client, store.get, "bank_transfers", stuck["id"])["status"] == "completed"
+    assert wallet(client, "bank@example.com") == 400_00
+    assert not run(client, outbox.operations.find_one, {"idem_key": f"bank:{stuck['id']}"})
+
+
+def test_transfer_that_never_moved_money_is_closed_not_run(client, monkeypatch):
+    from datetime import timedelta
+
+    from app.capital import banking, store
+    headers, acct = member(client)
+
+    async def die(*args, **kwargs):
+        raise RuntimeError("process died")
+
+    with monkeypatch.context() as m:
+        m.setattr(banking, "_start_bank_transfer", die)
+        assert withdraw(client, headers, acct, 100_00, idem="never-moved-0001").status_code == 500
+    stuck = run(client, store.find, "bank_transfers", {"idem": "never-moved-0001"})[0]
+    assert run(client, banking.resume_pending_transfers, store.now() + timedelta(minutes=10)) == 1
+    assert run(client, store.get, "bank_transfers", stuck["id"])["status"] == "failed"
+    assert wallet(client, "bank@example.com") == 500_00
+    assert not run(client, outbox.operations.find_one, {"idem_key": f"bank:{stuck['id']}"})

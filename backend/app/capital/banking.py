@@ -17,6 +17,7 @@ import csv
 import io
 import re
 import secrets
+import logging
 from datetime import datetime, timedelta, timezone
 
 from .. import db, repo
@@ -444,20 +445,36 @@ async def resume_pending_transfers(at=None) -> int:
     cutoff = (at or store.now()) - RESUME_AFTER
     from ..providers import outbox
     resumed = 0
-    stuck = (await store.find("bank_transfers", {"status": "pending"}, limit=200)
-             + await store.find("bank_transfers", {"status": "processing"}, limit=200))
+    # "posting": the request died around the hold; "processing": it died before the transfer was queued.
+    stuck = [r for status in ("posting", "processing") for kind in BANK_KINDS
+             for r in await store.find("bank_transfers", {"status": status, "kind": kind}, limit=200)]
     for record in stuck:
-        if record["kind"] not in BANK_KINDS or store.aware(record["created_at"]) > cutoff:
-            continue
-        if await outbox.operations.find_one({"idem_key": f"bank:{record['id']}"}):
-            continue                        # queued: the outbox owns it from here
-        bank = await store.get("bank_accounts", record.get("bank_account_id") or "", user_id=record["user_id"])
-        if bank is None:
+        if store.aware(record["created_at"]) > cutoff:
             continue
         try:
-            await _start_bank_transfer(record, bank)
+            if await outbox.operations.find_one({"idem_key": f"bank:{record['id']}"}):
+                continue                        # queued: the outbox owns it from here
+            posted = await ledger.find_by_idem(f"bank:{record['id']}")
+            if posted and posted["kind"] == f"bank_{record['kind']}":
+                # The previous release booked straight to the bank and only the status was left to write. Queuing it
+                # now would pay a second time.
+                await _update("bank_transfers", record, {"status": "completed", "seq": posted["seq"],
+                                                         "completed_at": store.now()})
+            elif record["status"] == "posting" and not posted:
+                # Nothing moved and the member saw an error, so they may well have tried again: close it, don't run it.
+                await _update("bank_transfers", record, {"status": "failed", "reason": "Interrupted before any money moved"})
+                await _release_limit({**record, "limit_ref": record.get("limit_ref") or f"transfer:{record['idem']}",
+                                      "limit_day": record.get("limit_day") or f"{store.aware(record['created_at']):%Y-%m-%d}"})
+            else:
+                bank = await store.get("bank_accounts", record.get("bank_account_id") or "", user_id=record["user_id"])
+                if bank is None:
+                    continue
+                await _start_bank_transfer(record, bank)
         except CapitalError:
-            continue                        # the balance no longer covers it: now marked failed, with nothing held
+            continue                            # the balance no longer covers it: now marked failed, with nothing held
+        except Exception as exc:                # one bad transfer must not stop the job pass
+            logging.getLogger("autopilot.banking").error("resume failed for %s (%s)", record["id"], type(exc).__name__)
+            continue
         resumed += 1
     return resumed
 

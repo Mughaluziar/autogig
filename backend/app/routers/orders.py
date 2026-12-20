@@ -34,6 +34,7 @@ from ..integrations import _nango_integrations_allowed, verify_nango_connection
 from ..orders import service, store
 from ..orders.adapters import UNSUPPORTED_PLATFORMS, all_adapters, get_adapter
 from ..orders.adapters.base import AdapterError
+from ..scheduler import disabled_jobs
 from ..orders.models import OrderStatus, Verification
 
 log = logging.getLogger("autopilot.orders.api")
@@ -205,8 +206,7 @@ async def capabilities(user: dict = Depends(current_user)):
         "platforms": rows,
         "unsupported": UNSUPPORTED_PLATFORMS,
         # Background polling runs in the API process (JOBS_RUNNER) or an arq worker (REDIS_URL).
-        "scheduler": bool(settings.redis_url or (settings.jobs_runner and "order_sync" not in
-                                                  {n.strip() for n in settings.jobs_disabled.split(",")})),
+        "scheduler": bool(settings.redis_url or (settings.jobs_runner and "order_sync" not in disabled_jobs())),
         "inboundEmail": inbound_ready,
     }
 

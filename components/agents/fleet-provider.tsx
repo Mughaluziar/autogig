@@ -36,7 +36,8 @@ type FleetContextValue = {
   setAgentState: (ids: string[] | "all", state: AgentState, reason?: string) => void;
   updateAgent: (id: string, patch: Partial<FleetAgent>) => void;
   addAgent: (agent: FleetAgent) => void;
-  duplicateAgent: (id: string) => FleetAgent | null;
+  /** Against the server this resolves once the copy exists, with the id the server gave it. */
+  duplicateAgent: (id: string) => FleetAgent | null | Promise<FleetAgent | null>;
   removeAgent: (id: string) => void;
   updateGuardrails: (patch: Partial<Guardrails>) => void;
   /** Resolves to false when the approval was not recorded (for example, already handled elsewhere). */
@@ -584,11 +585,9 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     void change("Agent update", `/api/fleet/agents/${encodeURIComponent(id)}`, patch, "PATCH");
   };
   const addAgent: FleetContextValue["addAgent"] = (agent) => { void change("Deploy agent", "/api/fleet/agents", agent); };
-  const duplicateAgent: FleetContextValue["duplicateAgent"] = (id) => {
-    const agent = fleetRef.current.agents.find((a) => a.id === id);
-    if (!agent) return null;
-    void change("Duplicate agent", `/api/fleet/agents/${encodeURIComponent(id)}/duplicate`, {});
-    return { ...agent, id: newId("pending"), name: `${agent.name} copy`, state: "paused" };
+  const duplicateAgent: FleetContextValue["duplicateAgent"] = async (id) => {
+    const result = await change("Duplicate agent", `/api/fleet/agents/${encodeURIComponent(id)}/duplicate`, {});
+    return result && result.status < 400 ? (result.data as { agent?: FleetAgent }).agent ?? null : null;
   };
   const removeAgent: FleetContextValue["removeAgent"] = (id) => { void change("Remove agent", `/api/fleet/agents/${encodeURIComponent(id)}`, {}, "DELETE"); };
   const updateGuardrails: FleetContextValue["updateGuardrails"] = (patch) => { void change("Guardrails", "/api/fleet/guardrails", patch, "PATCH"); };

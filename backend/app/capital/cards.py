@@ -262,6 +262,15 @@ async def _continue(txn: dict) -> dict:
     return await _finish(txn)
 
 
+async def _claim(txn: dict, step: str) -> dict:
+    """Take the authorization for one settlement step before any money is posted, so a clear and a reversal arriving
+    together can't both credit the balance. A retry of the same step carries on where it stopped."""
+    taken = txn.get("settling")
+    if taken not in (None, step) and not (step == "refund" and txn.get("cleared_at")):
+        raise CapitalError("This purchase is being settled. Try again shortly.", 409)
+    return await _update("card_transactions", txn, {"settling": step})
+
+
 async def refund(user_id: str, txn_id: str) -> dict:
     """A merchant refund of an approved purchase, in full and once. The daily limit isn't given back (issuers don't)."""
     txn = await store.get("card_transactions", txn_id, user_id=user_id)
@@ -273,12 +282,18 @@ async def refund(user_id: str, txn_id: str) -> dict:
         raise CapitalError(f"Only approved purchases can be refunded; this one is {txn['status']}.", 409)
     if txn["channel"] == "atm":
         raise CapitalError("ATM withdrawals can't be refunded.", 409)
-    amount = txn["amount_cents"]
-    entry = await ledger.post("card_refund", [line(NETWORK_ACCOUNT, -amount), line(market.wallet(user_id), amount)],
-                              memo=f"Refund from {txn['merchant']} (card ••{txn['last4']})",
-                              refs={"user_id": user_id, "card_id": txn["card_id"], "card_txn_id": txn["id"]},
-                              idem=f"card:{txn['id']}:refund")
-    txn = await _update("card_transactions", txn, {"status": "refunded", "refund_seq": entry["seq"], "refunded_at": store.now()})
+    # After a partial clear only the cleared amount is still held by the merchant.
+    cleared = txn.get("cleared_cents")
+    amount = txn["amount_cents"] if cleared is None else cleared
+    txn = await _claim(txn, "refund")
+    fields = {"status": "refunded", "refunded_at": store.now()}
+    if amount:
+        entry = await ledger.post("card_refund", [line(NETWORK_ACCOUNT, -amount), line(market.wallet(user_id), amount)],
+                                  memo=f"Refund from {txn['merchant']} (card ••{txn['last4']})",
+                                  refs={"user_id": user_id, "card_id": txn["card_id"], "card_txn_id": txn["id"]},
+                                  idem=f"card:{txn['id']}:refund")
+        fields["refund_seq"] = entry["seq"]
+    txn = await _update("card_transactions", txn, fields)
     await repo.notify(user_id, "Card refund received", f"{txn['merchant']} refunded ${amount / 100:,.2f} (simulated).", "success")
     return txn
 
@@ -297,6 +312,7 @@ async def clear(user_id: str, idem: str, amount_cents: int | None = None) -> dic
     amount = txn["amount_cents"] if amount_cents is None else amount_cents
     if amount < 0 or amount > txn["amount_cents"] * 2:
         raise CapitalError("The cleared amount isn't plausible for this authorization.", 422)
+    txn = await _claim(txn, "clear")
     diff = txn["amount_cents"] - amount
     fields = {"cleared_at": store.now(), "cleared_cents": amount}
     if diff:
@@ -313,6 +329,7 @@ async def reverse(user_id: str, idem: str) -> dict | None:
     txn = await _by_idem(user_id, idem)
     if txn is None or txn["status"] != "approved" or txn.get("cleared_at"):
         return txn
+    txn = await _claim(txn, "reverse")
     amount = txn["amount_cents"]
     entry = await ledger.post("card_reversal", [line(NETWORK_ACCOUNT, -amount), line(market.wallet(user_id), amount)],
                               memo=f"{txn['merchant']} authorization reversed (card ••{txn['last4']})",

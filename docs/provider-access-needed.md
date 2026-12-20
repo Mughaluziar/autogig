@@ -9,7 +9,7 @@ chat, email or the repository. Backend variables go on the API service; only `NE
 Vercel, and none of the values below is `NEXT_PUBLIC_*`.
 
 **Approvals that are not credentials.** Several switches are sign-offs, not keys. Production config refuses them in
-this release until they are given in writing:
+this release, so approval in writing is followed by a code change:
 
 | Switch | Who signs off | What it unlocks |
 |---|---|---|
@@ -33,8 +33,12 @@ Start in **test mode** (`sk_test_…`); production refuses live keys in this rel
 | Identity-enabled key, if different from the main key | `STRIPE_IDENTITY_SECRET_KEY` (falls back to `STRIPE_SECRET_KEY`) | Real ID-document + selfie checks |
 | Identity webhook secret | `PROVIDER_WEBHOOK_SECRETS=stripe_identity:whsec_…` | Identity results |
 | Where Stripe returns a member after the ID capture | `STRIPE_IDENTITY_RETURN_URL` | Return page |
-| To route payouts through Connect | `PAYMENT_RAILS_PROVIDER=stripe_connect` + `FINANCE_PROVIDERS_APPROVED=true` | Freelancer payouts as real Stripe transfers |
-| To verify identity through Stripe | `VERIFICATION_PROVIDER=stripe_identity` + `FINANCE_PROVIDERS_APPROVED=true` | KYC through Stripe Identity |
+| To route payouts through Connect | `PAYMENT_RAILS_PROVIDER=stripe_connect` | Freelancer payouts as Stripe transfers. **Blocked in production by this release** (see below) |
+| To verify identity through Stripe | `VERIFICATION_PROVIDER=stripe_identity` | KYC through Stripe Identity. **Blocked in production by this release** |
+
+**Do not set `FINANCE_PROVIDERS_APPROVED=true` or `PROTECTION_LIVE_APPROVED=true` on production:** this release refuses
+to start with either one (`backend/app/config.py`). Lifting that is a code change to make after the written approvals,
+so Connect payouts and Stripe Identity can be tried only outside production today.
 
 Dashboard setup (done by the account owner):
 1. **Webhook endpoint** `https://autogig.com/api/payments/stripe/webhook`, with the events listed by the owner's
@@ -114,7 +118,7 @@ counsel sign-off). Webhooks arrive at `POST /api/providers/webhooks/{slug}` sign
 
 | Service | Variables | Unlocks |
 |---|---|---|
-| Email sender (Resend or SMTP) + verified domain | `RESEND_API_KEY`, `RESEND_FROM` (or `SMTP_*`) | Password reset, verification codes, new sign-in alerts, reminders by email |
+| Email sender + verified domain. Use Resend: Render's free plan blocks SMTP ports 25, 465 and 587 | `RESEND_API_KEY`, `RESEND_FROM` | Password reset, verification codes, new sign-in alerts, reminders by email |
 | AI drafting (Groq) | `GROQ_API_KEY` | AI proposal and reply drafts, Copilot (a template is used without it) |
 | Error reporting | `SENTRY_DSN` | Error alerts |
 | Encryption key (we generate it) | `TOKEN_ENCRYPTION_KEY` (Fernet) | Field-level encryption of claim, assistance and incident documents; stored OAuth tokens |

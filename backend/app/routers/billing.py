@@ -340,12 +340,14 @@ async def change_subscription(body: ChangeBody, user: dict = Depends(current_use
         updated = await stripe_api.change_subscription_price(
             settings, subscription_id=sub["subscription_id"], item_id=str(items[0]["id"]), price_id=price_id,
             metadata={"user_id": user["id"], "plan": body.plan},
-            idem_key=f"autogig:plan-change:{sub['subscription_id']}:{body.plan}:{int(time.time() // 600)}")
+            # Counting completed changes keeps A -> B -> A -> B from replaying Stripe's cached answer to the first B.
+            idem_key=f"autogig:plan-change:{sub['subscription_id']}:{body.plan}:{sub.get('plan_changes', 0)}:{int(time.time() // 600)}")
     except stripe_api.StripeError:
         raise HTTPException(502, "The payment provider didn't respond. Your plan didn't change.")
     await _apply_plan_change(user["id"], body.plan)
     sub = await subscriptions.update(user["id"], {
         "status": str(updated.get("status") or sub.get("status")), "cancel_at_period_end": False,
+        "plan_changes": sub.get("plan_changes", 0) + 1,
         "current_period_end": _iso(stripe_api.subscription_period_end(updated)) or sub.get("current_period_end"),
     })
     return {"subscription": _sub_view(sub), "plan": body.plan, "monetization": await repo.get_billing(user["id"])}

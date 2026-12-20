@@ -339,3 +339,38 @@ def test_pool_deposit_and_withdrawal_through_the_wallet(client, owner):
 @pytest.mark.parametrize("path", ["/api/banking/cards", "/api/banking/transactions", "/api/banking/crypto/addresses"])
 def test_new_banking_reads_need_a_session(client, path):
     assert client.get(path).status_code == 401
+
+
+def test_refund_after_a_partial_clear_returns_only_what_was_taken(client, owner):
+    h = member(client, owner, "partial@example.com", cents=500_00)
+    res = client.post("/api/banking/cards", headers=h)
+    assert res.status_code == 200, res.text
+    card = res.json()
+    txn = buy(client, h, card["id"], 100_00)
+    stored = run(client, cstore.get, "card_transactions", txn["id"])
+    run(client, cards.clear, stored["user_id"], stored["idem"], 60_00)
+    assert balances(client, h)["usdCents"] == 440_00
+    assert client.post(f"/api/banking/cards/transactions/{txn['id']}/refund", headers=h).status_code == 200
+    assert balances(client, h)["usdCents"] == 500_00
+    assert_books_balance(client)
+
+
+def test_a_reversal_cannot_overlap_a_clear_in_progress(client, owner, monkeypatch):
+    h = member(client, owner, "overlap@example.com", cents=500_00)
+    res = client.post("/api/banking/cards", headers=h)
+    assert res.status_code == 200, res.text
+    card = res.json()
+    txn = buy(client, h, card["id"], 100_00)
+    stored = run(client, cstore.get, "card_transactions", txn["id"])
+
+    async def die(*args, **kwargs):
+        raise RuntimeError("process died")
+
+    with monkeypatch.context() as m:
+        m.setattr(ledger, "post", die)
+        with pytest.raises(RuntimeError):
+            run(client, cards.clear, stored["user_id"], stored["idem"], 60_00)
+    with pytest.raises(cards.CapitalError):
+        run(client, cards.reverse, stored["user_id"], stored["idem"])
+    run(client, cards.clear, stored["user_id"], stored["idem"], 60_00)          # the retried clear finishes it
+    assert balances(client, h)["usdCents"] == 440_00

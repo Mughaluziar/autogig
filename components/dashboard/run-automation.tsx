@@ -16,8 +16,10 @@ export function RunAutomation({ base }: { base: "/dashboard" | "/freelancer" }) 
   return (
     <Button className={HERO_PRIMARY} disabled={!ready} onClick={() => {
       if (scout && !live[scout.id]) {
-        const result = startRun(scout.id);
-        if ("blocked" in result) toast({ title: "Automation didn't start", description: result.blocked });
+        // Against the server this resolves later; the toast still shows on the Agent Fleet page.
+        void Promise.resolve(startRun(scout.id)).then((result) => {
+          if ("blocked" in result) toast({ title: "Automation didn't start", description: result.blocked });
+        });
       }
       router.push(`${base}/agents`);
     }}>

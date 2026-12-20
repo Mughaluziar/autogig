@@ -218,8 +218,8 @@ export default function AgentFleetPage() {
                           router.push(takeOver(routes)[selected.kind].href);
                         }}
                         onAutonomy={(autonomy) => updateAgent(selected.id, { autonomy })}
-                        onDuplicate={() => {
-                          const copy = duplicateAgent(selected.id);
+                        onDuplicate={async () => {
+                          const copy = await duplicateAgent(selected.id);
                           if (copy) { setSelectedId(copy.id); toast({ title: `Duplicated ${selected.name}`, description: "The copy starts paused.", variant: "success" }); }
                         }}
                       />
