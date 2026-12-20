@@ -874,7 +874,8 @@ await guard("reliability", "multi-tab workspace saves", async () => {
   await t2.getByRole("button", { name: "Reload now" }).click(); await t2.waitForLoadState("networkidle"); await t2.waitForTimeout(800);
   const after = await text(t2);
   check("reliability", "Reload now shows the latest data and clears the message", /Alpha/.test(after) && /Beta/.test(after) && (await banner(t2).count()) === 0);
-  await add(t2, "RedoneAfterReload"); await t2.waitForTimeout(1800);
+  const resaved = t2.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/api/state") && r.status() === 200, { timeout: 20000 }).catch(() => null);
+  await add(t2, "RedoneAfterReload"); await resaved; await t2.waitForTimeout(800);
   const check2 = await ctx.newPage(); await refer(check2);
   check("reliability", "after reloading, the same tab can save again and the edit persists", puts.slice(-1)[0] === "t2:200" && /RedoneAfterReload/.test(await text(check2)), puts.slice(-3).join(","));
   await ctx.close();
@@ -884,7 +885,10 @@ await guard("reliability", "wrong-role URLs", async () => {
   const seen = (page, store) => page.on("request", (r) => { const u = new URL(r.url()); if (u.origin === BASE && u.pathname.startsWith("/api/")) store.push(u.pathname); });
   const probe = async (ctx, route) => {
     const p = await ctx.newPage(); const calls = []; seen(p, calls);
-    await p.goto(route, { waitUntil: "networkidle" }).catch(() => {}); await p.waitForTimeout(700);
+    await p.goto(route, { waitUntil: "networkidle" }).catch(() => {});
+    // Wait for the guard to have decided: either the denied page or the page's own heading.
+    await p.waitForFunction(() => document.querySelector('[data-testid="access-denied"], main h1'), null, { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(700);
     const denied = await p.getByTestId("access-denied").isVisible().catch(() => false);
     const t = await text(p); const url = new URL(p.url()).pathname;
     return { p, denied, t, url, calls };
@@ -934,7 +938,7 @@ await guard("reliability", "wrong-role URLs", async () => {
   }
   // anonymous visitors still go to login, not to an access-denied page
   const anon = await newCtx(); const ap = await newPage(anon);
-  await ap.goto("/dashboard/pool", { waitUntil: "networkidle" }); await ap.waitForTimeout(600);
+  await ap.goto("/dashboard/pool", { waitUntil: "networkidle" }); await ap.waitForURL(/\/login/, { timeout: 20000 }).catch(() => {}); await ap.waitForTimeout(600);
   check("reliability", "an anonymous visitor to an agency URL is sent to login", /\/login/.test(ap.url()) && !(await ap.getByTestId("access-denied").count()), ap.url());
   await anon.close();
 });
