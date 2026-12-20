@@ -1,65 +1,73 @@
 # Release checklist (the single current list)
 
 Updated 2026-12-20. Supersedes the status columns in `requirements-checklist.md` and `requirements-gap-report.md`,
-which are kept as history. **Built**: in the code. **Tested**: checked locally on a disposable stack. **Live**: in production.
-"This branch" is `feat/final-client-requirements`, not yet deployed.
+which are kept as history. **Built**: in the code. **Tested**: on a disposable stack. **Live**: in production.
+"This release" is `integrate/pr16-pr17` (PR #18: #15, #16 and #17 together). **It is not deployed.**
 
 ## Client interface requirements
 | Requirement | Built | Tested | Live | Notes |
 |---|---|---|---|---|
-| Mission Control design | yes | yes | yes | Shared by both roles; reference in `mission-control/` |
-| Same layout and core actions for agency and freelancer | yes | yes | partly | Actions, shortcuts, insurance and banking aligned on this branch |
+| Mission Control design | yes | yes | yes | Source: the client's one screenshot on file and `mission-control/` |
+| Same layout and core actions for agency and freelancer | yes | yes | partly | Fleet, Radars, Banking and Insurance aligned in this release |
 | Run Automation is the dashboard action | yes | yes | no | Starts Scout, which hands off to Writer; drafts wait for approval |
-| Open Specs in Contracts, bids in Job/Gig Radar | yes | yes | yes | `/freelancer/specs` and `/freelancer/bids` still open directly |
-| Agent Fleet and both Radars prominent | yes | yes | no | First three dashboard shortcuts for both roles |
-| Money and Earnings design | yes | yes | no | Earnings now follows the agency Money layout. **Client to confirm this is the preferred design** |
-| Banking inside the financial workflow | yes | yes | no | Money and Earnings link to it; same simulated pages for both roles |
-| Insurance Marketplace pages | yes | yes | no | Replaces the two "unavailable" pages; simulated partners |
-| Verification, income verification, Project Credit in workflows | yes | yes | yes | Simulated providers |
-| Profile, account, security, data, connected accounts | yes | yes | yes | |
-| Billing, plans, checkout | yes | yes | partly | Checkout phone overflow fixed on this branch; payments off |
+| Open Specs in Contracts, bids in Job/Gig Radar | yes | yes | yes | |
+| Agent Fleet and both Radars prominent | yes | yes | no | First dashboard shortcuts for both roles |
+| Money and Earnings design | yes | yes | no | **No client screenshot of either page was found.** They use the Money layout with the Mission Control header. Client to confirm |
+| Banking inside the financial workflow | yes | yes | no | Same simulated pages for both roles |
+| Insurance Marketplace | yes | yes | no | Simulated. Production keeps the Protection Center off, so members see a read-only plan list; the interactive marketplace appears when the module is on |
+| Verification, income verification, Project Credit in workflows | yes | yes | partly | Simulated providers; in-place verification is new in this release |
+| Profile, account, security, data, connected accounts | yes | yes | partly | Connection health is new in this release |
+| Billing, plans, checkout | yes | yes | partly | Payments off |
 | Landing page redesign | yes | yes | yes | |
-| AutoBot and messages popup | yes | yes | yes | Live AI answers from AutoBot not yet judged |
-| Fewer repeated boxes | partly | reviewed | yes | Design judgement: needs the client's specific screens |
+| AutoBot and messages popup | yes | yes | yes | **AutoBot's AI is off in production** (see below); built-in answers for suggested questions are new |
+| Fewer repeated boxes | yes | reviewed | no | Card grids and contract/pool cards became lists. Further screens need the client to name them |
 | No public investor signup or investor navigation; history kept | yes | yes | yes | |
-| Desktop, tablet, mobile, light, dark | yes | 810 renders | partly | Every route, automated checks; contact sheets reviewed by eye |
+| Desktop, tablet, mobile, light, dark | yes | yes | partly | 810 renders before this release, 304 after (desktop light, mobile dark), no sideways scroll |
+
+## Client backend requirements (Fahim, #17, audited by reading the money paths and running the suites)
+| Area | State | Still needed |
+|---|---|---|
+| Background jobs inside the API | Built, tested | Free Render plan sleeps, so jobs stop while idle |
+| Radars, saved searches, connection health | Built, tested | Nango delete-connection call not checked against the live API |
+| Stripe Connect, plan switching, event replay | Built against mocks | Stripe test keys and dashboard setup |
+| Circle sandbox records, signed wallet linking | Built against mocks | |
+| Verification gate, Stripe Identity adapter, retention | Built, tested | Stripe Identity access; retention periods need counsel |
+| Credit limits, decline notices, statements, disbursement to balance | Built, tested | Notice wording is a draft pending legal review |
+| Bank transfers through the payout outbox | Built, tested; fixed here: an interrupted transfer stayed held | Banking partner |
+| Insurance operations, staff consoles, reconciliation, field encryption | Built, tested | Insurer partners |
+| Known limits from #17 | Members cannot download their own claim files; pay-link reminders are in-app only; investor raise/invest are not verification-gated on the server; Escape closes both stacked dialogs | |
 
 ## Integrations
 | Item | State | What is needed |
 |---|---|---|
-| AI drafting (production) | Working: two proposals per account returned `aiGenerated: true` | Human review of wording quality |
-| Email (Resend) | **Off in production**: verification delivery off, password reset off | Add `mail.autogig.com` in Resend, add its DNS records at GoDaddy, set `RESEND_API_KEY` and `RESEND_FROM` on Render. The stored key can only send |
-| Google, Apple, Microsoft sign-in | Code built and tested; all unconfigured | A developer app with each provider, then its variables on Render |
-| Marketplace connections | Self-declared profiles and verification built | Provider API access; Upwork automation is forbidden by owner rule |
-| Payments, banking, insurance, lending | Simulated or off | Provider contracts and legal approval |
+| AI drafting | Working in production (2026-12-19: `aiGenerated: true`) | Human review of wording |
+| AutoBot chat | **Off in production** (`status: available=false`, chat returns 503) | `ASSISTANT_PROVIDER=openai` and `OPENAI_API_KEY` on Render (or paid Gemini). No such key is on file |
+| Email (Resend) | Off in production: no verification or password reset | Domain in Resend, DNS at GoDaddy, `RESEND_API_KEY`, `RESEND_FROM` |
+| Google, Apple, Microsoft sign-in | Built; unconfigured | A developer app per provider |
+| Payments, banking, insurance, lending | Simulated or off | Provider contracts and legal approval. Full list: `provider-access-needed.md` |
 
 ## Performance
 | Item | State |
 |---|---|
-| First request after idle | About 109 s. Free Render plan sleeps; scheduled agents also cannot run then. Needs a paid always-on plan |
-| Signed-in requests | Median 1.3 to 1.6 s from the test machine; `/health` 0.9 s. Likely API-to-database distance, unverified |
-| Fleet polling, data export, deletion preview | Improved and live |
+| First request after idle | About 109 s on the free Render plan |
+| Signed-in requests | Median 1.3 to 1.6 s in production before this release |
+| Repeated requests on page load | None on the eight main pages (local) |
 
-## Owned by others
-| Item | Owner | State |
-|---|---|---|
-| Backend and financial infrastructure | Fahim | PRs #7 and #11 are open on GitHub, with no commits missing from main |
-| Android and iOS apps | Zubaid | No app source in this repository. The reviewed Android APK has no internet permission, points at emulator addresses, sends no terms acceptance and calls `/api/agents` (demo data only). No iOS build seen |
-| `feat/ui-improvements-mascot` (one commit) | unmerged | Set aside by `frontend-coordination.md`; newer versions are in main |
-
-## Test evidence for this branch
+## Test evidence for this release
 | Check | Result |
 |---|---|
-| Browser suite, fresh local stack (includes the new "client" checks) | 338 of 338 |
-| Type check, lint, build, deploy guards (13), static QA | pass (static QA 26 pass, 3 warnings) |
-| `npm audit --omit=dev`, `pip-audit` | no known vulnerabilities (after a `semver` lockfile update) |
-| Backend tests | backend code unchanged; last full run 1254 passed, 10 skipped; CI runs it again on the pull request |
-| Page renders | 810 (every route, three widths, two themes) before this branch's changes; changed pages rechecked afterwards |
+| GitHub CI on PR #18 (frontend, backend, backend with MongoDB, Vercel preview) | all passed on `bc497e8`; **later commits not yet checked** |
+| Browser suite on a clean GitHub runner | 340 of 340 on the code of `cdbbd09` |
+| Browser suite, local, final code | SUITE_RESULT |
+| Type check, lint | pass on the final code |
+| Deploy guards, static QA, `npm audit`, `pip-audit` | pass on the final code (static QA 26 pass, 3 warnings; no known vulnerabilities) |
+| Production | AutoBot availability only, with one synthetic account (deletion scheduled for 2027-01-03) |
 
-Not tested: production behaviour of this branch, live AutoBot answers, real provider integrations, iOS and Android builds.
+Not tested: this release in production, real provider integrations, iOS and Android builds.
 
-## Open before this list is complete
-- Deploy and test production (frontend only: no backend or data change).
-- Client confirmation of the Money and Earnings design and of any remaining box-style screens.
-- `/api/verification` is still requested twice per page load; `/dashboard/pool` requests the unread count twice.
-- Database backup: the only dump on this machine (9 December) is empty. Take and verify a new one before any backend or data change.
+## Open
+1. **GitHub push access:** the machine's active `gh` account can no longer write to the repository, so the last commits are local.
+2. **Database backup:** none usable exists; the 9 December dump is empty. Run `autogig-backups/backup-now.sh` before deploying.
+3. Deploy (Render, then Vercel by merging) and test production with the second synthetic account.
+4. Client confirmation of the Money and Earnings design.
+5. Android and iOS (Zubaid): no app source here. The reviewed APK had no internet permission, emulator addresses, no terms acceptance and used demo-only `/api/agents`.

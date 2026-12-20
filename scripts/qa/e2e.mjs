@@ -805,6 +805,7 @@ await guard("client", "run automation, insurance marketplace, freelancer banking
   for (const [who, base] of [["bob", "/freelancer"], ["agency2", "/dashboard"]]) {
     const p = await ctxs[who].newPage();
     await p.goto(base === "/freelancer" ? base : `${base}/command`, { waitUntil: "networkidle" });
+    await p.getByRole("button", { name: "Run Automation" }).waitFor({ timeout: 20000 }).catch(() => {});
     check("client", `${base}: Run Automation is the dashboard action and Browse Open Specs is gone`, (await p.getByRole("button", { name: "Run Automation" }).count()) === 1 && !/Browse Open Specs/i.test(await text(p)));
     const started = p.waitForResponse((r) => r.url().includes("/api/fleet/agents/scout/run"), { timeout: 20000 }).then((r) => r.status()).catch(() => 0);
     await p.getByRole("button", { name: "Run Automation" }).click();
