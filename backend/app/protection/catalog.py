@@ -7,11 +7,11 @@ simulated feature says it is simulated.
 import hashlib
 import re
 
-SIMULATED = ("Simulated: AutoGig is testing this with sandbox partners. No policy is issued, no money moves and no "
+SIMULATED = ("Simulated: a demonstration with made-up providers. No policy is issued, no money moves and no "
              "decision here is real until a licensed partner is contracted.")
 
 SECTIONS: tuple[dict, ...] = (
-    {"id": "insurance", "title": "Insurance", "summary": "Compare and enroll in coverage from licensed partners: "
+    {"id": "insurance", "title": "Insurance", "summary": "Try comparing and enrolling in coverage: "
      "accident, health, disability, income protection, liability, cyber, equipment and commercial auto.",
      "phase": 1, "partner": "Licensed broker, agency or carrier"},
     {"id": "emergency", "title": "Emergency assistance", "summary": "Apply for a platform-funded grant after a "

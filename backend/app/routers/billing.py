@@ -89,8 +89,8 @@ ENDED = ("canceled", "unpaid", "incomplete_expired")
 # What each plan does for a freelancer account (the plans and prices are the same; see pool/credits.py).
 FREELANCER_FEATURES = {
     "free": ["10 spec bids included", "Message agencies about your specs and contracts", "Earnings and payout records"],
-    "plus": ["50 spec bids every month", "Unused bids carry over", "Everything in Basic", "Email support"],
-    "pro": ["Unlimited spec bids", "No bid packs needed", "Everything in Plus", "Priority support"],
+    "plus": ["50 spec bids every month", "Unused bids carry over", "Everything in Basic"],
+    "pro": ["Unlimited spec bids", "No bid packs needed", "Everything in Plus"],
 }
 FREELANCER_AUDIENCE = {"free": "Start bidding in the pool", "plus": "Freelancers bidding every week",
                        "pro": "Full-time freelancers"}

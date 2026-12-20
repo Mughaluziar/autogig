@@ -162,7 +162,7 @@ export function BankingOverviewView({ base, marketBase, full }: { base: string; 
                   </Link>
                   <Link href={`${base}/financing`} className="panel block p-5 transition-colors hover:border-primary/50">
                     <p className="flex items-center gap-2 font-semibold"><Building2 className="size-4 text-primary" /> Up to $250,000 in business financing</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Funding based on your verified business performance. Through licensed partners, subject to approval.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Funding based on your verified business performance. Would be provided through licensed partners, subject to approval.</p>
                     <p className="mt-3 text-sm font-medium text-primary">
                       {data.applications.find((a) => ["submitted", "in_review"].includes(a.status)) ? "Application in review →" : "See my estimate →"}
                     </p>

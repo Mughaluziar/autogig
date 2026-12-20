@@ -132,6 +132,8 @@ export type Claim = {
   decision: "" | "approved" | "partially_approved" | "denied" | "not_accepted"; insurerPaidCents: number; note?: string; createdAt: string;
   /** How many supporting files are attached (stored encrypted, readable by the member and authorised staff). */
   documents?: number;
+  /** The member's own attachments (label, size): downloadable at claimFileUrl(id). */
+  files?: { id: string; label: string; mime: string; size: number }[];
 };
 /** A supporting file on a claim or an assistance request, without its body. */
 export type SupportingDocument = {
@@ -167,6 +169,7 @@ export const PENDING_LABEL: Record<string, string> = {
   rejected: "Not accepted by the insurer", cancelled: "Cancelled", lapsed: "Lapsed", expired: "Expired",
   cancel_requested: "Cancellation requested", active: "Insurer answered: see Insurance for dates",
 };
+export const claimFileUrl = (id: string) => `${BASE}/insurance/claim-files/${encodeURIComponent(id)}`;
 export const documentUrl = (id: string) => `${BASE}/insurance/documents/${encodeURIComponent(id)}`;
 export const FAMILY_CATEGORIES = ["health", "dental", "vision", "life", "dependent", "paid_family_leave"];
 

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Paperclip, Trash2 } from "lucide-react";
+import { Download, Paperclip, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,7 +12,7 @@ import { usd } from "@/lib/capital";
 import { fileToBase64 } from "@/lib/credit";
 import {
   AGE_BANDS, BASE, CLAIM_DECISION, CLAIM_KINDS, CLAIM_STATUS, DOC_ACCEPT, DOC_TYPES, MAX_CLAIM_DOCS, MAX_DOC_BYTES, OCCUPATIONS,
-  PENDING_LABEL, WORK_SETTINGS, claimOpenForDocuments, currentMonth, day, documentUrl, fileSize, parseCents, today, useProtectionGet,
+  PENDING_LABEL, WORK_SETTINGS, claimFileUrl, claimOpenForDocuments, currentMonth, day, documentUrl, fileSize, parseCents, today, useProtectionGet,
   type Claim, type CoverageState, type Enrollment, type InsuranceRecords, type Profile, type ProductsResponse,
 } from "@/lib/protection";
 import { BusyButton, DemoTag, ErrorText, Field, Loadable, Note, OFFLINE, Panel, Row, describe, useAct, useCenter, useIntentKey } from "./common";
@@ -39,7 +39,7 @@ export function InsuranceSection() {
         {(data) => <PlansPanel records={data} />}
       </Loadable>
       {products.data && (
-        <Panel title="Compare plans" description="From licensed partners. AutoGig is not an insurer: the insurer quotes, issues the policy and decides claims.">
+        <Panel title="Compare plans" description="Simulated plans. AutoGig is not an insurer and no insurer is connected yet.">
           <ProductCatalog data={products.data} idPrefix="ins" />
         </Panel>
       )}
@@ -388,6 +388,19 @@ function ClaimItem({ claim: c }: { claim: Claim }) {
       {c.insurerPaidCents > 0 && <p>The insurer reports paying {usd(c.insurerPaidCents)} directly to you.</p>}
       {c.note && <p className="text-muted-foreground">Note: {c.note}</p>}
       {c.status === "unavailable" && <Note className="text-xs">The insurer couldn't be reached yet. It is sent again automatically with the same reference.</Note>}
+      {!!c.files?.length && (
+        <ul className="space-y-1 border-t pt-2" aria-label="Your claim files">
+          {c.files.map((f) => (
+            <li key={f.id} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">{f.label} <span className="text-muted-foreground">({fileSize(f.size)})</span></span>
+              <a className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs font-medium hover:bg-accent"
+                href={apiUrl(claimFileUrl(f.id))} download aria-label={`Download ${f.label}`}>
+                <Download className="size-3.5" aria-hidden /> Download
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
         <span className="flex items-center gap-1.5 text-muted-foreground"><Paperclip className="size-3.5" aria-hidden />
           {docs === 0 ? "No documents attached" : `${docs} document${docs === 1 ? "" : "s"} attached`}</span>

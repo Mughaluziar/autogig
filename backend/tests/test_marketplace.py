@@ -148,7 +148,8 @@ def test_publishing_a_raise_needs_identity_and_a_verified_track_record(client, o
     draft = client.post("/api/marketplace/listings", headers=headers, json=raise_body(publish=False))
     assert draft.status_code == 200 and draft.json()["status"] == "draft" and draft.json()["grade"] == "E"
     blocked = client.post(f"/api/marketplace/listings/{draft.json()['id']}/publish", headers=headers)
-    assert blocked.status_code == 422 and len(blocked.json()["reasons"]) == 2
+    assert blocked.status_code == 403 and blocked.json()["code"] == "verification_required"
+    assert len(blocked.json()["reasons"]) == 2
     # Drafts are private.
     other = bearer(signup(client, email="peek@example.com")["token"])
     assert client.get(f"/api/marketplace/listings/{draft.json()['id']}", headers=other).status_code == 404

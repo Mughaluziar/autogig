@@ -50,7 +50,8 @@ from ..compliance.permissions import SYSTEM
 from ..records import Unique
 from . import banking, ledger, store
 from .ledger import LedgerRejected, line
-from .service import DISPLAY_SHARE_UNITS, CapitalError, _notify_operators, get_profile, investor_check
+from .service import (DISPLAY_SHARE_UNITS, CapitalError, _notify_operators, get_profile, investor_check,
+                      require_verified)
 
 log = logging.getLogger("autopilot.capital.crypto_pools")
 
@@ -443,6 +444,7 @@ async def deposit(user_id: str, slug: str, amount_cents: int, idem: str, *, sour
                   accept_terms: bool = False) -> dict:
     pool = await get_pool(slug)
     reasons = investor_check(await get_profile(user_id))
+    await require_verified(user_id, "invest", reasons)
     if reasons:
         raise CapitalError("You can't invest yet.", 403, reasons)
     if pool["status"] != "open":

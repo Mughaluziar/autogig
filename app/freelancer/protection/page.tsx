@@ -7,7 +7,7 @@ export default function FreelancerProtectionPage() {
   return (
     <>
       <SectionHero className="mb-5" eyebrow="Financial Safety Net" icon={LifeBuoy} title="Protection &" accent="Benefits"
-        description="Insurance from licensed partners, emergency help, savings, Safety Net advances, legal and cyber support in one place. Simulated with sandbox partners." />
+        description="Insurance, emergency help, savings, Safety Net advances, legal and cyber support in one place. A simulation: no providers are connected yet." />
       <ProtectionCenter basePath="/freelancer" />
     </>
   );

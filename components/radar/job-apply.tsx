@@ -147,7 +147,7 @@ export function JobApply({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
           <section className="panel space-y-4 p-5">
-            <StepHeading n={1} title="Cover letter" sub="Start from an AI draft written for this listing, then make it sound like you." />
+            <StepHeading n={1} title="Cover letter" sub="Start from an AI draft, then make it sound like you. Drafting sends the job text and your saved profile to Groq." />
             <Composer listing={listing} label="Cover letter" text={proposal.text} setText={proposal.setText}
               generate={(tone) => void proposal.generate(tone)} generating={proposal.generating}
               save={() => void proposal.save()} saving={proposal.saving}

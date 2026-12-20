@@ -19,7 +19,7 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from .. import repo, seed, disclosure
+from .. import assistant, db, repo, seed, disclosure
 from ..auth import current_user
 from ..config import get_settings
 from .. import llm
@@ -445,9 +445,15 @@ async def reply_draft(body: ReplyDraftBody, user: dict = Depends(current_user)):
     message = await repo.get("messages", user["id"], body.message_id)
     if not message:
         raise HTTPException(404, "Message not found")
+    # The provider gets the platform, subject and message text only, with identifiers removed: not the sender, and not the
+    # member's own name. Redacted before truncating, so a cut can't leave half an address behind.
+    sender = str(message.get("sender") or "")
+    private = (assistant.private_terms({"name": sender, "email": sender})
+               + assistant.private_terms(await db.find_user_by_id(user["id"]) or user))
+    subject, text = (assistant.redact_for_draft(str(message.get(k) or ""), private) for k in ("subject", "body"))
     generated = await llm.achat([
-        {"role": "system", "content": f"Draft a concise {body.tone} reply to a freelance marketplace message. Do not claim commitments or facts not present in the context. Return only the draft text."},
-        {"role": "user", "content": f"Platform: {message.get('platform')}\nSender: {message.get('sender')}\nSubject: {message.get('subject')}\nMessage: {message.get('body', '')[:2500]}"},
+        {"role": "system", "content": f"Draft a concise {body.tone} reply to a freelance marketplace message. Do not claim commitments or facts not present in the context. Bracketed placeholders such as [name] or [link] are private details removed on purpose: never repeat them. Return only the draft text."},
+        {"role": "user", "content": f"Platform: {message.get('platform')}\nSubject: {subject}\nMessage: {text[:2500]}"},
     ], max_tokens=500)
     reply = generated or "Thanks for your message. I’ve reviewed the details and will follow up with a clear response shortly."
     reply = reply.strip()

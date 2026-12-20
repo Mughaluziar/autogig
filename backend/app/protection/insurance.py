@@ -814,13 +814,26 @@ async def premium_reminders(on: date | None = None) -> dict:
 # --------------------------------------------------------------------------------------------------------- views
 async def member_records(user_id: str) -> dict:
     enrs = await enrollments.find({"user_id": user_id}, limit=200)
+    mine = fieldcrypt.open_rows(await claims.find({"user_id": user_id}, limit=200), "description")
+    for claim in mine:
+        claim["files"] = [{k: d.get(k) for k in ("id", "label", "mime", "size")} for d in await claim_documents(claim["id"])
+                          if d["user_id"] == user_id] if claim.get("documents") else []
     return {
         "quotes": [q for q in await quotes.find({"user_id": user_id}, limit=100)],
         "enrollments": [{**e, "coverage_state": coverage_state(e)} for e in enrs],
-        "claims": fieldcrypt.open_rows(await claims.find({"user_id": user_id}, limit=200), "description"),
+        "claims": mine,
         "documents": await documents.find({"user_id": user_id}, limit=200),
         "premiums": await premiums.find({"user_id": user_id}, limit=500),
     }
+
+
+async def download_claim_file(user_id: str, doc_id: str) -> tuple[str, str, bytes]:
+    """A file the member attached to their own claim: (name, type, bytes). Anyone else's reads as not found."""
+    from .store import assistance_documents
+    doc = await assistance_documents.get(doc_id, user_id=user_id)
+    if doc is None or not doc.get("claim_id"):
+        raise InsuranceError("Document not found.", 404)
+    return f"claim-document-{doc['id'][:8]}.{doc['ext']}", doc["mime"], fieldcrypt.open_bytes(doc.get("data"))
 
 
 async def download(user_id: str, doc_id: str) -> tuple[str, bytes]:

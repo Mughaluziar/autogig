@@ -202,7 +202,7 @@ export const subscriptionPlans = [
     name: "Basic",
     price: PLAN_PRICE.free,
     audience: "Try the platform",
-    features: ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"],
+    features: ["10 job bids included", "2 platform profile slots", "Job Radar and Gig Radar", "Invoices with shareable pay links"],
     highlight: false,
   },
   {
@@ -210,7 +210,7 @@ export const subscriptionPlans = [
     name: "Plus",
     price: PLAN_PRICE.plus,
     audience: "Freelancers getting started",
-    features: ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"],
+    features: ["50 job bids a month", "5 platform profiles", "AI Gig Builder"],
     highlight: false,
   },
   {
@@ -218,7 +218,7 @@ export const subscriptionPlans = [
     name: "Pro",
     price: PLAN_PRICE.pro,
     audience: "Serious freelancers & agencies",
-    features: ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"],
+    features: ["Unlimited job bids", "Unlimited platform profiles", "Everything in Plus"],
     highlight: true,
   },
 ];

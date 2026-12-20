@@ -9,7 +9,7 @@ POST /consents {kind, version}          DELETE /consents/{kind}           PUT /p
 Insurance   GET /insurance/products?category=   POST /insurance/quotes   POST /insurance/enrollments
             GET /insurance/records   POST /insurance/enrollments/{id}/refresh|cancel|premiums   POST /insurance/claims
             POST /insurance/claims/{id}/documents (claims also take `documents` at filing; stored encrypted)
-            GET /insurance/documents/{id}        GET /sponsored          POST /sponsored/{id}/opt-in
+            GET /insurance/documents/{id}        GET /insurance/claim-files/{id}        GET /sponsored          POST /sponsored/{id}/opt-in
 Advances    GET /advances   POST /advances/quote   POST /advances   POST /advances/{id}/withdraw|accept|decline
             POST /advances/agreements/{id}/repay|extend
 Assistance  GET /assistance   POST /assistance   POST /assistance/{id}/documents   POST /assistance/{id}/withdraw
@@ -418,6 +418,15 @@ async def claim(body: ClaimBody, user: dict = Depends(current_user)):
 async def claim_document(claim_id: str, request: Request, user: dict = Depends(current_user)):
     label, data = await _read_file(request, assistance.MAX_DOC_BYTES)
     return await call(insurance.add_claim_document(user, claim_id[:64], label, data))
+
+
+@router.get("/insurance/claim-files/{doc_id}")
+async def claim_file(doc_id: str, user: dict = Depends(current_user)):
+    try:
+        name, mime, data = await insurance.download_claim_file(user["id"], doc_id[:64])
+    except InsuranceError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+    return _download(data, mime, name)
 
 
 @router.get("/insurance/documents/{doc_id}")

@@ -6,7 +6,8 @@ is overdue (up to OVERDUE_WINDOW_DAYS late, so turning this on doesn't flood any
 Each reminder is recorded in `pay_link_reminders` (unique per link, milestone and kind), so the job can run any number
 of times and on several workers.
 
-Reminders go to the owner, in the app. AutoGig doesn't email the client on its own: a pay link doesn't store the
+Reminders go to the owner: in the app, and by email to the account's own (verified) address when an email provider is
+configured (app/email.py; otherwise nothing is sent). AutoGig doesn't email the client on its own: a pay link doesn't store the
 client's address (the owner types it each time they send the invoice), and the client never agreed to reminders from
 AutoGig. The owner's reminder links back to the invoice so they can resend it from there.
 
@@ -16,6 +17,7 @@ import logging
 from datetime import date, timedelta
 
 from . import db, records, repo
+from . import email as mail
 from .payments import store as pay_store
 from .records import Unique
 
@@ -60,7 +62,7 @@ def due_reminders(link: dict, today: date) -> list[dict]:
         due = _day(m.get("due")) or _day(link.get("due"))
         if due is None:
             continue
-        if due - timedelta(days=DUE_SOON_DAYS) <= today < due:
+        if due - timedelta(days=DUE_SOON_DAYS) <= today <= due:
             out.append({"milestone": m, "kind": "due_soon", "due": due})
         elif due < today <= due + timedelta(days=OVERDUE_WINDOW_DAYS):
             out.append({"milestone": m, "kind": "overdue", "due": due})
@@ -73,12 +75,24 @@ def _text(link: dict, m: dict, kind: str, due: date, today: date) -> tuple[str, 
     what = f"{number} · {m.get('title') or 'Payment'} ({_money(int(m.get('amount_cents') or 0))})"
     if kind == "due_soon":
         days = (due - today).days
-        return (f"Payment due in {days} day{'s' if days != 1 else ''}",
+        return ("Payment due today" if days == 0 else f"Payment due in {days} day{'s' if days != 1 else ''}",
                 f"{what}{client} is due on {due:%b} {due.day}. Resend the invoice from Invoices if the client needs a "
                 "reminder.")
     late = (today - due).days
     return ("Payment overdue", f"{what}{client} was due on {due:%b} {due.day} and is {late} day{'s' if late != 1 else ''} "
             "late. Resend the invoice or contact the client from Invoices.")
+
+
+async def _email_owner(user_id: str, title: str, body: str) -> None:
+    """The same reminder, to the account owner's own address only. Never to the client."""
+    if not mail.enabled():
+        return
+    try:
+        account = await db.find_user_by_id(user_id)
+        if account and db.is_email_verified(account):
+            await mail.send_email(account["email"], *mail.pay_link_reminder_email(account.get("name", ""), title, body))
+    except Exception as exc:  # the in-app reminder is already there
+        log.warning("pay-link reminder email failed (%s)", type(exc).__name__)
 
 
 _indexed = False
@@ -106,6 +120,7 @@ async def run_payment_reminders(today: date | None = None) -> dict:
                 await repo.notify(link["user_id"], title, body, "warning" if r["kind"] == "overdue" else "info")
             except Exception as exc:  # pragma: no cover - the reminder is recorded; a lost notice isn't retried
                 log.warning("pay-link reminder notice failed (%s)", type(exc).__name__)
+            await _email_owner(link["user_id"], title, body)
             counts["dueSoon" if r["kind"] == "due_soon" else "overdue"] += 1
     return counts
 

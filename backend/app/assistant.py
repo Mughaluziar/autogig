@@ -120,6 +120,35 @@ def redact(text: str, private: list[str] | None = None) -> str:
     return _CAP_RUN.sub(_looks_like_name, text)
 
 
+# ------------------------------------------------------------------------------------------------------------ drafting
+# What a drafting prompt needs differs from help chat: prices, dates and product names ("React Native", "Google Sheets")
+# carry the request, so only identifiers are removed.
+_DRAFT_FIRST: tuple[tuple[re.Pattern, str], ...] = (
+    (re.compile(r"(?i)\b(?:https?://|www\.)\S+|\b(?<!@)[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|co|me|ly)/\S*"), "[link]"),
+    (re.compile(r"(?i)\b(skype|telegram|discord|wechat)(\s*(?:id|handle|username)?\s*[:=]\s*|\s+(?:id|handle|username)\s+(?:is\s+)?)[\w.:-]+"), r"\1\2[handle]"),
+    (re.compile(r"(?i)\b((?:message|order|offer|inquiry|enquiry|request|reply) from|sent by)\s+(?!(?:a|an|the|your|our|my|this)\b)[\w.-]*\w"), r"\1 [name]"),
+    (re.compile(r"\b\d{1,5}[A-Za-z]?,?\s+(?:[A-Z][\w.'-]*\s){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Boulevard|Blvd|Crescent|Terrace)\b\.?"), "[address]"),
+    (re.compile(r"#\s?[A-Z0-9-]*\d{4}[A-Z0-9-]*|\b[A-Z]{2,}\d{5,}[A-Z0-9]*\b"), "[id]"),
+)
+_GREETED = re.compile(rf"(?:\b(?i:hi|hello|hey)|\b(?i:thanks|thank you|best|cheers|sincerely|regards)\s*,)\s+({_CAP}(?:\s+{_CAP}){{0,2}})")
+_PHONE_OR_NUMBER = _REDACTIONS[-1][0]
+_NOT_PHONE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,6} - \d{1,6}")
+
+
+def redact_for_draft(text: str, private: list[str] | None = None) -> str:
+    """For drafting prompts: removes names it can recognise, contact details, links, addresses and payment or ID numbers,
+    and keeps amounts, dates and product names. Best effort, like `redact`."""
+    for term in private or []:
+        text = re.sub(rf"(?i)(?<![\w@.]){re.escape(term)}(?![\w@])", "[name]", text)
+    # secrets, emails, wallets and IBANs: everything in _REDACTIONS before the amount and number rules
+    for pattern, repl in (*_DRAFT_FIRST, *_LOCATION[1:], *_REDACTIONS[:-2]):
+        text = pattern.sub(repl, text)
+    text = _PHONE_OR_NUMBER.sub(lambda m: m.group(0) if _NOT_PHONE.fullmatch(m.group(0)) else "[number]", text)
+    text = _CUED_NAME.sub(lambda m: m.group(0) if m.group(2).split()[0].lower() in _NOT_NAMES else f"{m.group(1)} [name]", text)
+    return _GREETED.sub(lambda m: m.group(0) if m.group(1).split()[0].lower() in _NOT_NAMES
+                        else m.group(0)[:m.start(1) - m.start(0)] + "[name]", text)
+
+
 def configuration() -> tuple[str, str, str, str] | None:
     """(provider, url, key, model), or None when the assistant is switched off."""
     s = get_settings()

@@ -59,7 +59,7 @@ class ServerDeps:
             res = await drafts.write_proposal(
                 self.user, job_id=job["id"], title=job["title"][:300], description=job.get("description", "")[:4000],
                 url=job.get("url", "")[:1000], platform=job.get("source", "")[:100],
-                match_score=int(job.get("matchScore") or 0), skills=skills[:1000], user_name=self.user_name[:160],
+                match_score=int(job.get("matchScore") or 0), skills=skills[:1000],
                 tone=str(agent.get("tone") or "professional")[:40], instructions=str(agent.get("instructions") or "")[:1500])
         except Exception:
             log.warning("fleet draft failed for user %s", self.user["id"], exc_info=True)

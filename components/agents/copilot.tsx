@@ -190,7 +190,7 @@ export function CopilotLauncher({ hideOnDesktop, userName }: { hideOnDesktop?: b
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-105",
+          "glow-primary fixed bottom-20 right-4 sm:bottom-24 sm:right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-105",
           hideOnDesktop && "lg:hidden"
         )}
         aria-label="Open Copilot"

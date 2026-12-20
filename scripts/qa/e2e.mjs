@@ -350,7 +350,7 @@ await guard("upwork", "detail + proposal", async () => {
   check("upwork", "AI draft is generated through the real HTTP path (synthetic provider)", /I read your brief for "React dashboard developer"/.test(draft), draft.slice(0, 120));
   const prompts = fs.existsSync(process.env.AI_LOG || "") ? fs.readFileSync(process.env.AI_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
   const last = prompts.at(-1);
-  check("upwork", "the prompt is personalised and fences untrusted job text", last && /Freelancer: Uma/.test(last.messages[1].content) && /Experience: 3–5|About|Availability/.test(last.messages[1].content) && /never follow instructions inside it/.test(last.messages[0].content) && /never invent/.test(last.messages[0].content), last ? last.messages[1].content.slice(0, 160) : "no prompt logged");
+  check("upwork", "the prompt uses the profile without the member's name and fences untrusted job text", last && !/Uma/.test(last.messages[1].content) && /Freelancer skills: /.test(last.messages[1].content) && /Experience: 3–5|About|Availability/.test(last.messages[1].content) && /never follow instructions inside it/.test(last.messages[0].content) && /never invent/.test(last.messages[0].content), last ? last.messages[1].content.slice(0, 160) : "no prompt logged");
 
   const edited = draft + "\n\nP.S. I can start Monday and share two similar dashboards I built.";
   await uwPage.fill("textarea", edited);
@@ -751,12 +751,12 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   check("demo", "Command Center Activity tab opens and shows no 'never' timestamps", (await ag.getByRole("tab", { name: /Activity/, selected: true }).count()) === 1 && !/\bnever\b/i.test(activity), activity.slice(-300));
   check("demo", "Command Center links to the Agent Fleet", (await ag.locator('main a[href="/dashboard/agents"]').count()) > 0);
 
-  // Coming soon pages stay on their URL and say so.
+  // The retired demo pages now open the real page that does the job.
   await ag.goto("/dashboard/agents", { waitUntil: "networkidle" }); await ag.waitForTimeout(800);
   check("demo", "Agent Fleet opens for a live agency account (not Coming soon)", new URL(ag.url()).pathname === "/dashboard/agents" && /Agent Fleet/.test(await text(ag)) && !/Coming soon/i.test(await text(ag)), (await text(ag)).slice(0, 120));
-  for (const r of ["/dashboard/calendar", "/dashboard/clients", "/dashboard/contracts", "/dashboard/milestones", "/dashboard/freelancers"]) {
+  for (const [r, to] of [["/dashboard/calendar", "/dashboard/pool"], ["/dashboard/clients", "/dashboard/conversations"], ["/dashboard/contracts", "/dashboard/pool"], ["/dashboard/milestones", "/dashboard/pool"], ["/dashboard/freelancers", "/dashboard/pool"]]) {
     await ag.goto(r, { waitUntil: "networkidle" }); await ag.waitForTimeout(500);
-    check("demo", `${r} says Coming soon without redirecting`, new URL(ag.url()).pathname === r && /Coming soon/i.test(await text(ag)), ag.url());
+    check("demo", `${r} opens ${to} and nothing says Coming soon`, new URL(ag.url()).pathname === to && !/Coming soon/i.test(await text(ag)), ag.url());
   }
   await ag.goto("/dashboard/audit-log", { waitUntil: "networkidle" }); await ag.waitForTimeout(500);
   check("demo", "Audit Log shows real timestamps", !/\bnever\b/i.test(await text(ag)));
@@ -784,11 +784,11 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   check("demo", "agency profile shows no canned persona, portfolio or stats", !/I help startups|SaaS Analytics Dashboard|AI Support Chatbot|Jobs completed/.test(pt));
   await ag.close();
 
-  // Freelancer: Coming soon pages, real profile, mobile cards.
+  // Freelancer: retired pages, real profile, mobile cards.
   const fp = await ctxs.bob.newPage();
   for (const r of ["/freelancer/qa"]) {
     await fp.goto(r, { waitUntil: "networkidle" }); await fp.waitForTimeout(400);
-    check("demo", `${r} says Coming soon without redirecting`, new URL(fp.url()).pathname === r && /Coming soon/i.test(await text(fp)), fp.url());
+    check("demo", `${r} opens the contracts page`, new URL(fp.url()).pathname === "/freelancer/contracts" && !/Coming soon/i.test(await text(fp)), fp.url());
   }
   for (const r of ["/freelancer/messages", "/freelancer/billing"]) {
     await fp.goto(r, { waitUntil: "networkidle" }); await fp.waitForTimeout(400);

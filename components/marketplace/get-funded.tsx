@@ -64,7 +64,7 @@ export function GetMoneyHub({
     },
     {
       icon: Building2, title: "Business financing", amount: "Up to $250,000",
-      desc: "Lines of credit, term loans or revenue-based financing from licensed partners, sized to your verified revenue.",
+      desc: "Lines of credit, term loans or revenue-based financing (a simulation; no lender is connected), sized to your verified revenue.",
       status: "Application, subject to approval", href: `${bankingBase}/financing`, cta: "See my estimate",
     },
   ];

@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertCircle, ArrowRight, CalendarClock, Check, Crown, ExternalLink, Gauge, Infinity as InfinityIcon, Loader2, Megaphone,
+  AlertCircle, ArrowRight, CalendarClock, Check, Crown, ExternalLink, Infinity as InfinityIcon, Loader2, Megaphone,
   Receipt, Rocket, Sparkles, Users, X, Zap,
 } from "lucide-react";
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
@@ -24,9 +24,8 @@ type Monetization = { plan: string; bidCredits: number; profileCredits: number; 
 
 const UNLOCKS = [
   { icon: InfinityIcon, title: "Unlimited bids", body: "Your agents never stop for credits." },
-  { icon: Users, title: "Unlimited profiles", body: "Connect every marketplace you work on." },
-  { icon: Gauge, title: "Priority matching", body: "First in line when a great job lands." },
-  { icon: Megaphone, title: "Full outreach suite", body: "Campaigns, templates and follow-ups." },
+  { icon: Users, title: "Unlimited profiles", body: "Add every profile you work from." },
+  { icon: Megaphone, title: "Outreach drafts", body: "Templates and follow-ups you approve." },
 ];
 
 export default function PlanPage() {

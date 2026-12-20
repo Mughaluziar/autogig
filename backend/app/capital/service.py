@@ -64,12 +64,12 @@ class CapitalError(Exception):
         self.extra = extra or {}   # machine-readable additions, e.g. verification.gates.detail()
 
 
-async def require_verified(user_id: str, action: str) -> None:
+async def require_verified(user_id: str, action: str, reasons: list[str] | None = None) -> None:
     """Refuse with the structured verification requirements (verification/gates.py) when `action` isn't allowed yet."""
     from ..verification import gates
     answer = await gates.check(user_id, action)
     if not answer["ok"]:
-        raise CapitalError(answer["message"], 403, extra=gates.detail(answer))
+        raise CapitalError(answer["message"], 403, reasons, extra=gates.detail(answer))
 
 
 def to_cents(amount) -> int | None:
@@ -302,6 +302,7 @@ async def deposit(user_id: str, amount_cents: int, idem: str, source: str = "ext
     """Buy pool shares. `source="wallet"` pays from the AutoGig USD balance (checked inside the ledger's
     serialised write, so it can't overdraw); "external" is a deposit from outside, as before."""
     reasons = investor_check(await get_profile(user_id))
+    await require_verified(user_id, "invest", reasons)
     if reasons:
         raise CapitalError("You can't invest yet.", 403, reasons)
     if source not in FUNDING_SOURCES:

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Legal document versions recorded when a user accepts them (terms.py). Bump when the text changes so
     # existing users are asked again. "draft-..." means the text has not been reviewed by a lawyer.
     terms_version: str = "draft-2026-11-14"
-    privacy_version: str = "draft-2026-12-13"
+    privacy_version: str = "draft-2026-12-20"
     # New accounts must accept the Terms and Privacy Policy (versions above); existing and social-sign-in accounts
     # are asked at their next visit.
     require_terms_acceptance: bool = True
@@ -126,7 +126,7 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
 
-    # AutoBot help assistant (app/assistant.py). Off unless ASSISTANT_PROVIDER ("openai" or "gemini") and its key are set.
+    # AutoBot help assistant (app/assistant.py). Off unless ASSISTANT_PROVIDER ("openai", "gemini" or "groq") and its key are set.
     assistant_provider: str = ""
     assistant_model: str = ""
     openai_api_key: str | None = None

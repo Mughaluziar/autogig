@@ -6,7 +6,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import disclosure, llm
+from .. import assistant, disclosure, llm
 from ..store import DB, audit, get_by_id
 
 router = APIRouter(tags=["operations"])
@@ -170,8 +170,10 @@ def auto_reply(conversation_id: str, body: AutoReplyBody):
     contact = body.contact or convo.get("contact", "the client")
     channel = body.channel or convo.get("channel", "message")
     thread = (body.thread or convo.get("thread") or DB["chat_messages"])[-8:]
+    private = assistant.private_terms({"name": contact})
     transcript = "\n".join(
-        f"{'Client' if m.get('from') != 'ai' else 'You'}: {m.get('text', '')}" for m in thread
+        f"{'Client' if m.get('from') != 'ai' else 'You'}: {assistant.redact_for_draft(str(m.get('text', '')), private)}"
+        for m in thread
     )
     generated = llm.chat(
         [
@@ -182,7 +184,7 @@ def auto_reply(conversation_id: str, body: AutoReplyBody):
                 "or one clarifying question). No greetings, no sign-offs, no emojis."
             )},
             {"role": "user", "content": (
-                f"Contact: {contact} via {channel}. "
+                f"Channel: {channel}. "
                 f"Recent thread:\n{transcript or '(no messages yet)'}\n\n"
                 "Write the reply."
             )},

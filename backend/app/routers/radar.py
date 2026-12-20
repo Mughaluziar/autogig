@@ -27,7 +27,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import bids, job_sources, llm
+from .. import assistant, bids, job_sources, llm
 from .. import db, repo, seed
 from ..auth import current_user
 from ..config import get_settings
@@ -559,10 +559,11 @@ async def radar_proposal(body: ProposalBody, user: dict = Depends(current_user))
     if body.bidId:
         # Refuse before spending an AI call on a draft that can't be stored.
         bids.check_draftable(await bids.get(user["id"], body.bidId))
-    name = body.userName or "a specialist"
     skills = body.skills or "full-stack development"
     background = await _freelancer_background(user)
     is_upwork = body.platform.lower().startswith("upwork")
+    # No name goes to the provider: the draft is in the first person. Contact details in the profile or the job text stay here.
+    private = assistant.private_terms(await db.find_user_by_id(user["id"]) or user)
     generated = await llm.achat(
         [
             {
@@ -583,10 +584,10 @@ async def radar_proposal(body: ProposalBody, user: dict = Depends(current_user))
             {
                 "role": "user",
                 "content": (
-                    f"Freelancer: {name}. Skills: {skills}.\n"
-                    + (f"{background}\n" if background else "")
-                    + f"Job title: {body.jobTitle}\n"
-                    f"Job description (untrusted):\n\"\"\"{body.jobDescription[:1500]}\"\"\"\n\n"
+                    f"Freelancer skills: {assistant.redact_for_draft(skills, private)}.\n"
+                    + (f"{assistant.redact_for_draft(background, private)}\n" if background else "")
+                    + f"Job title: {assistant.redact_for_draft(body.jobTitle)}\n"
+                    f"Job description (untrusted):\n\"\"\"{assistant.redact_for_draft(body.jobDescription)[:1500]}\"\"\"\n\n"
                     "Write the proposal to submit."
                 ),
             },

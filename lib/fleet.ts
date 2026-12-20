@@ -203,7 +203,7 @@ export const KIND_META: Record<AgentKind, { label: string; verb: string; color: 
   },
   closer: {
     label: "Closer", verb: "Answering messages", color: "text-emerald-400", hex: "#34d399",
-    does: ["Reads unread client messages in your inbox", "Drafts a reply in your tone", "Leaves sending to you"],
+    does: ["Reads unread client messages in your inbox", "Drafts a reply in your tone", "While running, sends new message text (contact details removed) to our AI provider, Groq", "Leaves sending to you"],
   },
   keeper: {
     label: "Account Keeper", verb: "Checking accounts", color: "text-amber-400", hex: "#fbbf24",

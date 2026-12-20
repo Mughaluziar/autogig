@@ -1,9 +1,9 @@
 """Proposal drafts for the Writer agent (and POST /api/fleet/draft)."""
-from .. import llm, repo
+from .. import assistant, llm, repo
 
 
 async def write_proposal(user: dict, *, job_id: str, title: str, description: str, url: str, platform: str,
-                         match_score: int, skills: str, user_name: str, tone: str, instructions: str) -> dict:
+                         match_score: int, skills: str, tone: str, instructions: str) -> dict:
     """The Writer agent's proposal: Job Radar's draft plus the agent's own rules. Saved to "proposals", so Job
     Radar lists it too. Returns {proposal, proposalId, aiGenerated}."""
     rules = instructions.strip()
@@ -19,9 +19,9 @@ async def write_proposal(user: dict, *, job_id: str, title: str, description: st
         [
             {"role": "system", "content": system},
             {"role": "user", "content": (
-                f"Freelancer: {user_name or 'a specialist'}. Skills: {skills or 'not specified'}.\n"
-                f"Job title: {title}\nPlatform: {platform or 'unknown'}\n"
-                f"Job description: {description[:1500]}\n\nWrite the proposal to submit."
+                f"Freelancer skills: {assistant.redact_for_draft(skills) or 'not specified'}.\n"
+                f"Job title: {assistant.redact_for_draft(title)}\nPlatform: {platform or 'unknown'}\n"
+                f"Job description: {assistant.redact_for_draft(description)[:1500]}\n\nWrite the proposal to submit."
             )},
         ],
         max_tokens=500,

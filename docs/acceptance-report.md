@@ -112,3 +112,11 @@ Job effects (defaults, expiries, notifications) are undone only by restoring the
 
 Earlier intermittent browser failures came from checks that paused a fixed time on a busy machine; every pause now also waits
 for the page's requests. One clean run is evidence, not proof that no timing failure remains.
+
+## Presentation release addendum (2026-12-21)
+- Landing page redesigned from the client's reference; public, sign-in and dashboard pages share one dark violet theme (`docs/landing-page.md`).
+- Text sent to the AI provider now has names, emails, phone numbers, links and addresses removed; privacy policy rewritten per feature; privacy version `draft-2026-12-20` (every member must re-accept after deploy). Redaction is best effort. AutoBot stays off until the owner resolves the privacy and data-handling terms.
+- Completed: claim-file download (owner only), payment-due reminders and email (only while the reminder job runs and the owner's address is verified), verification checks on invest and raise actions, retired demo pages now open the real page that replaces them.
+- Plan feature lists trimmed to what exists. Simulated banking, insurance and capital pages remain labelled.
+- Evidence on the final working tree: backend 1398 passed, 10 skipped; browser suite 340/340; typecheck, lint, QA checks and deploy guards clean; `npm audit --omit=dev` found 0 vulnerabilities. Signed-in agency and freelancer pages (32) and public pages (20) were screenshotted at six widths and reviewed; no overflow or console errors.
+- 24/7 automation stays on hold; investor registration stays closed.

@@ -41,7 +41,7 @@ export default function PricingPage() {
             >
               {t.highlight && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <Badge className="gap-1"><Sparkles className="size-3" /> Most popular</Badge>
+                  <Badge className="gap-1"><Sparkles className="size-3" /> Full fleet</Badge>
                 </div>
               )}
               <CardHeader>
@@ -92,7 +92,7 @@ export default function PricingPage() {
               <Rocket className="size-10" />
               <h3 className="text-2xl font-bold">Find your next client this week</h3>
               <p className="max-w-md text-white/85">
-                Run your first job scan, get a proposal drafted, and send it — on the free plan.
+                Run your first job scan and get a proposal drafted on the free plan. You review it and send it yourself.
               </p>
               <Button size="lg" variant="secondary" className="mt-2" asChild>
                 <Link href="/signup">Start free</Link>

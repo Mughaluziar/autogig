@@ -23,6 +23,8 @@ ACTIONS = {
     "internal_send": {"label": "send money to other members", "requires": ("identity",), "level": 1},
     "bank_transfer": {"label": "move money to or from your bank", "requires": ("identity", "bank_account"), "level": 2},
     "investor_withdraw": {"label": "withdraw", "requires": ("identity",), "level": 1},
+    "invest": {"label": "invest", "requires": ("identity",), "level": 1},
+    "raise": {"label": "publish a raise", "requires": ("identity",), "level": 1},
 }
 
 
