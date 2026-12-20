@@ -1379,6 +1379,8 @@ async def run_jobs() -> dict:
     now = store.now()
     counts = {"quotesExpired": 0, "overdue": 0, "defaulted": 0, "claimsOpened": 0, "coversExpired": 0}
     counts.update(await reconcile())
+    from .banking import resume_pending_transfers          # banking imports this module
+    counts["bankTransfersResumed"] = await resume_pending_transfers()
     for adv in await store.find("capital_advances", {"status": "quoted", "quote_expires_at": {"$lte": now}}):
         await _update("capital_advances", adv, {"status": "expired"})
         counts["quotesExpired"] += 1

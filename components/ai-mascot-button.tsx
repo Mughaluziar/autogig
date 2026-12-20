@@ -356,7 +356,10 @@ export function AiMascotButton() {
       triggerJoy();
     } else {
       const detail = typeof res?.data.detail === "string" ? res.data.detail : "";
-      reply(
+      // With the AI switched off on the server, the suggested questions still get their built-in answers.
+      const builtIn = res?.status === 503 ? GUEST_ANSWERS[trimmed] : undefined;
+      if (builtIn) reply(builtIn);
+      else reply(
         !res ? "Network error reaching AutoBot. Please check your connection."
           : res.status === 404 ? "AutoBot chat isn't switched on yet."
           : detail || "AutoBot couldn't answer. Please try again.",

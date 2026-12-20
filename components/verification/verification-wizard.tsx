@@ -57,12 +57,19 @@ export function stepsFor(requires: VerificationRequirement[]): VerifyStep[] {
   return steps.length ? Array.from(new Set(steps)) : ["identity"];
 }
 
-export function VerificationWizard({ open, onClose, steps = ["identity"], reason, bankingHref: bankingHrefProp, initialStep, title, doneLabel = "Done" }: {
+type WizardProps = {
   open: boolean; onClose: () => void; steps?: VerifyStep[]; reason?: string; bankingHref?: string;
   /** Open straight on this step's form (e.g. the first thing a refused action needs) instead of the checklist. */
   initialStep?: VerifyStep;
   title?: string; doneLabel?: string;
-}) {
+};
+
+/** Mounted only while open, so a closed wizard asks the server for nothing. */
+export function VerificationWizard(props: WizardProps) {
+  return props.open ? <OpenWizard {...props} /> : null;
+}
+
+function OpenWizard({ open, onClose, steps = ["identity"], reason, bankingHref: bankingHrefProp, initialStep, title, doneLabel = "Done" }: WizardProps) {
   const pathname = usePathname() ?? "";
   const bankingHref = bankingHrefProp ?? bankingAccountsHref(pathname);
   const { data, loaded, refresh } = useVerification();

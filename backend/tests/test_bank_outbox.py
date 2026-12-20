@@ -151,3 +151,27 @@ def test_failed_early_payment_payout_is_credited_to_the_balance_and_cannot_be_re
     assert retry.status_code == 409 and "reversed" in retry.json()["detail"]
     run(client, outbox.dispatch_due)                                    # reconciliation changes nothing more
     assert wallet(client, "fl@example.com") == adv["principalCents"]
+
+
+def test_withdrawal_interrupted_after_the_hold_is_resumed_by_the_jobs(client, monkeypatch):
+    """The process dies after the money is held but before it is queued: the next job run finishes it, once."""
+    from datetime import timedelta
+
+    from app.capital import banking, store
+    headers, acct = member(client)
+
+    async def die(*args, **kwargs):
+        raise RuntimeError("process died")
+
+    with monkeypatch.context() as m:
+        m.setattr(outbox, "enqueue", die)
+        assert withdraw(client, headers, acct, 100_00, idem="interrupted-0001").status_code == 500
+    stuck = run(client, store.find, "bank_transfers", {"idem": "interrupted-0001"})[0]
+    assert wallet(client, "bank@example.com") == 400_00 and stuck["status"] != "completed"
+    assert run(client, banking.resume_pending_transfers) == 0                  # too recent: a request may still own it
+    later = store.now() + timedelta(minutes=10)
+    assert run(client, banking.resume_pending_transfers, later) == 1
+    assert run(client, banking.resume_pending_transfers, later) == 0
+    assert run(client, store.get, "bank_transfers", stuck["id"])["status"] == "completed"
+    assert wallet(client, "bank@example.com") == 400_00
+    assert ledger.usd(run(client, ledger.balances), "clearing:bank_payouts") == 0

@@ -435,6 +435,33 @@ async def _start_bank_transfer(record: dict, bank: dict) -> dict:
     return await store.get("bank_transfers", record["id"]) or record
 
 
+RESUME_AFTER = timedelta(minutes=5)         # younger than this, the request that made the transfer may still be on it
+
+
+async def resume_pending_transfers(at=None) -> int:
+    """Finish deposits and withdrawals whose request died before the transfer reached the outbox. Every step is keyed
+    by the transfer id, so money already held is not held again and nothing is sent twice."""
+    cutoff = (at or store.now()) - RESUME_AFTER
+    from ..providers import outbox
+    resumed = 0
+    stuck = (await store.find("bank_transfers", {"status": "pending"}, limit=200)
+             + await store.find("bank_transfers", {"status": "processing"}, limit=200))
+    for record in stuck:
+        if record["kind"] not in BANK_KINDS or store.aware(record["created_at"]) > cutoff:
+            continue
+        if await outbox.operations.find_one({"idem_key": f"bank:{record['id']}"}):
+            continue                        # queued: the outbox owns it from here
+        bank = await store.get("bank_accounts", record.get("bank_account_id") or "", user_id=record["user_id"])
+        if bank is None:
+            continue
+        try:
+            await _start_bank_transfer(record, bank)
+        except CapitalError:
+            continue                        # the balance no longer covers it: now marked failed, with nothing held
+        resumed += 1
+    return resumed
+
+
 async def on_operation(op: dict) -> None:
     """Apply a bank transfer's outbox result to the member's balance. Idempotent: every posting has a fixed key and
     every status change is checked first, so webhook repeats and the reconciliation pass change nothing twice."""

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { API_URL, apiCall, apiFetch, hasSessionHint } from "@/lib/api";
+import { API_URL, apiCall, apiFetch, shareInFlight, hasSessionHint } from "@/lib/api";
 
 /**
  * Messages between a freelancer and an agency (backend/app/routers/pool_messages.py). One thread per spec and
@@ -99,8 +99,12 @@ export function useUnreadMessages(enabled: boolean): number {
   const load = React.useCallback(async () => {
     if (!hasSessionHint()) return;
     try {
-      const res = await apiFetch("/api/pool/threads/unread");
-      if (res.ok) setCount(Number((await res.json()).unread) || 0);
+      // The navigation badge and the pool page ask together: one request answers both.
+      const unread = await shareInFlight("/api/pool/threads/unread", async () => {
+        const res = await apiFetch("/api/pool/threads/unread");
+        return res.ok ? Number((await res.json()).unread) || 0 : null;
+      });
+      if (unread !== null) setCount(unread);
     } catch { /* the badge just keeps its last value */ }
   }, []);
   React.useEffect(() => { if (on) void load(); }, [on, load]);
