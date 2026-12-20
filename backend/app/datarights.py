@@ -11,6 +11,7 @@ which rows belong to a user, whether they are exported, and what deletion does w
 
 Everything works the same on MongoDB and on the in-memory fallback used by tests. Docs: docs/data-lifecycle.md.
 """
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -416,6 +417,21 @@ async def rows(c: Coll, ctx: dict) -> list[dict]:
     return [d for k, d in items if isinstance(d, dict) and _mem_matches(k, d, c, ctx)]
 
 
+# Reads only. One query per collection in a row costs one database round trip each, which adds up to about 30 s.
+READ_CONCURRENCY = 10
+
+
+async def _read_all(colls: list[Coll], ctx: dict) -> list[tuple[Coll, list[dict]]]:
+    """The user's rows in every collection, a few queries at a time, in the order given."""
+    gate = asyncio.Semaphore(READ_CONCURRENCY)
+
+    async def one(c: Coll) -> tuple[Coll, list[dict]]:
+        async with gate:
+            return c, await rows(c, ctx)
+
+    return await asyncio.gather(*(one(c) for c in colls))
+
+
 async def _delete_rows(c: Coll, found: list[dict]) -> None:
     if not found:
         return
@@ -488,10 +504,7 @@ def _export_row(c: Coll, row: dict) -> dict:
 async def build_export(user_doc: dict) -> dict:
     ctx = _ctx(user_doc)
     records: dict[str, list] = {}
-    for c in DATA_MAP.values():
-        if not c.export:
-            continue
-        found = await rows(c, ctx)
+    for c, found in await _read_all([c for c in DATA_MAP.values() if c.export], ctx):
         if found:
             records[c.name] = [_export_row(c, d) for d in found]
     return {
@@ -545,8 +558,8 @@ async def plan_deletion(user_doc: dict) -> dict:
     scrub: dict[str, int] = {}
     keep: dict[str, int] = {}
     until = (_now() + timedelta(days=365 * get_settings().financial_retention_years)).strftime("%Y-%m-%d")
-    for c in DATA_MAP.values():
-        for row in await rows(c, ctx):
+    for c, found in await _read_all(list(DATA_MAP.values()), ctx):
+        for row in found:
             act = _action_for(c, row, ctx)
             bucket = {"delete": delete, "scrub": scrub, "keep": keep}.get(act)
             if bucket is not None:

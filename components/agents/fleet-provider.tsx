@@ -471,6 +471,7 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { toast } = useToast();
   const demo = useDemoStore();
+  const signedIn = !!useAuth().user;
   const [oldFleet, , oldReady] = useWorkspaceSlice<FleetState>("fleet", DEFAULT_FLEET);
   const hasOldSlice = demo?.state.slices?.fleet !== undefined;
   const clearMigrated = demo?.clearMigrated;
@@ -499,13 +500,17 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     if (data) accept(data);
   }, [accept]);
 
+  // Fast only where it shows: on the Agent Fleet pages or while a run is going. Elsewhere once a minute is enough to
+  // pick up scheduled runs; hidden tabs don't poll and catch up when shown.
+  const watching = /^\/(dashboard|freelancer)\/agents(\/|$)/.test(pathname) || Object.keys(live).length > 0;
   React.useEffect(() => {
+    if (!signedIn) return;
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 5000);
     const visible = () => { if (!document.hidden) void refresh(); };
+    const timer = window.setInterval(visible, watching ? 5000 : 60_000);
     document.addEventListener("visibilitychange", visible);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [refresh]);
+  }, [refresh, signedIn, watching]);
 
   // Move the browser's fleet to the server once (docs/agent-fleet-server.md "Moving the fleet from the workspace"):
   // import it, then drop `slices.fleet` from the workspace once the server has it (201) or already had one (409).

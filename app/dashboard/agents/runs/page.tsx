@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { successRate, sumMetric, type FleetRun } from "@/lib/fleet";
+import { MAX_RUNS, successRate, sumMetric, type FleetRun } from "@/lib/fleet";
 import { useFleet } from "@/components/agents/fleet-provider";
 import { SectionHero } from "@/components/shared/section-hero";
 import { SummaryBar } from "@/components/shared/summary-bar";
@@ -66,7 +66,7 @@ function Runs() {
         className="mb-5"
         eyebrow="Agent Fleet"
         title="Runs"
-        description={`Every run, step by step. The latest ${fleet.runs.length} are kept.`}
+        description={`Every run, step by step. The latest ${MAX_RUNS} are kept.`}
         actions={<Button variant="outline" onClick={exportCsv} disabled={!runs.length}><Download /> Export CSV</Button>}
       />
 

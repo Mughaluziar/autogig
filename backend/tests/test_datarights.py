@@ -1,4 +1,5 @@
 """Data export and account deletion: authorization, confirmation, what is deleted/anonymized/retained, audit."""
+import asyncio
 import json
 from datetime import date, timedelta
 
@@ -322,3 +323,24 @@ def test_the_background_job_executes_due_deletions_and_purges(client, world, mon
     assert client.post("/api/auth/login", json={"email": "bob@example.com", "password": PW}).status_code == 401
     rows = requests(client, world["ids"]["bob"], "deletion")
     assert rows[0]["status"] == "completed"
+
+
+@pytest.mark.parametrize("read", ["plan_deletion", "build_export"])
+def test_preview_and_export_read_collections_concurrently(read, monkeypatch, client):
+    """127 collections read one after another took 30 s against a remote database."""
+    active = peak = 0
+    real = datarights.rows
+
+    async def slow_rows(c, ctx):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        try:
+            await asyncio.sleep(0.001)
+            return await real(c, ctx)
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(datarights, "rows", slow_rows)
+    run(client, getattr(datarights, read), {"id": "u-perf", "email": "perf@example.test", "role": "freelancer"})
+    assert 1 < peak <= datarights.READ_CONCURRENCY

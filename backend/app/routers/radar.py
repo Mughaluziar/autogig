@@ -127,7 +127,8 @@ def _similar(job: dict, rows: list[dict], n: int = 4) -> list[dict]:
 
 
 def _tokens(s: str) -> set[str]:
-    return {t for t in re.split(r"[^a-z0-9+#.]+", (s or "").lower()) if len(t) > 1}
+    words = (t.rstrip(".") for t in re.split(r"[^a-z0-9+#.]+", (s or "").lower()))
+    return {t for t in words if len(t) > 1}
 
 
 def _match_score(skills: list[str], haystack: str) -> int:
@@ -135,10 +136,10 @@ def _match_score(skills: list[str], haystack: str) -> int:
     if not skills:
         return 70
     hay = _tokens(haystack)
-    hits = sum(1 for sk in skills if _tokens(sk) & hay)
-    pct = round(hits * 100 / max(len(skills), 1))
-    # Floor so nothing shows as 0 when it still surfaced for a search term.
-    return max(35, min(99, pct or 40))
+    # A skill counts only when all of its words are there ("react native" is not "native").
+    hits = sum(1 for sk in skills if (words := _tokens(sk)) and words <= hay)
+    # Most feeds can't be searched, so unrelated listings come back too: they score 0, never a floor.
+    return min(99, round(hits * 100 / len(skills)))
 
 
 def _scored(job: dict, skills: list[str]) -> dict:
