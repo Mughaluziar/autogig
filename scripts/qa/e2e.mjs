@@ -1238,6 +1238,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   await lp.goto("/", { waitUntil: "networkidle" }); await lp.waitForTimeout(800);
   const landing = await text(lp);
   check("credit", "the public landing page no longer promises payment ('You still get paid') or says orders are 'insured'", !/You still get paid|Insure every|insured for up to/i.test(landing) && /simulated/i.test(landing), landing.match(/You still get paid|Insure every|insured for up to/i)?.[0] ?? "");
+  check("credit", "the landing page shows the card waitlist forms and says cards are not available yet, and no longer shows the Agent Fleet list", (await lp.locator("#cards").count()) === 1 && (await lp.locator("#debit-email").count()) === 1 && (await lp.locator('[data-cta="credit-quiz-open"]').count()) === 1 && /not available yet/i.test(landing) && !/Your Agent Fleet/.test(landing) && /AI-powered workforce/.test(landing));
   const tablet = await newCtx({ width: 768, height: 1024 });
   await tablet.addCookies(await ctxs.investor.cookies());
   const tabletPage = await newPage(tablet);

@@ -220,3 +220,16 @@
   }
 }
 
+
+/* Landing page illustrations */
+@keyframes radar-sweep { to { transform: rotate(360deg); } }
+@keyframes radar-blip { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.3); } }
+@keyframes radar-drift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes radar-orbit { to { transform: rotate(360deg); } }
+.animate-radar-sweep { animation: radar-sweep 6s linear infinite; }
+.animate-radar-blip { animation: radar-blip 2.6s ease-in-out infinite; }
+.animate-radar-drift { animation: radar-drift 7s ease-in-out infinite; }
+.animate-radar-orbit { animation: radar-orbit 40s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-radar-sweep, .animate-radar-blip, .animate-radar-drift, .animate-radar-orbit { animation: none !important; }
+}
