@@ -35,6 +35,7 @@ function Canvas() {
   const [replay, setReplay] = React.useState<Replay>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [saving, setSaving] = React.useState(false);
+  const [selEdge, setSelEdge] = React.useState<string | null>(null);
   const notify = React.useCallback((m: string) => toast({ title: m }), [toast]);
 
   const names = React.useMemo(() => Object.fromEntries(fleet.agents.map((a) => [a.id, a.name])), [fleet.agents]);
@@ -66,11 +67,18 @@ function Canvas() {
     );
     return out;
   }, [fleet, live, lastRuns, replay, wf.layout, sourceNames.join("|"), routes]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => setNodes((cur) => built.map((n) => ({ ...n, selected: cur.find((c) => c.id === n.id)?.selected, position: cur.find((c) => c.id === n.id && c.dragging)?.position ?? n.position }))), [built]);
+  // Sync the canvas only when the node content really changed (built is recreated on every render).
+  const builtSig = JSON.stringify(built.map((n) => [n.id, n.position, n.data]));
+  const sigRef = React.useRef("");
+  React.useEffect(() => {
+    if (sigRef.current === builtSig) return;
+    sigRef.current = builtSig;
+    setNodes((cur) => built.map((n) => ({ ...n, selected: cur.find((c) => c.id === n.id)?.selected, position: cur.find((c) => c.id === n.id && c.dragging)?.position ?? n.position })));
+  }, [builtSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const edges = React.useMemo<Edge[]>(() => {
     const flowing = (id: string) => !!live[id] || (replay?.run.agentId === id && replay.idx < replay.run.steps.length);
-    const user: Edge[] = wf.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, animated: flowing(e.from), style: { stroke: "#a78bfa", strokeWidth: 2 }, interactionWidth: 24 }));
+    const user: Edge[] = wf.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, animated: flowing(e.from), selected: selEdge === e.id, style: { stroke: selEdge === e.id ? "#22d3ee" : "#a78bfa", strokeWidth: selEdge === e.id ? 3 : 2 }, interactionWidth: 24 }));
     const derived: Edge[] = [];
     const dash = { stroke: "#22d3ee", strokeDasharray: "5 4", strokeOpacity: 0.55 };
     for (const a of fleet.agents) {
@@ -80,7 +88,7 @@ function Canvas() {
     }
     derived.push({ id: "d:inbox", source: "inbox", target: fleet.agents.find((a) => a.kind === "closer")?.id ?? "", style: dash, selectable: false, deletable: false });
     return [...user, ...derived.filter((d) => d.target && d.source)];
-  }, [wf.edges, fleet.agents, live, replay]);
+  }, [wf.edges, fleet.agents, live, replay, selEdge]);
 
   const reason = (from: string, to: string) => connectionProblem(fleet.agents, from, to, wf.edges);
   const onConnect = (c: Connection) => {
@@ -94,12 +102,19 @@ function Canvas() {
     setSaving(false);
     notify(r.ok ? "Workflow saved." : r.message ?? "Save failed.");
   };
-  const onKey = (e: React.KeyboardEvent) => {
+  const onKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
     if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || !(e.metaKey || e.ctrlKey)) return;
     if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? wf.redo() : wf.undo(); }
     else if (e.key.toLowerCase() === "s") { e.preventDefault(); void save(); }
   };
+  const keyRef = React.useRef(onKey);
+  keyRef.current = onKey;
+  React.useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e);
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+  }, []);
 
   const agent = fleet.agents.find((a) => a.id === selected);
   const step: RunStep | undefined = replay ? replay.run.steps[Math.min(replay.idx, replay.run.steps.length - 1)] : undefined;
@@ -107,7 +122,7 @@ function Canvas() {
   const kinds = Object.keys(KIND_META) as AgentKind[];
 
   return (
-    <div onKeyDown={onKey} className={cn("flex flex-col overflow-hidden rounded-2xl border border-border bg-background", full ? "fixed inset-0 z-50 rounded-none" : "h-[calc(100dvh-13rem)] min-h-[480px]")}>
+    <div className={cn("flex flex-col overflow-hidden rounded-2xl border border-border bg-background", full ? "fixed inset-0 z-50 rounded-none" : "h-[calc(100dvh-13rem)] min-h-[480px]")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card/80 p-2">
         <label className="sr-only" htmlFor="wf-add-kind">Agent kind to add</label>
         <Select id="wf-add-kind" value={kind} onChange={(e) => setKind(e.target.value as AgentKind)} className="h-8 w-36 text-xs">{kinds.map((k) => <option key={k} value={k}>{KIND_META[k].label}</option>)}</Select>
@@ -132,9 +147,9 @@ function Canvas() {
             onConnect={onConnect}
             onConnectEnd={(_, st) => { if (st.toNode && !st.isValid && st.fromNode) notify(reason(st.fromNode.id, st.toNode.id) ?? "That connection is not allowed."); }}
             onBeforeDelete={async ({ edges: es }) => ({ nodes: [], edges: es.filter((e) => !e.id.startsWith("d:")) })}
-            onEdgesDelete={(es) => wf.setEdges(wf.edges.filter((e) => !es.some((x) => x.id === e.id)))}
+            onEdgesDelete={(es) => { setSelEdge(null); wf.setEdges(wf.edges.filter((e) => !es.some((x) => x.id === e.id))); }}
             onNodeDragStop={(_, __, all) => wf.setPositions(Object.fromEntries(all.map((n) => [n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }])))}
-            onNodeClick={(_, n) => setSelected(n.id)} onPaneClick={() => setSelected(null)}
+            onNodeClick={(_, n) => { setSelected(n.id); setSelEdge(null); }} onEdgeClick={(_, e) => { if (!e.id.startsWith("d:")) setSelEdge(e.id); }} onPaneClick={() => { setSelected(null); setSelEdge(null); }}
             proOptions={{ hideAttribution: true }} aria-label="Agent workflow map"
           >
             <Background gap={22} />

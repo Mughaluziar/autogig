@@ -65,7 +65,7 @@ export function PseudoNode({ data, selected }: NodeProps) {
       <div className="flex items-center gap-2"><Icon className="size-4 text-cyan-400" /><p className="text-sm font-semibold">{title}</p></div>
       {d.lines.map((l) => <p key={l} className="mt-1 text-xs text-muted-foreground">{l}</p>)}
       {d.href && <Link href={d.href} className="nodrag mt-2 inline-block rounded text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{d.hrefLabel ?? "Open"}</Link>}
-      {d.id === "sources" && <Handle type="source" position={Position.Right} className={handle} aria-label="Output of Sources" />}
+      {(d.id === "sources" || d.id === "inbox") && <Handle type="source" position={Position.Right} className={handle} aria-label={`Output of ${title}`} />}
     </div>
   );
 }
