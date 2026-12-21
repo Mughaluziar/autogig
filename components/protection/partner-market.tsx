@@ -115,7 +115,10 @@ function Eligibility({ p }: { p: PartnerProduct }) {
   return <>{parts.length ? <ul className="space-y-1">{parts.map((x) => <li key={x}>{x}</li>)}</ul> : "No conditions listed"}</>;
 }
 
-function DetailDialog({ p, onClose, onApply }: { p: PartnerProduct; onClose: () => void; onApply: () => void }) {
+function DetailDialog({ p: listed, onClose, onApply }: { p: PartnerProduct; onClose: () => void; onApply: () => void }) {
+  // Opening the detail loads the product from the API, which is also what records one view per customer per day.
+  const fetched = useGet<PartnerProduct>(`${PARTNER}/products/${listed.id}`);
+  const p = fetched.data ?? listed;
   const chk = p.eligibilityCheck;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
