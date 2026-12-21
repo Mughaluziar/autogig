@@ -23,7 +23,7 @@ export function InsuranceEntitlements({ current }: { current?: string }) {
   if (!res.loaded) return wrap(<p role="status" className="text-sm text-muted-foreground">Loading…</p>);
   if (!res.data) return wrap(<p className="text-sm text-muted-foreground">{res.status === 401 || res.status === 0 ? "Sign in to see which insurance products each plan can access." : "Insurance by plan isn't available yet."}</p>);
   const byPlan = new Map(res.data.plans.map((p) => [p.plan, p]));
-  const cell = (v: React.ReactNode) => <td className="p-3 text-sm">{v}</td>;
+  const cell = (id: string, v: React.ReactNode) => <td key={id} className="p-3 text-sm">{v}</td>;
   const limitNames = [...new Set(res.data.plans.flatMap((p) => Object.keys(p.coverageLimits ?? {})))];
   const cats = [...new Set(res.data.plans.flatMap((p) => p.categories ?? p.eligibleCategories ?? []))];
   const none = <span className="text-muted-foreground">Not configured yet</span>;
@@ -33,13 +33,13 @@ export function InsuranceEntitlements({ current }: { current?: string }) {
         <thead><tr className="text-xs text-muted-foreground"><th className="p-3" />{PLANS.map(([id, name]) => <th key={id} className="p-3 font-semibold text-foreground">{name}{current === id && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">Current</span>}</th>)}</tr></thead>
         <tbody>
           <tr className="border-t"><th scope="row" className="p-3 text-sm font-medium">Partner insurance applications</th>
-            {PLANS.map(([id]) => cell(byPlan.get(id)?.enabled ? <Check className="size-4 text-emerald-500" aria-label="Included" /> : byPlan.get(id) ? <Minus className="size-4 text-muted-foreground" aria-label="Not included" /> : none))}</tr>
+            {PLANS.map(([id]) => cell(id, byPlan.get(id)?.enabled ? <Check className="size-4 text-emerald-500" aria-label="Included" /> : byPlan.get(id) ? <Minus className="size-4 text-muted-foreground" aria-label="Not included" /> : none))}</tr>
           {cats.map((c) => <tr key={c} className="border-t"><th scope="row" className="p-3 text-sm font-medium">{categoryName(c)}</th>
-            {PLANS.map(([id]) => cell((byPlan.get(id)?.categories ?? byPlan.get(id)?.eligibleCategories ?? []).includes(c) && byPlan.get(id)?.enabled ? <Check className="size-4 text-emerald-500" aria-label="Eligible" /> : <Minus className="size-4 text-muted-foreground" aria-label="Not eligible" />))}</tr>)}
+            {PLANS.map(([id]) => cell(id, (byPlan.get(id)?.categories ?? byPlan.get(id)?.eligibleCategories ?? []).includes(c) && byPlan.get(id)?.enabled ? <Check className="size-4 text-emerald-500" aria-label="Eligible" /> : <Minus className="size-4 text-muted-foreground" aria-label="Not eligible" />))}</tr>)}
           <tr className="border-t"><th scope="row" className="p-3 text-sm font-medium">Optional add-on products</th>
-            {PLANS.map(([id]) => cell(byPlan.get(id)?.addonProductIds?.length ? `${byPlan.get(id)!.addonProductIds!.length} available` : none))}</tr>
+            {PLANS.map(([id]) => cell(id, byPlan.get(id)?.addonProductIds?.length ? `${byPlan.get(id)!.addonProductIds!.length} available` : none))}</tr>
           {limitNames.map((n) => <tr key={n} className="border-t"><th scope="row" className="p-3 text-sm font-medium">Limit: {n}</th>
-            {PLANS.map(([id]) => cell(byPlan.get(id)?.coverageLimits && n in byPlan.get(id)!.coverageLimits! ? cents(byPlan.get(id)!.coverageLimits![n]) : none))}</tr>)}
+            {PLANS.map(([id]) => cell(id, byPlan.get(id)?.coverageLimits && n in byPlan.get(id)!.coverageLimits! ? cents(byPlan.get(id)!.coverageLimits![n]) : none))}</tr>)}
         </tbody>
       </table>
     </div>
