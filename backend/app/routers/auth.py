@@ -269,6 +269,8 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
         raise HTTPException(422, "Client accounts are no longer offered. Choose another account type.")
     if body.role == "investor" and get_settings().environment == "production":
         raise HTTPException(422, "Investor registration is closed.")
+    if body.role == "insurer" and get_settings().protection_center_mode == "off":
+        raise HTTPException(422, "Insurance partner registration is not open yet.")
     if body.role not in SIGNUP_ROLES:
         raise HTTPException(422, "Choose a valid account type.")
     if terms.required():

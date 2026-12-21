@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ..config import get_settings
+
 from ..auth import current_user, require_roles
 from ..compliance.permissions import require
 from ..insurer import service, store
@@ -16,8 +18,14 @@ from ..records import Conflict
 from .protection import DocumentBody, _download, _read_file, gate, out
 from ..protection.assistance import MAX_DOC_BYTES
 
-provider_router = APIRouter(prefix="/insurer", tags=["insurer"])
-admin_router = APIRouter(prefix="/insurer/admin", tags=["insurer-admin"])
+def center_on() -> None:
+    """The partner portal and its staff review do not exist while the Protection Center is off."""
+    if get_settings().protection_center_mode == "off":
+        raise HTTPException(404, "Not Found")
+
+
+provider_router = APIRouter(prefix="/insurer", tags=["insurer"], dependencies=[Depends(center_on)])
+admin_router = APIRouter(prefix="/insurer/admin", tags=["insurer-admin"], dependencies=[Depends(center_on)])
 customer_router = APIRouter(prefix="/protection/partners", tags=["insurer-customer"], dependencies=[Depends(gate)])
 VIEW, MANAGE = require("protection.view"), require("protection.manage")
 CUSTOMER = require_roles("admin", "freelancer")

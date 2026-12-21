@@ -208,3 +208,14 @@ def test_no_purchase_or_premium_path_exists():
         if path.startswith(("/api/insurer", "/api/protection/partners")):
             assert not any(w in path.lower() for w in banned), path
     assert not hasattr(store, "premiums") and not hasattr(store, "policies")
+
+
+def test_center_off_closes_partner_signup_portal_and_review(client, owner, monkeypatch):
+    h = insurer(client)
+    admin = staff_h(client, owner)
+    monkeypatch.setattr(get_settings(), "protection_center", "off")
+    assert client.get("/api/insurer/me", headers=h).status_code == 404
+    assert client.get("/api/insurer/products", headers=h).status_code == 404
+    assert client.get("/api/insurer/admin/providers", headers=admin).status_code == 404
+    r = client.post("/api/auth/signup", json={"name": "P", "email": "new-ins@example.com", "password": "Passw0rd!long", "role": "insurer"})
+    assert r.status_code == 422 and "not open yet" in r.text
