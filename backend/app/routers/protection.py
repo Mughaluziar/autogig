@@ -67,7 +67,7 @@ ERRORS = (InsuranceError, FundingError, AssistanceError, SavingsError, LegalErro
 DENIED = "The Protection & Benefits Center isn't open to your account yet."
 PRESERVE = {"rules", "pocketsCents", "benefits", "tiers", "kinds", "sources", "funds", "fundCatalog", "perYear",
             "readiness", "limits", "integrity", "counts", "agreements", "excluded", "summary", "limitBasis", "context",
-            "totalsCents", "processingCents"}
+            "totalsCents", "processingCents", "coverageLimits", "byStatus", "answers"}
 
 
 def gate(request: Request, user: dict = Depends(current_user)) -> dict:
@@ -76,6 +76,8 @@ def gate(request: Request, user: dict = Depends(current_user)) -> dict:
         raise HTTPException(404, "Not Found")
     if state == "denied":
         raise HTTPException(403, DENIED)
+    if user.get("role") == "insurer":
+        raise HTTPException(403, "Insurance partner accounts use the partner portal, not the member Protection Center.")
     return user
 
 
