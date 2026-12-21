@@ -30,18 +30,22 @@ export const SIMULATED_PREFIXES = [
 export const isSimulatedPath = (pathname: string) => !under(pathname, "/investor/your-data") && SIMULATED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 
-export type Area = "agency" | "freelancer" | null;
+export type Area = "agency" | "freelancer" | "insurer" | null;
 
 /** The account type a path is reserved for, or null when any signed-in role may open it. */
 export function areaFor(pathname: string): Area {
   if (under(pathname, "/freelancer")) return "freelancer";
+  if (under(pathname, "/insurer")) return "insurer";
   if (pathname === "/dashboard" || AGENCY_ONLY_PREFIXES.some((p) => under(pathname, p))) return "agency";
   return null;
 }
 
 export function canAccess(user: Pick<SessionUser, "role" | "owner">, pathname: string): boolean {
-  if (user.owner) return true;
   const area = areaFor(pathname);
+  // Insurance partners only ever open their own portal; the platform owner may open everything.
+  if (user.role === "insurer" && !user.owner) return area === "insurer";
+  if (user.owner) return true;
+  if (area === "insurer") return user.role === "insurer";
   if (area === "freelancer") return user.role === "freelancer";
   if (area === "agency") return user.role === "admin";
   return true;

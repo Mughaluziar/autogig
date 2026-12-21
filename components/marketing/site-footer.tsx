@@ -16,6 +16,7 @@ const columns = [
     links: [
       { href: "/about", label: "About" },
       { href: "/transparency", label: "Transparency" },
+      { href: "/insurance-partners", label: "Become an Insurance Partner" },
       { href: "/contact", label: "Contact" },
       { href: "/legal/terms", label: "Terms" },
       { href: "/legal/privacy", label: "Privacy" },

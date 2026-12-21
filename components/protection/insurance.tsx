@@ -17,6 +17,7 @@ import {
 } from "@/lib/protection";
 import { BusyButton, DemoTag, ErrorText, Field, Loadable, Note, OFFLINE, Panel, Row, describe, useAct, useCenter, useIntentKey } from "./common";
 import { ProductCatalog, QuoteCard, limitLabel } from "./insurance-catalog";
+import { PartnerMarketplace } from "./partner-market";
 
 export function InsuranceSection() {
   const { version } = useCenter();
@@ -24,6 +25,7 @@ export function InsuranceSection() {
   const records = useProtectionGet<InsuranceRecords>(`${BASE}/insurance/records`, version);
   return (
     <div className="space-y-5">
+      <PartnerMarketplace />
       <Loadable resource={products} what="insurance plans">
         {(data) => (
           <>

@@ -6,8 +6,8 @@ import { safeNext, withNext } from "@/lib/safe-next";
 
 // Client accounts were retired: clients pay invoices through pay links
 // without an account (app/pay/[token]).
-export type Role = "admin" | "freelancer" | "investor";
-export const ROLES: readonly Role[] = ["admin", "freelancer", "investor"];
+export type Role = "admin" | "freelancer" | "investor" | "insurer";
+export const ROLES: readonly Role[] = ["admin", "freelancer", "investor", "insurer"];
 
 export type SessionUser = {
   id: string;
@@ -69,6 +69,12 @@ const DEFAULT_USERS: Record<Role, SessionUser> = {
     name: "Investor",
     email: "me@capital.io",
     role: "investor",
+  },
+  insurer: {
+    id: "u-insurer",
+    name: "Insurance partner",
+    email: "partner@insurer.example",
+    role: "insurer",
   },
 };
 
@@ -227,7 +233,7 @@ export function useAuth() {
 }
 
 export const dashboardHomeFor = (role: Role) =>
-  role === "freelancer" ? "/freelancer" : role === "investor" ? "/investor" : "/dashboard";
+  role === "freelancer" ? "/freelancer" : role === "investor" ? "/investor" : role === "insurer" ? "/insurer" : "/dashboard";
 
 /** Where to go after signing in: email confirmation first when it's pending,
  *  then `next` (already checked with safeNext) or the role's home. */

@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { areaFor, canAccess, isSimulatedPath } from "@/lib/access";
 import { dashboardHomeFor, useAuth } from "@/lib/auth";
 
-const ACCOUNT_NAMES = { admin: "an agency", freelancer: "a freelancer", investor: "an investor" } as const;
-const AREA_NAMES = { agency: "agency", freelancer: "freelancer" } as const;
+const ACCOUNT_NAMES = { admin: "an agency", freelancer: "a freelancer", investor: "an investor", insurer: "an insurance partner" } as const;
+const AREA_NAMES = { agency: "agency", freelancer: "freelancer", insurer: "insurance partner" } as const;
 
 /**
  * Renders its children only when the signed-in account type may open this URL (lib/access.ts).

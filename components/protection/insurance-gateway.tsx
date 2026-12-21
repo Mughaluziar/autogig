@@ -56,6 +56,7 @@ function PlanCatalogue() {
   return (
     <div className="space-y-6">
       <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">{data.notice}</p>
+      <p role="note" className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">Partner insurers, applications and plan-based eligibility open when the Protection &amp; Benefits Center is switched on for your account. Until then nothing here can be bought, quoted or applied for.</p>
       {categories.map((category) => (
         <section key={category} aria-label={category}>
           <h2 className="mb-2 text-sm font-semibold">{category}</h2>
