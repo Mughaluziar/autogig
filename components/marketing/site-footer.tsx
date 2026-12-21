@@ -4,7 +4,7 @@ const columns = [
   {
     title: "Platform",
     links: [
-      { href: "/#fleet", label: "Agent Fleet" },
+      { href: "/#workforce", label: "AI workforce" },
       { href: "/#radar", label: "Job Radar and Gig Radar" },
       { href: "/#how-it-works", label: "How it works" },
       { href: "/services", label: "Toolkit" },
@@ -75,7 +75,7 @@ export function SiteFooter() {
         </div>
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-6 text-sm text-muted-foreground sm:flex-row">
           <p>&copy; {new Date().getFullYear()} AutoGig Agency. All rights reserved.</p>
-          <p>Agent Fleet · Job Radar · Gig Radar</p>
+          <p>AI workforce · Job Radar · Gig Radar</p>
         </div>
         <p className="mt-6 text-[11px] leading-relaxed text-muted-foreground">
           AutoGig does not currently provide banking, insurance, investing or real-money transfers. Product demonstrations are simulated.
