@@ -1,6 +1,9 @@
 """System (demo data) — team users, integrations catalog, personas, portfolio.
 
-Per-user notifications, audit log and settings live in routers/activity.py."""
+Per-user notifications, audit log and settings live in routers/activity.py.
+
+`jobs_router` is the exception: it is mounted in every deployment (not only with demo data) and serves
+GET /api/system/jobs, the background job status (app/scheduler.py), to platform owners only."""
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +13,14 @@ from ..auth import require_owner, require_roles
 from ..store import DB, audit, get_by_id
 
 router = APIRouter(tags=["system"])
+jobs_router = APIRouter(tags=["system"])
+
+
+@jobs_router.get("/system/jobs")
+async def background_jobs(owner: dict = Depends(require_owner)):
+    """Each background job: interval, whether it is running now, its last run's outcome and the next run."""
+    from .. import scheduler
+    return await scheduler.status()
 
 
 @router.get("/users", dependencies=[Depends(require_owner)])

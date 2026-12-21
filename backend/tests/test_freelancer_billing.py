@@ -174,7 +174,7 @@ def test_checkout_config_describes_plans_for_the_account_type(client, people):
     fl_pro = next(p for p in fl["plans"] if p["id"] == "pro")
     ag_pro = next(p for p in ag["plans"] if p["id"] == "pro")
     assert "Unlimited spec bids" in fl_pro["features"] and fl_pro["price"] == ag_pro["price"] == 19.99
-    assert "Unlimited bids & profiles" in ag_pro["features"]
+    assert "Unlimited job bids" in ag_pro["features"]
     assert [p["id"] for p in fl["packs"]] == ["bids"] and [p["id"] for p in ag["packs"]] == ["bids", "profiles"]
 
 

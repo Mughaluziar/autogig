@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Legal document versions recorded when a user accepts them (terms.py). Bump when the text changes so
     # existing users are asked again. "draft-..." means the text has not been reviewed by a lawyer.
     terms_version: str = "draft-2026-11-14"
-    privacy_version: str = "draft-2026-12-13"
+    privacy_version: str = "draft-2026-12-20"
     # New accounts must accept the Terms and Privacy Policy (versions above); existing and social-sign-in accounts
     # are asked at their next visit.
     require_terms_acceptance: bool = True
@@ -63,6 +63,14 @@ class Settings(BaseSettings):
     # Agent Fleet scheduler (app/fleet/service.py): every minute, starts the agents whose schedule is due, inside
     # each user's guardrails. Safe with several instances (an agent is claimed by compare-and-set). Off in tests.
     fleet_runner: bool = True
+    # In-process background jobs (app/scheduler.py): Radar alert scan, mailbox sync, order sync, capital jobs and token
+    # sync, each on its own interval with a MongoDB lease per job, so several API instances run each job once. Replaces
+    # the arq worker (app/queue.py), which still works where one is deployed; run one or the other. Off in tests.
+    jobs_runner: bool = True
+    # Comma-separated job names the runner skips (see GET /api/system/jobs for the names), e.g. "token_sync".
+    # Unset: production holds the jobs that would act on the whole backlog of existing data the first time they run
+    # (app/scheduler.py HELD_IN_PRODUCTION). Set it (even to "") to choose yourself.
+    jobs_disabled: str | None = None
     # Who may open the simulated money modules (Banking, Marketplace, Capital, Token): "off" = owners only,
     # "invited" = owners and accounts an owner granted access to, "all" = every signed-in user. Production
     # refuses "all" unless ALLOW_PUBLIC_SIMULATED_MODULES=true.
@@ -118,7 +126,7 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
 
-    # AutoBot help assistant (app/assistant.py). Off unless ASSISTANT_PROVIDER ("openai" or "gemini") and its key are set.
+    # AutoBot help assistant (app/assistant.py). Off unless ASSISTANT_PROVIDER ("openai", "gemini" or "groq") and its key are set.
     assistant_provider: str = ""
     assistant_model: str = ""
     openai_api_key: str | None = None
@@ -225,6 +233,15 @@ class Settings(BaseSettings):
     # HMAC key for fingerprints of identity-document and bank-account numbers, used only to spot the same document or
     # account on two accounts (the numbers themselves are never stored). Blank derives a key from SECRET_KEY.
     verification_fingerprint_key: str | None = None
+    # Stripe Identity (VERIFICATION_PROVIDER=stripe_identity, still refused until FINANCE_PROVIDERS_APPROVED=true).
+    # Blank falls back to STRIPE_SECRET_KEY. Live keys (sk_live_/rk_live_) are refused in production for this release.
+    stripe_identity_secret_key: str | None = None
+    # Where Stripe sends the member after the hosted document + selfie capture (the verification dialog's URL).
+    stripe_identity_return_url: str = ""
+    # Years to keep verification and credit documents after a decision before they are purged (audit records stay).
+    verification_retention_years: int = 5
+    # A member's bank withdrawals per UTC day, in cents (reserved atomically with the request).
+    bank_daily_withdrawal_cents: int = 25_000_00
     # Token program: pool shares as a permissioned ERC-3643 token
     # (docs/token-program.md). Off by default. Only test networks are
     # allowed until every launch-gate item is recorded AND
@@ -254,6 +271,10 @@ class Settings(BaseSettings):
     # the Stripe account, then PAYMENTS_CRYPTO_ENABLED=true.
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None
+    # Stripe Connect (docs/payments.md, "Freelancer payouts"): signing secret of the separate Connect webhook endpoint
+    # (/api/payments/stripe/connect-webhook, "Events on Connected accounts"). Without it that endpoint answers 503.
+    # Payouts through Connect also need PAYMENT_RAILS_PROVIDER=stripe_connect and FINANCE_PROVIDERS_APPROVED=true.
+    stripe_connect_webhook_secret: str | None = None
     payments_crypto_enabled: bool = False
     # Circle SANDBOX (docs/circle-sandbox.md): developer-controlled wallets and USDC on Base Sepolia only. Backend secrets:
     # never a NEXT_PUBLIC_ variable, never logged. A key that isn't a sandbox key (TEST_API_KEY:...) is refused at
@@ -379,6 +400,10 @@ class Settings(BaseSettings):
                             "ALLOW_PUBLIC_SIMULATED_MODULES=true after the owner has decided.")
         if (self.stripe_secret_key or "").strip().startswith(("sk_live_", "rk_live_")):
             problems.append("STRIPE_SECRET_KEY must remain unset or use Stripe test mode for this release.")
+        if (self.stripe_identity_secret_key or "").strip().startswith(("sk_live_", "rk_live_")):
+            problems.append("STRIPE_IDENTITY_SECRET_KEY must remain unset or use Stripe test mode for this release.")
+        if self.verification_retention_years < 1:
+            problems.append("VERIFICATION_RETENTION_YEARS must be at least 1.")
         if self.payments_crypto_enabled:
             problems.append("PAYMENTS_CRYPTO_ENABLED must remain false for this release.")
         if (self.circle_api_key or "").strip() and not (self.circle_api_key or "").strip().startswith("TEST_API_KEY:"):

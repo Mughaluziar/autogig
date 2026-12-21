@@ -19,7 +19,7 @@ import {
 const AXIS = { fontSize: 12, stroke: "hsl(var(--muted-foreground))" };
 const GRID = "hsl(var(--border))";
 const PRIMARY = "hsl(var(--primary))";
-const PIE_COLORS = ["#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4"];
+const PIE_COLORS = ["#8b5cf6", "#22d3ee", "#10b981", "#c084fc", "#f59e0b", "#ec4899"];
 
 function Box({ children, height = 280 }: { children: any; height?: number }) {
   return (

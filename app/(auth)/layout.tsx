@@ -5,7 +5,7 @@ import { RefCapture } from "./signup/ref-capture";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-screen bg-[#F5F6FA] text-foreground dark:bg-background lg:grid-cols-2">
+    <div className="dark grid min-h-screen bg-background text-foreground [color-scheme:dark] lg:grid-cols-2">
       <RefCapture />
 
       {/* Left form column */}

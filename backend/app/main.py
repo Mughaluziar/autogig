@@ -175,11 +175,16 @@ async def startup() -> None:
     if settings.fleet_runner and settings.environment != "test":
         from .fleet import service as fleet_service
         app.state.fleet = asyncio.create_task(fleet_service.scheduler_loop())
+    if settings.jobs_runner and settings.environment != "test":
+        # Radar alerts, mailbox and order sync, capital and token jobs (docs/background-jobs.md). The credit, fleet
+        # and deletion loops above stay separate: none of them is registered here, so nothing runs twice.
+        from . import scheduler
+        app.state.jobs = asyncio.create_task(scheduler.run_forever())
 
 
 @app.on_event("shutdown")
 async def shutdown() -> None:
-    tasks = [task for name in ("housekeeping", "credit_jobs", "fleet")
+    tasks = [task for name in ("housekeeping", "credit_jobs", "fleet", "jobs")
              if (task := getattr(app.state, name, None)) is not None]
     for task in tasks:
         task.cancel()
@@ -255,6 +260,8 @@ app.include_router(protection_routes.router, prefix=settings.api_prefix, depende
 app.include_router(protection_routes.admin_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(protection_routes.tools_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(protection_routes.journey_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
+app.include_router(protection_routes.catalogue_router, prefix=settings.api_prefix,
+                   dependencies=[Depends(require_roles("admin", "freelancer"))])
 app.include_router(circle_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])
@@ -294,6 +301,8 @@ app.include_router(accounts_router.router, prefix=settings.api_prefix,
                    dependencies=[Depends(require_roles("admin", "freelancer"))])
 app.include_router(fleet_router.admin_router, prefix=settings.api_prefix,
                    dependencies=[Depends(require_roles("admin", "freelancer"))])
+# Background job status: platform owners only (the route checks).
+app.include_router(system.jobs_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 
 # Demo-data features (agents, arbitrage, QA, contracts, portals…) read one
 # shared in-memory store, so they're only served when SEED_DEMO_DATA=true —

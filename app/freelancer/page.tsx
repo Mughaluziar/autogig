@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, User, TrendingUp, Zap } from "lucide-react";
-import { HERO_PRIMARY, HERO_SECONDARY, MissionControl, RevenueCard, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
+import { Wallet, FileText, CheckCircle2, Gavel, MessagesSquare, Briefcase, Radar, Workflow } from "lucide-react";
+import { HERO_SECONDARY, MissionControl, RevenueCard, WorkPanel, type QueueItem } from "@/components/dashboard/mission-control";
 import { Progress } from "@/components/ui/progress";
 import { NextSteps } from "@/components/dashboard/next-steps";
+import { RunAutomation } from "@/components/dashboard/run-automation";
 import { useAuth } from "@/lib/auth";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,18 +51,19 @@ export default function FreelancerDashboard() {
       greeting={greeting}
       name={firstName}
       subtitle={`${freelancerContracts.length} active contract${freelancerContracts.length === 1 ? "" : "s"} · ${live.length} bid${live.length === 1 ? "" : "s"} waiting for a decision`}
-      actions={<><Button asChild className={HERO_PRIMARY}><Link href="/freelancer/specs"><Zap className="size-5" /> Browse open specs</Link></Button><Button asChild variant="outline" className={HERO_SECONDARY}><Link href="/freelancer/contracts"><Briefcase className="size-5" /> My contracts</Link></Button></>}
+      actions={<><RunAutomation base="/freelancer" /><Button asChild variant="outline" className={HERO_SECONDARY}><Link href="/freelancer/contracts?tab=specs"><Gavel className="size-5" /> Find work in the pool</Link></Button></>}
       pulse={[
         { label: "Earned this month", value: formatCurrency(monthEarnings), icon: Wallet, href: "/freelancer/earnings" },
         { label: "Active contracts", value: String(freelancerContracts.length), icon: FileText, href: "/freelancer/contracts" },
-        { label: "Open specs", value: String(freelancerOpenSpecs.length), icon: Gavel, href: "/freelancer/specs" },
-        { label: "Bids waiting", value: String(live.length), icon: CheckCircle2, href: "/freelancer/bids" },
+        { label: "Open specs", value: String(freelancerOpenSpecs.length), icon: Gavel, href: "/freelancer/contracts?tab=specs" },
+        { label: "Bids waiting", value: String(live.length), icon: CheckCircle2, href: "/freelancer/contracts?tab=bids" },
       ]}
       quick={[
-        { label: "Open specs", sub: "", href: "/freelancer/specs", icon: Gavel, tone: "" },
-        { label: "My bids", sub: "", href: "/freelancer/bids", icon: TrendingUp, tone: "" },
+        { label: "Agent Fleet", sub: "", href: "/freelancer/agents", icon: Workflow, tone: "" },
+        { label: "Job Radar", sub: "", href: "/freelancer/job-radar", icon: Radar, tone: "" },
+        { label: "Gig Radar", sub: "", href: "/freelancer/gig-radar", icon: Briefcase, tone: "" },
+        { label: "Contracts", sub: "", href: "/freelancer/contracts", icon: FileText, tone: "" },
         { label: "Messages", sub: "", href: "/freelancer/messages", icon: MessagesSquare, tone: "" },
-        { label: "My profile", sub: "", href: "/freelancer/profile", icon: User, tone: "" },
       ]}
       chart={<RevenueCard title="Earnings" showMargin={false} data={freelancerEarnings.map((e: any) => ({ month: e.month, revenue: e.amount }))} empty="No earnings yet. Approved milestones from your agencies appear here." href="/freelancer/earnings" cta="Open Earnings" />}
       queue={queue}
@@ -73,7 +75,7 @@ export default function FreelancerDashboard() {
         { id: "specs", label: "Specs", icon: Gavel, badge: freelancerOpenSpecs.length || undefined, content: <Card><CardContent className="p-0">
           {freelancerOpenSpecs.length === 0 && !loading && <p className="p-6 text-center text-sm text-muted-foreground">No open specs right now. New ones from agencies appear here.</p>}
           {freelancerOpenSpecs.slice(0, 6).map((s: any) => (
-            <Link key={s.id} href="/freelancer/specs" className="flex items-center justify-between gap-3 border-b px-3 py-2.5 text-sm last:border-0 hover:bg-accent/40">
+            <Link key={s.id} href="/freelancer/contracts?tab=specs" className="flex items-center justify-between gap-3 border-b px-3 py-2.5 text-sm last:border-0 hover:bg-accent/40">
               <span className="min-w-0"><span className="block truncate font-medium">{s.title}</span><span className="block truncate text-xs text-muted-foreground">{(s.stack ?? []).join(", ")} · {s.estHours} h · due {s.deadline}</span></span>
               <Badge variant="outline">{s.bidsIn} bids</Badge>
             </Link>))}

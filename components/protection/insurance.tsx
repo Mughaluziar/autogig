@@ -1,19 +1,21 @@
 "use client";
 import * as React from "react";
+import { Download, Paperclip, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { apiUrl } from "@/lib/api";
+import { apiCall, apiUrl } from "@/lib/api";
 import { usd } from "@/lib/capital";
+import { fileToBase64 } from "@/lib/credit";
 import {
-  AGE_BANDS, BASE, CLAIM_DECISION, CLAIM_KINDS, CLAIM_STATUS, OCCUPATIONS, PENDING_LABEL, WORK_SETTINGS, currentMonth, day,
-  documentUrl, parseCents, today, useProtectionGet,
+  AGE_BANDS, BASE, CLAIM_DECISION, CLAIM_KINDS, CLAIM_STATUS, DOC_ACCEPT, DOC_TYPES, MAX_CLAIM_DOCS, MAX_DOC_BYTES, OCCUPATIONS,
+  PENDING_LABEL, WORK_SETTINGS, claimFileUrl, claimOpenForDocuments, currentMonth, day, documentUrl, fileSize, parseCents, today, useProtectionGet,
   type Claim, type CoverageState, type Enrollment, type InsuranceRecords, type Profile, type ProductsResponse,
 } from "@/lib/protection";
-import { BusyButton, DemoTag, ErrorText, Field, Loadable, Note, Panel, Row, useAct, useCenter, useIntentKey } from "./common";
+import { BusyButton, DemoTag, ErrorText, Field, Loadable, Note, OFFLINE, Panel, Row, describe, useAct, useCenter, useIntentKey } from "./common";
 import { ProductCatalog, QuoteCard, limitLabel } from "./insurance-catalog";
 
 export function InsuranceSection() {
@@ -37,7 +39,7 @@ export function InsuranceSection() {
         {(data) => <PlansPanel records={data} />}
       </Loadable>
       {products.data && (
-        <Panel title="Compare plans" description="From licensed partners. AutoGig is not an insurer: the insurer quotes, issues the policy and decides claims.">
+        <Panel title="Compare plans" description="Simulated plans. AutoGig is not an insurer and no insurer is connected yet.">
           <ProductCatalog data={products.data} idPrefix="ins" />
         </Panel>
       )}
@@ -273,22 +275,43 @@ function ClaimsPanel({ records }: { records: InsuranceRecords }) {
   );
 }
 
+/** Claims take the same supporting files as assistance requests: PDF, PNG or JPEG, up to 2 MB each, at most five per claim. */
+const fileProblem = (f: File) => (f.size === 0 || f.size > MAX_DOC_BYTES || !DOC_TYPES.includes(f.type)
+  ? `${f.name}: use a PDF, PNG or JPEG up to ${MAX_DOC_BYTES / (1024 * 1024)} MB.` : "");
+const asDocument = async (f: File) => ({ label: f.name.slice(0, 80), contentBase64: await fileToBase64(f) });
+
 function ClaimForm({ enrollments }: { enrollments: Enrollment[] }) {
   const { run, busy, error } = useAct();
   const [key, renew] = useIntentKey();
+  const [files, setFiles] = React.useState<File[]>([]);
+  const [reading, setReading] = React.useState(false);
+  const [readError, setReadError] = React.useState("");
+  const problems = files.map(fileProblem).filter(Boolean);
+  const filesOk = problems.length === 0 && files.length <= MAX_CLAIM_DOCS;
   const [enrollmentId, setEnrollmentId] = React.useState(enrollments[0]?.id ?? "");
   const [kind, setKind] = React.useState("injury");
   const [date, setDate] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [amount, setAmount] = React.useState("0");
   const cents = parseCents(amount, { allowZero: true });
-  const valid = !!enrollmentId && !!date && date <= today() && description.trim().length >= 20 && cents !== null;
+  const valid = !!enrollmentId && !!date && date <= today() && description.trim().length >= 20 && cents !== null && filesOk;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReadError("");
+    let documents: { label: string; contentBase64: string }[];
+    setReading(true);
+    try {
+      documents = await Promise.all(files.map(asDocument));
+    } catch {
+      setReadError("One of the files could not be read. Remove it and try again.");
+      return;
+    } finally {
+      setReading(false);
+    }
     const res = await run(`${BASE}/insurance/claims`, {
-      enrollmentId, kind, incidentDate: date, description: description.trim(), amountCents: cents, idempotencyKey: key,
+      enrollmentId, kind, incidentDate: date, description: description.trim(), amountCents: cents, idempotencyKey: key, documents,
     });
-    if (res.ok) { renew(); setDate(""); setDescription(""); setAmount("0"); }
+    if (res.ok) { renew(); setDate(""); setDescription(""); setAmount("0"); setFiles([]); }
   };
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4" aria-label="Send a claim to the insurer">
@@ -315,15 +338,43 @@ function ClaimForm({ enrollments }: { enrollments: Enrollment[] }) {
         <Textarea id="claim-desc" rows={3} maxLength={2000} value={description} aria-describedby="claim-desc-hint"
           onChange={(e) => setDescription(e.target.value)} required />
       </Field>
-      <ErrorText>{error}</ErrorText>
-      <BusyButton type="submit" busy={busy} disabled={!valid}>Send claim to the insurer</BusyButton>
+      <fieldset className="space-y-2" data-testid="claim-documents">
+        <legend className="text-sm font-medium">Supporting documents (optional)</legend>
+        <p id="claim-files-hint" className="text-xs text-muted-foreground">
+          Up to {MAX_CLAIM_DOCS} files, PDF, PNG or JPEG, {MAX_DOC_BYTES / (1024 * 1024)} MB each: receipts, photos, a police or incident report.
+          Stored encrypted; only you, the insurer and authorised reviewers can open them. This is a demo: don&apos;t upload real medical or identity documents.
+        </p>
+        <Input id="claim-files" type="file" multiple accept={DOC_ACCEPT} aria-describedby="claim-files-hint" aria-label="Choose supporting documents"
+          onChange={(e) => {
+            const chosen = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            setFiles((xs) => [...xs, ...chosen].slice(0, MAX_CLAIM_DOCS + 1));
+          }} />
+        {files.length > 0 && (
+          <ul className="divide-y rounded-lg border text-sm">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                <span className="flex min-w-0 items-center gap-1.5"><Paperclip className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{f.name}</span></span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <span className={`text-xs tabular-nums ${fileProblem(f) ? "text-destructive" : "text-muted-foreground"}`}>{fileSize(f.size)}</span>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}><Trash2 /></Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!filesOk && <ErrorText>{files.length > MAX_CLAIM_DOCS ? `At most ${MAX_CLAIM_DOCS} files per claim.` : problems.join(" ")}</ErrorText>}
+      </fieldset>
+      <ErrorText>{readError || error}</ErrorText>
+      <BusyButton type="submit" busy={busy || reading} disabled={!valid}>Send claim to the insurer</BusyButton>
     </form>
   );
 }
 
 function ClaimItem({ claim: c }: { claim: Claim }) {
+  const docs = c.documents ?? 0;
   return (
-    <li className="space-y-1 rounded-lg border p-3 text-sm">
+    <li className="space-y-1 rounded-lg border p-3 text-sm" data-testid="claim-item">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-medium">{c.productName} · {CLAIM_KINDS[c.kind] ?? c.kind}</p>
         <Badge variant={c.decision === "approved" ? "success" : c.decision === "denied" || c.decision === "not_accepted" ? "destructive" : "warning"}>
@@ -337,6 +388,63 @@ function ClaimItem({ claim: c }: { claim: Claim }) {
       {c.insurerPaidCents > 0 && <p>The insurer reports paying {usd(c.insurerPaidCents)} directly to you.</p>}
       {c.note && <p className="text-muted-foreground">Note: {c.note}</p>}
       {c.status === "unavailable" && <Note className="text-xs">The insurer couldn't be reached yet. It is sent again automatically with the same reference.</Note>}
+      {!!c.files?.length && (
+        <ul className="space-y-1 border-t pt-2" aria-label="Your claim files">
+          {c.files.map((f) => (
+            <li key={f.id} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">{f.label} <span className="text-muted-foreground">({fileSize(f.size)})</span></span>
+              <a className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs font-medium hover:bg-accent"
+                href={apiUrl(claimFileUrl(f.id))} download aria-label={`Download ${f.label}`}>
+                <Download className="size-3.5" aria-hidden /> Download
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+        <span className="flex items-center gap-1.5 text-muted-foreground"><Paperclip className="size-3.5" aria-hidden />
+          {docs === 0 ? "No documents attached" : `${docs} document${docs === 1 ? "" : "s"} attached`}</span>
+        {claimOpenForDocuments(c) && docs < MAX_CLAIM_DOCS && <AddClaimDocument claimId={c.id} />}
+      </div>
     </li>
+  );
+}
+
+/** Add one supporting file to a claim the insurer hasn't decided yet. */
+function AddClaimDocument({ claimId }: { claimId: string }) {
+  const { refreshAll } = useCenter();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [added, setAdded] = React.useState("");
+  const inputId = React.useId();
+  const add = async (file: File) => {
+    setError(""); setAdded("");
+    const problem = fileProblem(file);
+    if (problem) return setError(problem);
+    setBusy(true);
+    try {
+      const res = await apiCall(`${BASE}/insurance/claims/${encodeURIComponent(claimId)}/documents`, await asDocument(file));
+      if (!res) setError(OFFLINE);
+      else if (res.status >= 400) setError(describe(res.data, res.status));
+      else { setAdded(`${file.name} added.`); refreshAll(); }
+    } catch {
+      setError(`${file.name}: the file could not be read.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-1">
+      <input id={inputId} type="file" accept={DOC_ACCEPT} className="peer sr-only" disabled={busy} onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void add(file);
+      }} />
+      <label htmlFor={inputId} className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${busy ? "pointer-events-none opacity-60" : ""}`}>
+        <Paperclip className="size-3.5" aria-hidden /> {busy ? "Adding…" : "Add document"}
+      </label>
+      <ErrorText>{error}</ErrorText>
+      {added && <p role="status" className="text-xs text-success">{added}</p>}
+    </div>
   );
 }

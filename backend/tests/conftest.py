@@ -31,6 +31,7 @@ os.environ.update({
     "NANGO_SECRET_KEY": "",
     "STRIPE_SECRET_KEY": "",
     "STRIPE_WEBHOOK_SECRET": "",
+    "STRIPE_CONNECT_WEBHOOK_SECRET": "",
     "PAYMENTS_CRYPTO_ENABLED": "false",
     # Most tests sign up and use the session straight away; the email
     # verification tests switch it on.

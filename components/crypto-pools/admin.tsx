@@ -19,7 +19,8 @@ import {
 } from "@/lib/crypto-pools";
 import { errorText } from "@/lib/marketplace";
 import { cn, formatDate } from "@/lib/utils";
-import { Figure, PoolsFrame } from "./common";
+import { SummaryBar } from "@/components/shared/summary-bar";
+import { PoolsFrame } from "./common";
 
 /** Operators: each pool's books, capital deployed and returned, payouts declared, the withdrawal queue and holders.
  *  Large withdrawals and every payout are decided in Compliance → Approvals, by someone other than who asked. */
@@ -113,16 +114,16 @@ function PoolOps({ pool, canAct, onChanged }: { pool: AdminPool; canAct: boolean
           </Button>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Figure label="Pool value (NAV)" value={usdc(pool.navCents)} hint={`${usdc(pool.sharePriceCents).replace(" USDC", "")}/share · ${pool.investors} holders`} />
-        <Figure label="Cash" value={usdc(pool.cashCents)} hint={`${usdc(pool.liquidCents)} liquid`} />
-        <Figure label="Deployed" value={usdc(pool.deployedCents)} hint={`${pool.allocations.filter((a) => a.status === "deployed").length} open allocations`} />
-        <Figure label="Realised income" value={usdc(pool.incomeCents)} hint={`${usdc(pool.lossesCents)} losses`} />
-        <Figure label="Undistributed" value={usdc(pool.undistributedCents)} tone={pool.undistributedCents < 0 ? "bad" : undefined}
-          hint={pool.withdrawnIncomeCents > 0 ? `${usdc(pool.withdrawnIncomeCents)} of income left with withdrawals`
+      <SummaryBar items={[
+        { label: "Pool value (NAV)", value: usdc(pool.navCents), hint: `${usdc(pool.sharePriceCents).replace(" USDC", "")}/share · ${pool.investors} holders` },
+        { label: "Cash", value: usdc(pool.cashCents), hint: `${usdc(pool.liquidCents)} liquid` },
+        { label: "Deployed", value: usdc(pool.deployedCents), hint: `${pool.allocations.filter((a) => a.status === "deployed").length} open allocations` },
+        { label: "Realised income", value: usdc(pool.incomeCents), hint: `${usdc(pool.lossesCents)} losses` },
+        { label: "Undistributed", value: usdc(pool.undistributedCents), tone: pool.undistributedCents < 0 ? "destructive" : "default",
+          hint: pool.withdrawnIncomeCents > 0 ? `${usdc(pool.withdrawnIncomeCents)} of income left with withdrawals`
             : pool.withdrawnIncomeCents < 0 ? `${usdc(-pool.withdrawnIncomeCents)} of losses left with withdrawals`
-            : `${usdc(pool.distributedCents)} declared · ${usdc(pool.payableCents)} owed`} />
-      </div>
+            : `${usdc(pool.distributedCents)} declared · ${usdc(pool.payableCents)} owed` },
+      ]} />
       <div className="grid gap-5 xl:grid-cols-2">
         <Allocations pool={pool} canAct={canAct} onChanged={onChanged} />
         <Payouts pool={pool} canAct={canAct} onChanged={onChanged} />
@@ -131,14 +132,14 @@ function PoolOps({ pool, canAct, onChanged }: { pool: AdminPool; canAct: boolean
       <section className="panel p-0">
         <div className="border-b px-5 py-3"><h3 className="font-semibold">Holders</h3></div>
         {pool.holders.length === 0 ? <p className="px-5 py-6 text-sm text-muted-foreground">No holders yet.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="px-5 py-2">Investor</th><th className="px-5 py-2 text-right">Shares</th><th className="px-5 py-2 text-right">Value</th></tr></thead>
             <tbody className="divide-y">{pool.holders.map((h) => (
               <tr key={h.userId}><td className="px-5 py-2">{h.email}</td>
                 <td className="px-5 py-2 text-right tabular-nums">{h.shares.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
                 <td className="px-5 py-2 text-right tabular-nums">{usdc(h.valueCents)}</td></tr>
             ))}</tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

@@ -2,6 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useFleetRoutes } from "./fleet-routes";
 import { History, Maximize2, Minimize2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatRelative } from "@/lib/utils";
@@ -79,7 +80,10 @@ export function LiveMap({
 }) {
   const reduced = useReducedMotion();
   const router = useRouter();
+  const routes = useFleetRoutes();
   const [fit, setFit] = React.useState(false);
+  // Phones start fitted to the width (the whole map at a glance); "Actual size" scrolls sideways inside the panel.
+  React.useEffect(() => { if (window.matchMedia("(max-width: 639px)").matches) setFit(true); }, []);
   const [replay, setReplay] = React.useState<{ agentId: string; caption: string } | null>(null);
   const replayTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => { if (replayTimer.current) clearTimeout(replayTimer.current); }, []);
@@ -97,9 +101,9 @@ export function LiveMap({
   const health = (a: FleetAgent) => agentHealth(fleet, a, working.has(a.id));
   const pending = pendingApprovals(fleet);
   const outputs = [
-    { key: "approvals", label: "Approvals", sub: `${pending.length} waiting`, href: "/dashboard/agents/approvals", hot: pending.length > 0 },
-    { key: "pipeline", label: "Pipeline", sub: `${applications.length} tracked`, href: "/dashboard/job-radar", hot: false },
-    { key: "inbox", label: "Inbox", sub: `${pending.filter((p) => p.kind === "reply").length} replies drafted`, href: "/dashboard/conversations", hot: false },
+    { key: "approvals", label: "Approvals", sub: `${pending.length} waiting`, href: routes.approvals, hot: pending.length > 0 },
+    { key: "pipeline", label: "Pipeline", sub: `${applications.length} tracked`, href: routes.jobRadar, hot: false },
+    { key: "inbox", label: "Inbox", sub: `${pending.filter((p) => p.kind === "reply").length} replies drafted`, href: routes.inbox, hot: false },
   ];
 
   const srcY = spread(Math.max(sources.length, 1) + 1, SRC.h);
@@ -188,8 +192,8 @@ export function LiveMap({
             role="link"
             tabIndex={0}
             aria-label="Add a platform"
-            onClick={() => router.push("/dashboard/accounts")}
-            onKeyDown={(e) => { if (e.key === "Enter") router.push("/dashboard/accounts"); }}
+            onClick={() => router.push(routes.accounts)}
+            onKeyDown={(e) => { if (e.key === "Enter") router.push(routes.accounts); }}
           >
             <rect width={SRC.w} height={SRC.h} rx={10} fill="transparent" className="stroke-border" strokeDasharray="4 4" />
             <text x={SRC.w / 2} y={SRC.h / 2 + 4.5} textAnchor="middle" className="fill-muted-foreground" fontSize={12.5}>+ Add platform</text>
@@ -274,7 +278,7 @@ export function LiveMap({
         ) : (
           <span>No runs yet. Press Run on Scout to light up the map.</span>
         )}
-        <Link href="/dashboard/accounts" className="ml-auto hidden shrink-0 items-center gap-1 text-primary hover:underline sm:inline-flex">
+        <Link href={routes.accounts} className="ml-auto hidden shrink-0 items-center gap-1 text-primary hover:underline sm:inline-flex">
           <Plus className="size-3" /> Add platform
         </Link>
       </div>

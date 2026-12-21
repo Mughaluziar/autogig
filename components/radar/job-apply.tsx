@@ -13,7 +13,8 @@ import { useAuth } from "@/lib/auth";
 import { useWorkspaceSlice } from "@/lib/demo-store";
 import { cn } from "@/lib/utils";
 import { CompanyAvatar, Chip, MatchRing } from "./bits";
-import { BASE, facets, hostOf, jobPay, listingHref } from "./radar-data";
+import { facets, hostOf, jobPay } from "./radar-data";
+import { useRadarLinks } from "./radar-links";
 import { useAutoApply, useListing, usePipeline, useProposal, useSkills } from "./use-radar";
 import { AutoApplyPanel, Composer, StepHeading, copyText, proposalChecks } from "./apply-parts";
 import { DetailSkeleton, NotFound } from "./job-detail";
@@ -42,6 +43,7 @@ const LINKS: { key: keyof ApplicantProfile["links"]; label: string; ph: string }
 ];
 
 export function JobApply({ id }: { id: string }) {
+  const { BASE, listingHref } = useRadarLinks();
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -145,7 +147,7 @@ export function JobApply({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
           <section className="panel space-y-4 p-5">
-            <StepHeading n={1} title="Cover letter" sub="Start from an AI draft written for this listing, then make it sound like you." />
+            <StepHeading n={1} title="Cover letter" sub="Start from an AI draft, then make it sound like you. Drafting sends the job text and your saved profile to Groq." />
             <Composer listing={listing} label="Cover letter" text={proposal.text} setText={proposal.setText}
               generate={(tone) => void proposal.generate(tone)} generating={proposal.generating}
               save={() => void proposal.save()} saving={proposal.saving}
@@ -242,7 +244,7 @@ export function JobApply({ id }: { id: string }) {
             {auto.job ? <AutoApplyPanel job={auto.job} busy={auto.busy} onPrepare={() => {}}
               onApprove={() => void auto.approve()} onCancel={() => void auto.cancel()} disabled={!proposal.text.trim()}
               note="This is a legacy task. New scheduled work is managed in Agent Fleet." />
-              : <p className="panel p-4 text-sm text-muted-foreground">Want help finding and drafting for future roles? <Link href="/dashboard/agents" className="font-medium text-primary underline">Open Agent Fleet</Link>.</p>}
+              : <p className="panel p-4 text-sm text-muted-foreground">Want help finding and drafting for future roles? <Link href={user?.role === "freelancer" ? "/freelancer/agents" : "/dashboard/agents"} className="font-medium text-primary underline">Open Agent Fleet</Link>.</p>}
             <PaywallDialog open={auto.outOfCredits} onOpenChange={auto.setOutOfCredits} kind="bids" />
           </div>
         </aside>

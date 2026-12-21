@@ -1,32 +1,223 @@
 import Link from "next/link";
-import { ArrowRight, Bot, BriefcaseBusiness, Check, Clock3, FileText, Radar, ShieldCheck, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Bot, Briefcase, Check, ChevronDown, FileText, Inbox, Radar, Search, ShieldCheck, Users } from "lucide-react";
+import { LANDING_PLANS, SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { EmailCapture } from "./email-capture";
+import { ScanDemo } from "./scan-demo";
+
+// Every statement here has to stay true of the product: docs/landing-page.md.
+
+const SECTION = "container scroll-mt-20 py-16 md:py-24";
+const H2 = "text-3xl font-extrabold tracking-tight md:text-4xl";
+const LEAD = "mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg";
+const CARD = "rounded-2xl border border-white/10 bg-card shadow-[0_24px_60px_-48px_rgba(124,58,237,0.9)]";
+
+const PROOF = ["Job and gig matches ranked against your skills", "AI-assisted proposals you edit before sending", "Nothing is sent to a client without your approval"];
+
+const RADARS = [
+  {
+    name: "Job Radar", icon: Radar, accent: "text-cyan-300",
+    line: "Remote roles from public job boards and company career pages you choose.",
+    rows: [["Frontend engineer", "Remote, full time", "92"], ["UI developer", "Contract, 3 months", "87"]],
+    points: ["Match score on every listing", "Saved searches and application stages", "A link back to the original post"],
+  },
+  {
+    name: "Gig Radar", icon: Briefcase, accent: "text-fuchsia-300",
+    line: "Freelance projects in one board, from the first save to a won bid.",
+    rows: [["Dashboard redesign", "$2,500 fixed", "94"], ["Store migration", "$45 an hour", "81"]],
+    points: ["Draft, edit and record each bid", "Stages: saved, drafted, sent, interview, won", "Jobs you find elsewhere can be added"],
+  },
+];
+
+const AGENTS = [
+  { icon: Search, name: "Scout", does: "Finds listings that match your skills and budget." },
+  { icon: FileText, name: "Proposal Writer", does: "Drafts a proposal for each strong match." },
+  { icon: ShieldCheck, name: "Application Tracker", does: "Keeps the pipeline current and drafts follow-ups." },
+  { icon: Inbox, name: "Inbox Closer", does: "Drafts replies to client messages you have not answered." },
+  { icon: Bot, name: "Account Keeper", does: "Checks connected accounts and your bid credits." },
+];
+
+const HOW = [
+  ["Say what you do", "Add your skills, rate and the kind of work you want."],
+  ["Run a scan", "AutoGig searches the sources you chose and ranks what it finds."],
+  ["Review the draft", "Edit the proposal or reply until it sounds like you."],
+  ["Send and track", "Send it yourself, then follow it from interview to contract and earnings."],
+];
+
+const AUDIENCES = [
+  { icon: Users, title: "For freelancers", items: ["Job Radar and Gig Radar in one place", "Proposal drafts in your tone", "Contracts, milestones and recorded earnings", "Direct messages with the agencies you work with"], href: "/signup/freelancer", cta: "Join as a freelancer" },
+  { icon: Bot, title: "For agencies", items: ["An Agent Fleet with daily limits you set", "Freelancer Pool with blind bids and milestones", "Invoices with shareable pay links", "A Mission Control view of bids, contracts and approvals"], href: "/signup", cta: "Start your agency" },
+];
+
+const FAQ = [
+  ["Does AutoGig send proposals for me?", "No. It drafts them. You review each one and submit it yourself on the site where the work was posted."],
+  ["Does it run all day and night?", "Run a scan or an agent whenever you want results. Continuous round-the-clock automation is not part of this release."],
+  ["Which sites does it search?", "Public job boards and company career pages that AutoGig supports, which you can switch on or off. It does not sign in to Upwork or Fiverr or act there for you."],
+  ["Is the demo on this page real data?", "No. It is a simulation built in your browser to show the steps. Your own scans after signup use live public listings."],
+  ["Can I move money or buy insurance here?", "No. The banking, insurance and credit screens are simulations for trying out the workflow. No money moves and no cover is provided."],
+  ["What does it cost?", "Basic is free. Plus and Pro are priced below." + (SUBSCRIPTIONS_LIVE ? "" : " Paid checkout is not open yet.")],
+];
+
+const gradientButton = "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-7 text-base font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:brightness-110";
 
 export function NewHome() {
-  return <main className="overflow-hidden">
-    <section className="relative isolate border-b bg-background">
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_20%,hsl(var(--primary)/0.16),transparent_37%),radial-gradient(circle_at_20%_85%,rgba(6,182,212,.13),transparent_35%)]" />
-      <div className="container grid gap-12 pb-24 pt-16 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:pb-32 lg:pt-24">
-        <div><p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary"><Sparkles className="size-3.5" /> Your work, in motion</p>
-          <h1 className="mt-6 text-5xl font-black leading-[1.04] tracking-tight sm:text-6xl xl:text-7xl">Find the right work. <span className="bg-gradient-to-r from-primary to-cyan-500 bg-clip-text text-transparent">Keep it moving.</span></h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">Job Radar and Gig Radar surface matching opportunities. Agent Fleet scans on your schedule and prepares drafts for you to review. Track the work that follows in one place.</p>
-          <div className="mt-8 flex flex-wrap gap-3"><Button size="lg" variant="gradient" asChild><Link href="/signup">Start free <ArrowRight className="size-4" /></Link></Button><Button size="lg" variant="outline" asChild><Link href="#how-it-works">See how it works</Link></Button></div>
-          <p className="mt-4 text-xs text-muted-foreground">You choose what to send. Marketplace submissions stay in your hands.</p></div>
-        <div className="relative mx-auto w-full max-w-xl" aria-label="Product overview"><div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-primary/20 via-cyan-400/10 to-fuchsia-400/20 blur-2xl" />
-          <div className="relative overflow-hidden rounded-3xl border bg-card shadow-2xl shadow-primary/10"><div className="flex items-center justify-between border-b px-5 py-4"><span className="flex items-center gap-2 text-sm font-bold"><Bot className="size-4 text-primary" /> Agent Fleet</span><span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success">Server schedule</span></div>
-            <div className="grid sm:grid-cols-2"><div className="p-6"><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Find</p><p className="mt-4 flex items-center gap-3 text-lg font-bold"><Radar className="size-6 text-cyan-500" /> Job Radar</p><p className="mt-2 text-sm text-muted-foreground">Search roles by skills and save your best matches.</p></div><div className="border-t p-6 sm:border-l sm:border-t-0"><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Bid</p><p className="mt-4 flex items-center gap-3 text-lg font-bold"><BriefcaseBusiness className="size-6 text-fuchsia-500" /> Gig Radar</p><p className="mt-2 text-sm text-muted-foreground">Review projects, draft proposals and track bids.</p></div></div>
-            <div className="border-t bg-muted/35 p-5"><div className="flex items-start gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><FileText className="size-4" /></span><div><p className="text-sm font-semibold">Draft ready for review</p><p className="mt-1 text-xs text-muted-foreground">Edit the proposal, open the source, and submit it yourself.</p></div><span className="ml-auto rounded-full border px-2 py-1 text-[10px] font-medium">Your approval</span></div></div></div></div>
-      </div>
-    </section>
-    <section id="how-it-works" className="scroll-mt-20 border-b py-20 md:py-28"><div className="container"><p className="text-xs font-bold uppercase tracking-widest text-primary">From discovery to delivery</p><h2 className="mt-3 text-3xl font-black tracking-tight md:text-5xl">Three tools that work together.</h2>
-      <div className="mt-12 grid gap-8 lg:grid-cols-[1.2fr_0.8fr]"><div className="relative overflow-hidden rounded-3xl bg-slate-950 p-7 text-white md:p-10"><div className="absolute -right-16 -top-16 size-64 rounded-full bg-primary/30 blur-3xl" /><div className="relative"><span className="flex size-12 items-center justify-center rounded-xl bg-white/10"><Bot /></span><p className="mt-12 text-xs font-semibold uppercase tracking-widest text-cyan-300">01 / Agent Fleet</p><h3 className="mt-3 text-3xl font-bold">Keep a watch while you focus elsewhere.</h3><p className="mt-4 max-w-xl leading-relaxed text-slate-300">Set a schedule, source limits and daily draft cap. The server runs your agents after you close the browser. See each run, its steps and any errors when you return.</p><div className="mt-8 flex flex-wrap gap-2 text-xs">{["Pause or stop anytime", "Approval before sending", "Account scoped history"].map((label) => <span key={label} className="rounded-full border border-white/20 px-3 py-1.5">{label}</span>)}</div></div></div>
-        <div className="flex flex-col justify-between gap-8 rounded-3xl border bg-card p-7 md:p-10"><div><Clock3 className="size-8 text-primary" /><p className="mt-8 text-xs font-semibold uppercase tracking-widest text-primary">Built around your time</p><h3 className="mt-3 text-2xl font-bold">Review the result, then decide.</h3><p className="mt-4 leading-relaxed text-muted-foreground">Fleet can prepare a proposal or reply, but it never presses send for you. Every draft waits in Approvals with the original listing one click away.</p></div><Button variant="outline" asChild className="w-fit"><Link href="/signup">Explore Agent Fleet <ArrowRight className="size-4" /></Link></Button></div></div>
-    </div></section>
-    <section className="py-20 md:py-28"><div className="container grid items-start gap-14 lg:grid-cols-2"><div><p className="text-xs font-bold uppercase tracking-widest text-cyan-600">02 / Job Radar</p><h2 className="mt-3 text-4xl font-black tracking-tight">Find roles that fit your skills.</h2><p className="mt-5 max-w-lg leading-relaxed text-muted-foreground">Scan available public job sources, compare match scores, save searches and move each application through a visible pipeline.</p><ul className="mt-7 space-y-3 text-sm">{["One feed for matching roles", "Saved searches and application stages", "Original source linked on every listing"].map((item) => <li key={item} className="flex items-center gap-3"><Check className="size-4 text-cyan-600" />{item}</li>)}</ul></div>
-      <div className="rounded-3xl border bg-gradient-to-br from-cyan-500/10 to-primary/5 p-5 md:p-8"><div className="rounded-2xl border bg-card p-6 shadow-lg"><div className="flex items-center justify-between"><p className="flex items-center gap-2 font-semibold"><Radar className="size-5 text-cyan-600" /> Job Radar</p><span className="text-xs text-muted-foreground">Your search</span></div><div className="mt-5 rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Skills: React, TypeScript, UI</div><div className="mt-5 space-y-3">{[["Frontend role", "Review match and source"], ["UI engineer", "Save or track the application"]].map(([title, note]) => <div key={title} className="flex items-start gap-3 rounded-lg border px-4 py-3"><span className="mt-1 size-2 rounded-full bg-cyan-500" /><div><p className="text-sm font-semibold">{title}</p><p className="text-xs text-muted-foreground">{note}</p></div></div>)}</div></div></div></div></section>
-    <section className="border-y bg-muted/35 py-20 md:py-28"><div className="container grid items-center gap-12 lg:grid-cols-2"><div className="order-2 rounded-3xl border bg-card p-6 shadow-lg lg:order-1 md:p-8"><div className="flex items-center justify-between border-b pb-4"><p className="flex items-center gap-2 font-semibold"><BriefcaseBusiness className="size-5 text-fuchsia-500" /> Gig Radar</p><span className="text-xs text-muted-foreground">Bid pipeline</span></div><div className="mt-6 flex flex-wrap gap-2 text-xs">{["Saved", "Drafted", "Bid sent", "Interview", "Won"].map((stage, index) => <span key={stage} className={`rounded-full px-3 py-1.5 ${index === 1 ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{stage}</span>)}</div><div className="mt-6 rounded-xl border p-5"><p className="text-xs font-medium text-muted-foreground">Example workflow</p><p className="mt-2 font-semibold">Review project → prepare proposal → submit on source</p><p className="mt-2 text-sm text-muted-foreground">Your bid stays on the board as it moves forward.</p></div></div>
-      <div className="order-1 lg:order-2"><p className="text-xs font-bold uppercase tracking-widest text-fuchsia-600">03 / Gig Radar</p><h2 className="mt-3 text-4xl font-black tracking-tight">Make each bid deliberate.</h2><p className="mt-5 max-w-lg leading-relaxed text-muted-foreground">See matching projects, save the ones worth your time, edit a draft and record when you sent it. Fleet and Radar share the same bid history.</p><Button variant="outline" asChild className="mt-7"><Link href="/signup">Start tracking gigs <ArrowRight className="size-4" /></Link></Button></div></div></section>
-    <section className="py-20 md:py-24"><div className="container grid gap-9 lg:grid-cols-2 lg:items-center"><div><p className="text-xs font-bold uppercase tracking-widest text-primary">One workspace after the bid</p><h2 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Keep the contract and the numbers in view.</h2><p className="mt-5 max-w-xl leading-relaxed text-muted-foreground">Track contracts, open specs, recorded earnings and invoices alongside your radars. Banking and insurance pages explain their current availability; real transfers and coverage are not active.</p></div><div className="flex flex-wrap gap-3 lg:justify-end"><span className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium"><FileText className="size-4 text-primary" />Contracts &amp; specs</span><span className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Account security</span><span className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium"><Clock3 className="size-4 text-primary" />Earnings history</span></div></div></section>
-    <section className="bg-slate-950 py-20 text-center text-white md:py-24"><div className="container"><p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">Ready to find your next opportunity?</p><h2 className="mx-auto mt-4 max-w-3xl text-4xl font-black tracking-tight md:text-5xl">Put your radars and agents to work.</h2><p className="mx-auto mt-5 max-w-xl text-slate-300">Start with a scan, choose what to track, and review each draft before you send it.</p><Button size="lg" className="mt-8 bg-white text-slate-950 hover:bg-slate-200" asChild><Link href="/signup">Start free <ArrowRight className="size-4" /></Link></Button></div></section>
-  </main>;
+  return (
+    <div className="overflow-hidden">
+      <section className="relative isolate border-b border-white/10">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] bg-[size:26px_26px] [mask-image:linear-gradient(black_55%,transparent)]" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_50%_at_18%_0%,rgba(124,58,237,0.32),transparent_70%),radial-gradient(ellipse_45%_45%_at_90%_60%,rgba(34,211,238,0.14),transparent_70%)]" />
+        <div className="container grid items-center gap-12 py-14 md:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="min-w-0 text-center lg:text-left">
+            <h1 className="text-[2.5rem] font-black leading-[1.06] tracking-tight [text-wrap:balance] sm:text-6xl lg:text-[2.6rem] xl:text-[3.75rem]">
+              Stop hunting for work.{" "}
+              <span className="block [text-wrap:balance] bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-300 bg-clip-text pb-1 text-transparent">Let the work find you.</span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground lg:mx-0">
+              AutoGig searches the job sources you choose, ranks each job and gig against your skills, and drafts the proposal. You review it and send it yourself.
+            </p>
+            <ul className="mx-auto mt-6 max-w-xl space-y-2 text-left text-sm font-medium lg:mx-0">
+              {PROOF.map((p) => <li key={p} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-400" />{p}</li>)}
+            </ul>
+            <EmailCapture id="hero-email" cta="Find my matches" className="mx-auto mt-8 lg:mx-0" />
+            <p className="mt-3 text-sm text-muted-foreground">Free Basic plan. No card needed to sign up.</p>
+            <a href="#demo" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-violet-300 hover:text-violet-200 lg:hidden">Watch it scan <ChevronDown className="size-4" /></a>
+          </div>
+          <ScanDemo />
+        </div>
+      </section>
+
+      <section id="radar" className={SECTION}>
+        <h2 className={H2}>Two radars, one pipeline</h2>
+        <p className={LEAD}>Jobs and freelance gigs are different searches, so each has its own board. Both share your profile and bid history.</p>
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          {RADARS.map((r) => (
+            <article key={r.name} className={`${CARD} p-6 md:p-8`}>
+              <h3 className="flex items-center gap-2.5 text-xl font-bold"><r.icon className={`size-5 ${r.accent}`} /> {r.name}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{r.line}</p>
+              <div className="mt-5 rounded-xl border bg-background/60">
+                {r.rows.map(([title, meta, score]) => (
+                  <div key={title} className="flex items-center gap-3 border-b px-4 py-3 last:border-0">
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{title}</p><p className="truncate text-xs text-muted-foreground">{meta}</p></div>
+                    <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">{score}% match</span>
+                  </div>
+                ))}
+                <p className="border-t px-4 py-2 text-xs text-muted-foreground">Example listings</p>
+              </div>
+              <ul className="mt-5 space-y-2 text-sm">
+                {r.points.map((p) => <li key={p} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-400" />{p}</li>)}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-y border-white/10 bg-white/[0.02]">
+        <div className={`${SECTION} grid items-center gap-10 lg:grid-cols-2`}>
+          <div>
+            <h2 className={H2}>Proposals drafted, decisions yours</h2>
+            <p className={LEAD}>AI drafting starts from the listing and your profile, so you edit instead of staring at an empty box. Wording that says a draft was AI-assisted is added when you copy it.</p>
+            <Link href="/signup" className={`${gradientButton} mt-8`}>Draft your first proposal <ArrowRight className="size-4" /></Link>
+          </div>
+          <div className={`${CARD} p-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Proposal draft</p><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-0.5 text-xs text-amber-200">Example</span></div>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Hello, your post asks for a dashboard that your team can read at a glance. I build React interfaces and would start by agreeing the three numbers that matter most to you, then share a first screen for comment within a few days.</p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-3">
+              {["Edit the draft", "Copy it", "Send it on the source site"].map((s, i) => (
+                <p key={s} className="rounded-lg border px-3 py-2 text-xs font-medium"><span className="mr-1.5 text-violet-300">{i + 1}.</span>{s}</p>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="fleet" className={SECTION}>
+        <h2 className={H2}>Your Agent Fleet</h2>
+        <p className={LEAD}>Each agent has one job, a daily limit and a run history. Run it when you need it, check what it did, and approve anything that would leave your account.</p>
+        <ul className={`${CARD} mt-10 divide-y`}>
+          {AGENTS.map((a) => (
+            <li key={a.name} className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:gap-6">
+              <span className="flex w-56 shrink-0 items-center gap-3 font-semibold"><span className="flex size-9 items-center justify-center rounded-lg bg-primary/15 text-violet-300"><a.icon className="size-4" /></span>{a.name}</span>
+              <span className="text-sm text-muted-foreground">{a.does}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-20 border-y border-white/10 bg-white/[0.02]">
+        <div className={SECTION}>
+          <h2 className={H2}>How it works</h2>
+          <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            {HOW.map(([title, text], i) => (
+              <li key={title} className="border-t-2 border-primary/50 pt-4">
+                <span className="text-sm font-bold text-cyan-300">Step {i + 1}</span>
+                <h3 className="mt-2 text-lg font-bold">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className={SECTION}>
+        <h2 className={H2}>Built for both sides of the work</h2>
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
+          {AUDIENCES.map((a) => (
+            <article key={a.title} className={`${CARD} flex flex-col p-6 md:p-8`}>
+              <h3 className="flex items-center gap-2.5 text-xl font-bold"><a.icon className="size-5 text-violet-300" /> {a.title}</h3>
+              <ul className="mt-5 flex-1 space-y-3 text-sm">
+                {a.items.map((item) => <li key={item} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-400" />{item}</li>)}
+              </ul>
+              <Link href={a.href} className="mt-7 inline-flex h-11 w-fit items-center gap-2 rounded-xl border border-white/15 px-5 text-sm font-semibold transition-colors hover:border-primary">{a.cta} <ArrowRight className="size-4" /></Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="pricing" className="scroll-mt-20 border-y border-white/10 bg-white/[0.02]">
+        <div className={SECTION}>
+          <h2 className={H2}>Pricing</h2>
+          <p className={LEAD}>Start on Basic for free.{SUBSCRIPTIONS_LIVE ? "" : " Paid plan prices are shown for information: checkout is not open yet."}</p>
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {LANDING_PLANS.map((plan) => (
+              <article key={plan.id} className={`${CARD} flex flex-col p-6 ${plan.hot ? "border-primary/70" : ""}`}>
+                <h3 className="text-lg font-bold">{plan.name}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{plan.who}</p>
+                <p className="mt-5 text-4xl font-black tracking-tight">{plan.price ? `$${plan.price}` : "$0"}<span className="text-sm font-medium text-muted-foreground"> a month</span></p>
+                <ul className="mt-6 flex-1 space-y-2.5 text-sm">
+                  {plan.features.map((f) => <li key={f} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-400" />{f}</li>)}
+                </ul>
+                <Link href={SUBSCRIPTIONS_LIVE ? plan.href : "/signup"}
+                  className={plan.hot ? `${gradientButton} mt-7 h-11` : "mt-7 inline-flex h-11 items-center justify-center rounded-xl border border-white/15 text-sm font-semibold transition-colors hover:border-primary"}>
+                  {SUBSCRIPTIONS_LIVE ? plan.cta : "Start free"}
+                </Link>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" className={SECTION}>
+        <h2 className={H2}>Questions</h2>
+        <div className="mt-8 max-w-3xl divide-y border-y">
+          {FAQ.map(([q, a]) => (
+            <details key={q} className="group py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+                {q}<ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="relative isolate border-t border-white/10 text-center">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_90%_at_50%_100%,rgba(124,58,237,0.38),transparent_70%)]" />
+        <div className={`${SECTION} flex flex-col items-center`}>
+          <h2 className={`${H2} max-w-2xl`}>Run your first scan today</h2>
+          <p className={LEAD}>Create a free account, add your skills and see what matches.</p>
+          <EmailCapture id="final-email" cta="Find my matches" className="mt-8" />
+          <p className="mt-4 text-sm text-muted-foreground">Already with us? <Link href="/login" className="font-semibold text-violet-300 hover:underline">Log in</Link></p>
+        </div>
+      </section>
+    </div>
+  );
 }

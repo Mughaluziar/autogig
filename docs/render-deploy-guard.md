@@ -14,7 +14,7 @@ Checked 2026-12-13: still waiting for Atlas access, the backup evidence file and
    ```
 2. Read-only audits pass against production: `scripts/ops/audit-crypto-pools.py`, `audit-duplicate-transfers.py`.
 3. CI green on the `main` commit being deployed.
-4. The client knows that **every user will be asked to accept the updated Privacy Policy** (`draft-2026-12-13`, adds
+4. The client knows that **every user will be asked to accept the updated Privacy Policy** (`draft-2026-12-20`, adds
    AutoBot data processing). Check Render has no `PRIVACY_VERSION` variable pinning the old one.
 
 ## Email is separate, and blocks signup today

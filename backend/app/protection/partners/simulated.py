@@ -253,7 +253,10 @@ class SimulatedPartner:
         _fault(self.slug, "transfer")
         if amount_cents <= 0:
             raise PartnerRefused("Amount must be positive.")
-        return {"reference": f"SIMTX-{_digest(account_ref, pocket, idem)}", "status": "settled"}
+        # A partner record with `async_transfers` behaves like a real bank rail: the transfer is accepted now and settles
+        # (or is returned) later by a signed bank.transfer.settled / bank.transfer.returned event.
+        status = "pending" if self.partner.get("async_transfers") else "settled"
+        return {"reference": f"SIMTX-{_digest(account_ref, pocket, idem)}", "status": status}
 
     def account_types(self) -> list[dict]:
         return list(RETIREMENT_TYPES)

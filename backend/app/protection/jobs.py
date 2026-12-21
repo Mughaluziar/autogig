@@ -26,10 +26,15 @@ async def _alerts() -> dict:
     return {"incomeGapAlerts": sent}
 
 
+async def _notices() -> dict:
+    return {**await insurance.renewal_notices(), **await insurance.premium_reminders()}
+
+
 async def run() -> dict:
     out: dict = {}
     for name, step in (("insurance", _insurance), ("assistance", assistance.run_jobs), ("savings", savings.run_jobs),
-                       ("sponsored", sponsored.pay_premiums), ("liquidity", liquidity.run_jobs), ("alerts", _alerts)):
+                       ("sponsored", sponsored.pay_premiums), ("liquidity", liquidity.run_jobs), ("alerts", _alerts),
+                       ("notices", _notices)):
         try:
             out[name] = await step()
         except Exception as exc:  # pragma: no cover - logged, retried next pass

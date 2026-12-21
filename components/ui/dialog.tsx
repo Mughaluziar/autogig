@@ -3,6 +3,9 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Open dialogs, oldest first: Escape closes only the one on top. */
+const openDialogs: symbol[] = [];
+
 export function Dialog({
   open,
   onOpenChange,
@@ -12,12 +15,16 @@ export function Dialog({
   onOpenChange: (v: boolean) => void;
   children: React.ReactNode;
 }) {
+  const close = React.useRef(onOpenChange);
+  close.current = onOpenChange;                   // callers pass a new function each render; the order must not change
   React.useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onOpenChange(false);
+    const id = Symbol();
+    openDialogs.push(id);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && openDialogs.at(-1) === id) setTimeout(() => close.current(false)); };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onOpenChange]);
+    return () => { document.removeEventListener("keydown", onKey); openDialogs.splice(openDialogs.indexOf(id), 1); };
+  }, [open]);
 
   if (!open) return null;
   return (

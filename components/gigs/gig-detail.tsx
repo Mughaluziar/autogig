@@ -9,16 +9,18 @@ import { Button } from "@/components/ui/button";
 import { PaywallDialog } from "@/components/dashboard/paywall";
 import { cn, formatRelative } from "@/lib/utils";
 import { Prose } from "@/components/radar/bits";
-import { BASE, applyHref, gigBudget, hostOf, matchBreakdown, skillList } from "@/components/radar/radar-data";
+import { gigBudget, hostOf, matchBreakdown, skillList } from "@/components/radar/radar-data";
+import { useRadarLinks } from "@/components/radar/radar-links";
 import { useCredits, useListing, usePipeline, useSaved, useSkills } from "@/components/radar/use-radar";
 import { DetailSkeleton, NotFound, SourceNote } from "@/components/radar/job-detail";
 import { stageLabel } from "@/components/radar/pipeline-board";
-import { GigCard, MatchBar, platformDot } from "./gig-card";
+import { GigList, GigRow, MatchBar, platformDot } from "./gig-card";
 import { ManualSubmitNotice } from "./manual-submit-notice";
 import { isUpwork } from "@/components/radar/radar-data";
 import { apiCall } from "@/lib/api";
 
 export function GigDetail({ id }: { id: string }) {
+  const { BASE, applyHref } = useRadarLinks();
   const router = useRouter();
   const { listing, similar, loading, partial } = useListing(id);
   const { skills } = useSkills();
@@ -156,12 +158,12 @@ export function GigDetail({ id }: { id: string }) {
       {similar.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">More gigs like this</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <GigList label="More gigs like this">
             {similar.slice(0, 3).map((g) => (
-              <GigCard key={g.id} gig={g} saved={saved.savedIds.includes(g.id)} onSave={() => void saved.toggle(g)} isNew={false}
+              <GigRow key={g.id} gig={g} saved={saved.savedIds.includes(g.id)} onSave={() => void saved.toggle(g)} isNew={false}
                 stage={pipe.tracked(g.id)?.stage} />
             ))}
-          </div>
+          </GigList>
         </section>
       )}
 

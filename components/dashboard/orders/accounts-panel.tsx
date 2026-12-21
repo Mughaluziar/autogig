@@ -1,10 +1,10 @@
 "use client";
 import * as React from "react";
 import Nango from "@nangohq/frontend";
-import { AlertTriangle, Copy, Loader2, Mail, Plug, Plus, RefreshCw, Unlink } from "lucide-react";
+import { Copy, Loader2, Mail, Plug, Plus, RefreshCw, Unlink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { ConnectionHealthSummary, HealthIndicator, ReconnectDialog, healthOf, needsAttention } from "@/components/dashboard/connection-health";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,16 +13,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { useToast } from "@/components/ui/toast";
 import { API_URL, apiCall } from "@/lib/api";
 import type { OrderAccount, PlatformCapability } from "@/lib/orders";
-import { formatRelative } from "@/lib/utils";
 
 type Detail = { detail?: string };
-
-function syncLine(a: OrderAccount): string {
-  if (a.connection === "email") return "Orders arrive by forwarded notification email.";
-  if (a.status === "needs_reauth") return "The platform rejected this account's access. Reconnect it.";
-  if (a.lastSyncStatus === "error") return `Last sync failed${a.consecutiveFailures > 1 ? ` ${a.consecutiveFailures} times in a row` : ""}: ${a.lastSyncError ?? "unknown error"}`;
-  return a.lastSyncAt ? `Synced ${formatRelative(a.lastSyncAt)}` : "Waiting for first sync";
-}
 
 export function AccountsPanel({
   accounts, capabilities, onChanged,
@@ -34,6 +26,8 @@ export function AccountsPanel({
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [reconnecting, setReconnecting] = React.useState<OrderAccount | null>(null);
+  const [removing, setRemoving] = React.useState<OrderAccount | null>(null);
 
   const fail = (title: string, res: { data: unknown } | null) =>
     toast({ title, description: (res?.data as Detail | undefined)?.detail ?? "Can't reach the server." });
@@ -54,7 +48,7 @@ export function AccountsPanel({
   };
 
   const disconnect = async (a: OrderAccount) => {
-    if (!window.confirm(`Disconnect ${a.label}? Its orders stay in the dashboard, but they stop syncing and its forwarding address stops working.`)) return;
+    setRemoving(null);
     setBusy(a.id);
     const res = await apiCall(`/api/orders/accounts/${encodeURIComponent(a.id)}`, {}, "DELETE");
     setBusy(null);
@@ -73,51 +67,67 @@ export function AccountsPanel({
       <div className="flex justify-end">
         <Button onClick={() => setOpen(true)}><Plus /> Add account</Button>
       </div>
+      {accounts.length > 0 && <ConnectionHealthSummary healths={accounts.map(healthOf)} />}
       {accounts.length === 0 ? (
         <EmptyState icon={<Plug className="size-6" />} title="No accounts connected"
           description="Connect each marketplace account you take orders on. You can add several accounts on the same platform." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {accounts.map((a) => (
-            <Card key={a.id}>
-              <CardContent className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Order accounts">
+          {accounts.map((a) => {
+            const health = healthOf(a);
+            return (
+              <li key={a.id} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center" data-testid="order-account-row">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate font-medium">{a.label}</p>
-                    <p className="text-xs text-muted-foreground">{a.platform}{a.handle ? ` · ${a.handle}` : ""}</p>
+                    <Badge variant="secondary">{a.connection === "email" ? "Email only" : "API"}</Badge>
+                    <span className="text-xs text-muted-foreground">{a.platform}{a.handle ? ` · ${a.handle}` : ""}</span>
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
-                    <Badge variant={a.connection === "email" ? "secondary" : "default"}>{a.connection === "email" ? "Email only" : "API"}</Badge>
-                    {a.status === "needs_reauth" && <Badge variant="destructive">Reconnect</Badge>}
-                  </div>
+                  <HealthIndicator health={health} />
+                  {a.inboundAddress && (
+                    <div className="flex max-w-md items-center gap-2 rounded-md bg-muted px-2 py-1">
+                      <Mail className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs" title={a.inboundAddress}>{a.inboundAddress}</span>
+                      <Button size="sm" variant="ghost" className="h-7 px-2" aria-label="Copy forwarding address" onClick={() => copy(a.inboundAddress!)}>
+                        <Copy />
+                      </Button>
+                    </div>
+                  )}
                 </div>
-                <p className={`flex items-start gap-1.5 text-sm ${a.lastSyncStatus === "error" || a.status === "needs_reauth" ? "text-destructive" : "text-muted-foreground"}`}>
-                  {(a.lastSyncStatus === "error" || a.status === "needs_reauth") && <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />}
-                  {syncLine(a)}
-                </p>
-                {a.inboundAddress && (
-                  <div className="flex items-center gap-2 rounded-md bg-muted px-2 py-1.5">
-                    <Mail className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-xs" title={a.inboundAddress}>{a.inboundAddress}</span>
-                    <Button size="sm" variant="ghost" className="h-7 px-2" aria-label="Copy forwarding address" onClick={() => copy(a.inboundAddress!)}>
-                      <Copy />
-                    </Button>
-                  </div>
-                )}
                 <div className="flex flex-wrap gap-2">
-                  {a.connection !== "email" && (
+                  {needsAttention(health) && (
+                    <Button size="sm" variant={health.status === "needs_reauth" ? "default" : "outline"} disabled={busy === a.id} onClick={() => setReconnecting(a)}>
+                      <Plug /> Reconnect
+                    </Button>
+                  )}
+                  {a.connection !== "email" && health.status !== "needs_reauth" && (
                     <Button size="sm" variant="outline" disabled={busy === a.id} onClick={() => void sync(a)}>
                       {busy === a.id ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync now
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void disconnect(a)}>
+                  <Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => setRemoving(a)}>
                     <Unlink /> Disconnect
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <ReconnectDialog account={reconnecting}
+        integrationId={reconnecting ? capabilities.find((c) => c.platform === reconnecting.platform)?.integrationId : null}
+        onClose={() => setReconnecting(null)} onDone={() => { setReconnecting(null); onChanged(); }} />
+      {removing && (
+        <Dialog open onOpenChange={(v) => !v && setRemoving(null)}>
+          <DialogHeader>
+            <DialogTitle>Disconnect {removing.label}?</DialogTitle>
+            <DialogDescription>Its orders stay in the dashboard, but they stop syncing and its forwarding address stops working.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void disconnect(removing)}><Unlink /> Disconnect</Button>
+          </DialogFooter>
+        </Dialog>
       )}
       {open && <AddAccountDialog capabilities={capabilities} onClose={() => setOpen(false)} onAdded={() => { setOpen(false); onChanged(); }} />}
     </div>

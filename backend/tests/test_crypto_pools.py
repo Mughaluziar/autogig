@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 
 from conftest import bearer, run, signup
+import wallet_proof
 from app import datarights, db
 from app.capital import crypto_pools as cp, ledger, treasury
 from test_capital import assert_books_balance, key, owner, uid, verify  # noqa: F401
@@ -14,7 +15,7 @@ from test_compliance_core import staff
 from test_marketplace import fund_wallet
 
 POOL, NOTICE_POOL = "early_pay_usdc", "marketplace_usdc"
-WALLET = "0x" + "ab" * 20
+WALLET = wallet_proof.wallet(0xab)
 
 
 class Clock:
@@ -44,8 +45,7 @@ def investor(client, owner, email, usdc_cents=0):
 
 
 def link_wallet(client, headers, address=WALLET):
-    res = client.post("/api/banking/crypto/addresses", headers=headers,
-                      json={"label": "My Base wallet", "address": address, "source": "manual"})
+    res = wallet_proof.link(client, headers, address, label="My Base wallet", source="manual")
     assert res.status_code == 200, res.text
     return res.json()["id"]
 

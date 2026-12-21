@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertCircle, ArrowRight, CalendarClock, Check, Crown, ExternalLink, Gauge, Infinity as InfinityIcon, Loader2, Megaphone,
+  AlertCircle, ArrowRight, CalendarClock, Check, Crown, ExternalLink, Infinity as InfinityIcon, Loader2, Megaphone,
   Receipt, Rocket, Sparkles, Users, X, Zap,
 } from "lucide-react";
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
@@ -15,7 +15,7 @@ import { API_URL, apiCall, apiGet } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/auth";
 import { useEntity } from "@/lib/use-entity";
 import { fmtDate, money } from "@/components/money/format";
-import { openBillingPortal, PENDING_PLAN_KEY, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
+import { changePlan, openBillingPortal, PENDING_PLAN_KEY, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
 import { cn, formatCurrency } from "@/lib/utils";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 import { PACK_PRICE, PLAN_PRICE } from "@/lib/pricing";
@@ -24,9 +24,8 @@ type Monetization = { plan: string; bidCredits: number; profileCredits: number; 
 
 const UNLOCKS = [
   { icon: InfinityIcon, title: "Unlimited bids", body: "Your agents never stop for credits." },
-  { icon: Users, title: "Unlimited profiles", body: "Connect every marketplace you work on." },
-  { icon: Gauge, title: "Priority matching", body: "First in line when a great job lands." },
-  { icon: Megaphone, title: "Full outreach suite", body: "Campaigns, templates and follow-ups." },
+  { icon: Users, title: "Unlimited profiles", body: "Add every profile you work from." },
+  { icon: Megaphone, title: "Outreach drafts", body: "Templates and follow-ups you approve." },
 ];
 
 export default function PlanPage() {
@@ -34,7 +33,7 @@ export default function PlanPage() {
   const { config, failed, reload } = useBillingConfig();
   const fromStore = useEntity<Monetization>("user-monetization", { plan: "free", bidCredits: 10, profileCredits: 2, purchases: [] });
   const [fresh, setFresh] = React.useState<Monetization | null>(null);
-  const [busy, setBusy] = React.useState<"portal" | "cancel" | null>(null);
+  const [busy, setBusy] = React.useState<"portal" | "cancel" | "switch" | null>(null);
   const [pending, setPending] = React.useState<string | null>(null);
 
   // Credits change on the server (Stripe webhook): read them directly.
@@ -64,6 +63,14 @@ export default function PlanPage() {
     const err = await openBillingPortal();
     setBusy(null);
     if (err) toast({ title: "Couldn't open billing", description: err });
+  };
+  const switchPlan = async (to: string) => {
+    setBusy("switch");
+    const err = await changePlan(to);
+    setBusy(null);
+    if (err) return toast({ title: "Plan not changed", description: err });
+    toast({ title: `You're on ${planName(to)} now`, description: "The difference is prorated on your next invoice.", variant: "success" });
+    reload(); void apiGet<Monetization>("/api/user-monetization").then((m) => m && setFresh(m));
   };
   const toggleCancel = async (cancel: boolean) => {
     setBusy("cancel");
@@ -173,7 +180,7 @@ export default function PlanPage() {
       <section aria-labelledby="compare">
         <p id="compare" className="mb-3 text-sm font-semibold">Compare plans</p>
         {!config && failed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reload()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
-          <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal"} trialAvailable={trialAvailable} onSwitch={portal} />
+          <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal" || busy === "switch"} trialAvailable={trialAvailable} onSwitch={(id) => void switchPlan(id)} />
         )}
         {config && !config.live && (
           <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />

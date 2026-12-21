@@ -135,7 +135,9 @@ async def balances(wallet_id: str) -> dict:
     return {"balances": [{"symbol": (r.get("token") or {}).get("symbol"), "amount": r.get("amount")} for r in rows]}
 
 
-async def transfer(key: str, wallet_id: str, destination: str, amount_usdc: str) -> dict:
+async def transfer(key: str, wallet_id: str, destination: str, amount_usdc: str, *, user_id: str | None = None) -> dict:
+    """Send testnet USDC. The transfer is recorded in circle_transfers (circle/store.py) and followed to a final
+    state by the webhook and run_circle_transfer_poll()."""
     cap = get_settings().circle_max_transfer_usdc
     if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", wallet_id or ""):
         raise CircleError("Invalid wallet id.", 422)
@@ -148,7 +150,11 @@ async def transfer(key: str, wallet_id: str, destination: str, amount_usdc: str)
             "destinationAddress": destination, "amounts": [amount_usdc], "blockchain": BLOCKCHAIN,
             "tokenAddress": USDC_TESTNET_ADDRESS, "feeLevel": "MEDIUM"}
     data = (await call("POST", "/v1/w3s/developer/transactions/transfer", body)).get("data") or {}
-    return {"id": data.get("id"), "state": data.get("state")}
+    from . import store  # store imports this module
+    row = await store.record_transfer(circle_tx_id=str(data.get("id") or ""), state=str(data.get("state") or ""),
+                                      wallet_id=wallet_id, destination=destination, amount_usdc=amount_usdc, key=key,
+                                      user_id=user_id)
+    return {"id": data.get("id"), "state": data.get("state"), "recordId": (row or {}).get("id")}
 
 
 async def get_transaction(tx_id: str) -> dict:
@@ -156,4 +162,5 @@ async def get_transaction(tx_id: str) -> dict:
         raise CircleError("Invalid transaction id.", 422)
     t = ((await call("GET", f"/v1/w3s/transactions/{tx_id}")).get("data") or {}).get("transaction") or {}
     return {"id": t.get("id"), "state": t.get("state"), "txHash": t.get("txHash"), "blockchain": t.get("blockchain"),
-            "amounts": t.get("amounts"), "confirmed": t.get("state") in ("CONFIRMED", "COMPLETE")}
+            "amounts": t.get("amounts"), "confirmed": t.get("state") in ("CONFIRMED", "COMPLETE"),
+            "errorReason": t.get("errorReason")}

@@ -7,13 +7,14 @@ import io
 import pytest
 
 from conftest import bearer, run, signup
+import wallet_proof
 from app import datarights, db
 from app.capital import banking, cards, ledger, store as cstore
 from test_capital import assert_books_balance, key, owner, uid, verify  # noqa: F401  (owner is a fixture)
 from test_marketplace import balances, fund_wallet
 
-WALLET = "0x" + "ab" * 20
-OTHER = "0x" + "cd" * 20
+WALLET = wallet_proof.wallet(0xab)
+OTHER = wallet_proof.wallet(0xcd)
 
 
 def member(client, owner, email, *, verified=True, cents=0, role="freelancer"):
@@ -107,8 +108,9 @@ def test_linked_wallets_receive_and_send_usdc(client, owner):
     h = member(client, owner, "c@example.com")
     bad = client.post("/api/banking/crypto/addresses", headers=h, json={"address": "0x123"})
     assert bad.status_code == 422
-    linked = client.post("/api/banking/crypto/addresses", headers=h,
-                         json={"label": "My MetaMask", "address": WALLET, "source": "browser_wallet"})
+    unsigned = client.post("/api/banking/crypto/addresses", headers=h, json={"address": WALLET})
+    assert unsigned.status_code == 422 and "Sign" in unsigned.json()["detail"]
+    linked = wallet_proof.link(client, h, WALLET, label="My MetaMask", source="browser_wallet")
     assert linked.status_code == 200, linked.text
     w = linked.json()
     assert w["label"] == "My MetaMask" and w["source"] == "browser_wallet" and "addressLower" not in w
@@ -150,7 +152,7 @@ def test_linked_wallets_receive_and_send_usdc(client, owner):
 # --------------------------------------------------------------------------- #
 def test_transaction_history_filters_pages_and_exports(client, owner):
     h = member(client, owner, "t@example.com", cents=1_000_00)
-    w = client.post("/api/banking/crypto/addresses", headers=h, json={"label": "=HYPERLINK(\"x\")", "address": WALLET}).json()
+    w = wallet_proof.link(client, h, WALLET, label="=HYPERLINK(\"x\")").json()
     for kind, cents in (("to_usdc", 200_00), ("to_usd", 50_00)):
         assert client.post("/api/banking/transfers", headers=h,
                            json={"kind": kind, "amountCents": cents, "idempotencyKey": key()}).status_code == 200
@@ -337,3 +339,38 @@ def test_pool_deposit_and_withdrawal_through_the_wallet(client, owner):
 @pytest.mark.parametrize("path", ["/api/banking/cards", "/api/banking/transactions", "/api/banking/crypto/addresses"])
 def test_new_banking_reads_need_a_session(client, path):
     assert client.get(path).status_code == 401
+
+
+def test_refund_after_a_partial_clear_returns_only_what_was_taken(client, owner):
+    h = member(client, owner, "partial@example.com", cents=500_00)
+    res = client.post("/api/banking/cards", headers=h)
+    assert res.status_code == 200, res.text
+    card = res.json()
+    txn = buy(client, h, card["id"], 100_00)
+    stored = run(client, cstore.get, "card_transactions", txn["id"])
+    run(client, cards.clear, stored["user_id"], stored["idem"], 60_00)
+    assert balances(client, h)["usdCents"] == 440_00
+    assert client.post(f"/api/banking/cards/transactions/{txn['id']}/refund", headers=h).status_code == 200
+    assert balances(client, h)["usdCents"] == 500_00
+    assert_books_balance(client)
+
+
+def test_a_reversal_cannot_overlap_a_clear_in_progress(client, owner, monkeypatch):
+    h = member(client, owner, "overlap@example.com", cents=500_00)
+    res = client.post("/api/banking/cards", headers=h)
+    assert res.status_code == 200, res.text
+    card = res.json()
+    txn = buy(client, h, card["id"], 100_00)
+    stored = run(client, cstore.get, "card_transactions", txn["id"])
+
+    async def die(*args, **kwargs):
+        raise RuntimeError("process died")
+
+    with monkeypatch.context() as m:
+        m.setattr(ledger, "post", die)
+        with pytest.raises(RuntimeError):
+            run(client, cards.clear, stored["user_id"], stored["idem"], 60_00)
+    with pytest.raises(cards.CapitalError):
+        run(client, cards.reverse, stored["user_id"], stored["idem"])
+    run(client, cards.clear, stored["user_id"], stored["idem"], 60_00)          # the retried clear finishes it
+    assert balances(client, h)["usdCents"] == 440_00

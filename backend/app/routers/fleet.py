@@ -28,7 +28,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import llm, ratelimit
+from .. import assistant, llm, ratelimit
 from ..auth import current_user
 from ..fleet import drafts, importer, model, service, store
 
@@ -158,10 +158,13 @@ async def copilot(body: CopilotBody, user: dict = Depends(current_user)):
     if not llm.enabled():
         return {"reply": None, "action": None, "aiGenerated": False}
     context = body.context.model_dump()
+    for agent in context["agents"]:
+        for key in ("lastSummary", "lastError"):
+            agent[key] = assistant.redact_for_draft(agent[key])
     generated = await llm.achat(
         [
             {"role": "system", "content": _SYSTEM},
-            {"role": "user", "content": f"Fleet context: {json.dumps(context)}\n\nUser: {body.message}"},
+            {"role": "user", "content": f"Fleet context: {json.dumps(context)}\n\nUser: {assistant.redact_for_draft(body.message)}"},
         ],
         max_tokens=300,
         temperature=0.2,
@@ -192,7 +195,7 @@ class DraftBody(BaseModel):
 async def draft(body: DraftBody, user: dict = Depends(current_user)):
     res = await drafts.write_proposal(
         user, job_id=body.jobId, title=body.jobTitle, description=body.jobDescription, url=body.jobUrl,
-        platform=body.platform, match_score=body.matchScore, skills=body.skills, user_name=body.userName,
+        platform=body.platform, match_score=body.matchScore, skills=body.skills,
         tone=body.tone, instructions=body.instructions)
     return {"ok": True, **res}
 

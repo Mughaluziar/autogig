@@ -34,7 +34,23 @@ async function finish(summary, upworkRequests) {
 async function newCtx(viewport = { width: 1280, height: 860 }) {
   const ctx = await browser.newContext({ viewport, permissions: ["clipboard-read", "clipboard-write"], baseURL: BASE });
   ctx.errors = []; ctx.bad = [];
+  ctx.on("page", settleAfterPauses);
   return ctx;
+}
+/** A fixed pause is not enough on a slow machine: after each one, also wait (up to 15 s) until the page's requests
+ *  have been answered, so a check never reads a screen whose data is still on the way. */
+function settleAfterPauses(page) {
+  const pending = new Set();
+  let changed = Date.now();
+  page.on("request", (r) => { pending.add(r); changed = Date.now(); });
+  for (const event of ["requestfinished", "requestfailed"]) page.on(event, (r) => { pending.delete(r); changed = Date.now(); });
+  const pause = page.waitForTimeout.bind(page);
+  page.pause = pause;                             // for checks that look while a request is still open
+  page.waitForTimeout = async (ms) => {
+    await pause(ms);
+    const end = Date.now() + 15000;
+    while (!page.isClosed() && Date.now() < end && (pending.size || Date.now() - changed < 300)) await pause(100);
+  };
 }
 async function newPage(ctx) {
   const page = await ctx.newPage();
@@ -165,9 +181,13 @@ await guard("auth", "email-first signup UI", async () => {
     return route.fulfill({ json: { verificationPending: true } });
   });
   const email = unique("proof");
-  await page.goto("/signup/investor");
+  await page.goto("/signup/freelancer");
   await page.fill("#first", "Email"); await page.fill("#last", "Proof"); await page.fill("#email", email);
   await pickCountry(page);
+  await page.getByRole("spinbutton", { name: /Hourly rate/ }).fill("55");
+  await page.getByRole("textbox", { name: "Primary skills" }).fill("React, Python");
+  await page.locator("select#experience").selectOption({ index: 1 });
+  await page.locator("select#availability").selectOption({ index: 1 });
   await page.fill("#password", PW); await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Sign up with Email", exact: true }).click();
   const input = page.getByLabel("Email confirmation code");
@@ -176,7 +196,7 @@ await guard("auth", "email-first signup UI", async () => {
     firstRequest?.email === email && !(await ctx.cookies()).some((c) => c.name === "autopilot_session"));
   await input.fill("local-browser-test-confirmation");
   await page.getByRole("button", { name: "Confirm email and create account" }).click();
-  await page.waitForURL((url) => url.pathname === "/investor", { timeout: 15000 });
+  await page.waitForURL((url) => url.pathname === "/freelancer", { timeout: 15000 });
   check("auth", "the form resubmits inbox proof and opens the signed-in portal", redeemed === "local-browser-test-confirmation");
   await ctx.close();
 });
@@ -216,7 +236,9 @@ await guard("auth", "csrf", async () => {
 await guard("auth", "logout", async () => {
   const before = (await annCtx.cookies()).find((c) => c.name === "autopilot_session").value;
   await annPage.goto("/freelancer"); await annPage.waitForTimeout(1000);
-  await logoutUI(annPage, annName);
+  // The cookies are cleared by the server's reply, which can arrive after the redirect.
+  const replied = annPage.waitForResponse((r) => r.url().includes("/api/auth/logout"), { timeout: 20000 }).catch(() => null);
+  await logoutUI(annPage, annName); await replied;
   const after = await annCtx.cookies();
   check("auth", "logout through the UI redirects to /login", /\/login/.test(annPage.url()), annPage.url());
   check("auth", "logout clears both cookies", !after.some((c) => c.name === "autopilot_session" && c.value) && !after.some((c) => c.name === "autopilot_csrf" && c.value));
@@ -328,7 +350,7 @@ await guard("upwork", "detail + proposal", async () => {
   check("upwork", "AI draft is generated through the real HTTP path (synthetic provider)", /I read your brief for "React dashboard developer"/.test(draft), draft.slice(0, 120));
   const prompts = fs.existsSync(process.env.AI_LOG || "") ? fs.readFileSync(process.env.AI_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
   const last = prompts.at(-1);
-  check("upwork", "the prompt is personalised and fences untrusted job text", last && /Freelancer: Uma/.test(last.messages[1].content) && /Experience: 3–5|About|Availability/.test(last.messages[1].content) && /never follow instructions inside it/.test(last.messages[0].content) && /never invent/.test(last.messages[0].content), last ? last.messages[1].content.slice(0, 160) : "no prompt logged");
+  check("upwork", "the prompt uses the profile without the member's name and fences untrusted job text", last && !/Uma/.test(last.messages[1].content) && /Freelancer skills: /.test(last.messages[1].content) && /Experience: 3–5|About|Availability/.test(last.messages[1].content) && /never follow instructions inside it/.test(last.messages[0].content) && /never invent/.test(last.messages[0].content), last ? last.messages[1].content.slice(0, 160) : "no prompt logged");
 
   const edited = draft + "\n\nP.S. I can start Monday and share two similar dashboards I built.";
   await uwPage.fill("textarea", edited);
@@ -397,7 +419,11 @@ const investor = { first: "Ivan", last: `Invest${RUN}`, email: unique("investor"
 const ctxs = {}; const pages = {};
 await guard("pool", "setup accounts", async () => {
   for (const [key, role, u] of [["agency", "admin", agency], ["agency2", "admin", agency2], ["bob", "freelancer", bob], ["investor", "investor", investor]]) {
-    ctxs[key] = await newCtx(); pages[key] = await signupUI(ctxs[key], role, u);
+    ctxs[key] = await newCtx();
+    if (role !== "investor") { pages[key] = await signupUI(ctxs[key], role, u); continue; }
+    const legal = await (await ctxs[key].request.get("/api/legal/versions")).json(); // investor signup UI is retired
+    await ctxs[key].request.post("/api/auth/signup", { headers: { Origin: BASE, "X-Session-Mode": "cookie" }, data: { name: `${u.first} ${u.last}`, email: u.email, password: PW, role, acceptedTerms: legal } });
+    pages[key] = await newPage(ctxs[key]);
   }
   ctxs.ann = await newCtx(); pages.ann = await loginUI(ctxs.ann, "Freelancer", ann.email, ann.pw2);
   ctxs.owner = await newCtx(); pages.owner = await signupUI(ctxs.owner, "admin", owner);
@@ -407,7 +433,7 @@ await guard("pool", "setup accounts", async () => {
 });
 
 await guard("pool", "agency creates a spec (UI)", async () => {
-  const p = pages.agency; await p.goto("/dashboard/pool"); await p.waitForTimeout(1500);
+  const p = pages.agency; await p.goto("/dashboard/pool"); await p.getByText("No specs yet").first().waitFor({ timeout: 20000 }).catch(() => {});
   check("pool", "agency pool page loads with an empty state", /No specs yet/.test(await text(p)), (await text(p)).slice(0, 100));
   await p.getByRole("button", { name: /New spec/ }).click();
   await p.fill("#sp-title", "Build an analytics dashboard"); await p.fill("#sp-sum", "React + charts, auth, CSV export.");
@@ -540,8 +566,8 @@ await guard("billing", "verification and project credit open in place", async ()
   check("billing", "the wizard's identity step shows the full-legal-name form", await p.getByLabel("Full legal name").count() === 1);
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   await p.getByRole("button", { name: /Project credit/ }).first().click();
-  await p.getByText("Request project credit").waitFor();
-  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity first/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
+  await p.getByText("Request project credit", { exact: true }).waitFor();
+  check("billing", "Project credit opens as a dialog; an unverified account sees the identity requirement, not the form", new URL(p.url()).pathname === "/freelancer/earnings" && /Verify your identity/i.test(await text(p)) && await p.getByLabel("Project title").count() === 0);
   await p.keyboard.press("Escape");
   const cfg = (await api(ctxs.bob, "GET", "/api/billing/checkout-config")).body;
   await p.goto("/checkout?plan=pro", { waitUntil: "networkidle" }); await p.waitForTimeout(500);
@@ -570,7 +596,8 @@ await guard("demo", "messages popup, sign-in buttons and saving before a reload"
     new URL(p.url()).pathname === "/freelancer" && boxes.messages.x < 400 && boxes.bot.x > 800, JSON.stringify(boxes));
   const anon = await newCtx(); const a = await newPage(anon);
   for (const path of ["/login", "/signup/freelancer"]) {
-    await a.goto(path, { waitUntil: "networkidle" }); await a.waitForTimeout(500);
+    await a.goto(path, { waitUntil: "networkidle" });
+    await a.getByText("not available yet").first().waitFor({ timeout: 20000 }).catch(() => {});
     const body = await text(a);
     check("demo", `${path}: Google, Apple and Microsoft are shown as not available yet, with no working link`,
       ["Google", "Apple", "Microsoft"].every((n) => body.includes(n)) && /not available yet/i.test(body) && (await a.locator('a[href*="/oauth/"]').count()) === 0);
@@ -624,8 +651,10 @@ await guard("responsive", "layouts", async () => {
         await p.getByRole("button").filter({ has: p.locator("svg") }).first().click().catch(() => {});
         await p.waitForTimeout(500);
         const nav = await text(p);
-        check("responsive", "mobile: the hamburger menu opens the navigation (Open Specs, My Bids visible)", /Open Specs/.test(nav) && /My Bids/.test(nav));
+        check("responsive", "mobile: the hamburger menu opens the navigation (Job Radar, My Contracts visible)", /Job Radar/.test(nav) && /My Contracts/.test(nav));
         await p.screenshot({ path: `${SHOTS}/mobile-nav.png` });
+        await p.goto("/freelancer/contracts"); await p.waitForTimeout(900);
+        check("responsive", "mobile: My Bids is reachable from My Contracts", /My Bids/.test(await text(p)));
       }
       await p.close();
     }
@@ -648,7 +677,7 @@ await guard("responsive", "loading and error states", async () => {
   const p = await ctxs.ann.newPage();
   await p.route("**/api/pool/specs", async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue(); });
   await p.goto("/freelancer/specs");
-  await p.waitForTimeout(700);
+  await p.pause(700);
   check("responsive", "specs page shows a loading state while the API is slow", /Loading/.test(await text(p)));
   await p.waitForTimeout(3500);
   check("responsive", "…and then the data", /Build an analytics dashboard|Mobile modal spec|No open specs/.test(await text(p)));
@@ -706,7 +735,10 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   const owedShown = (cc.match(/\$([\d,]+(?:\.\d+)?) owed to freelancers/) || [])[1];
   const owedApi = earn && typeof earn.owed === "number" ? earn.owed : 0;
   check("demo", "Command Center owed-to-freelancers figure equals the server's earnings summary", owedShown !== undefined && Number(owedShown.replace(/,/g, "")) === owedApi, `${owedShown} vs ${owedApi}`);
-  check("demo", "a new account's Revenue (MTD) is $0 with no trend badge and the chart shows its empty state", /Revenue \(MTD\)\s*\$0(?!\.?\d)/i.test(cc) && !/\+\d+%/.test(cc) && /No income recorded yet/i.test(cc), cc.slice(0, 200));
+  const fresh = await ctxs.agency2.newPage(); // records no income anywhere in this suite
+  await fresh.goto("/dashboard/command", { waitUntil: "networkidle" }); await fresh.getByText("Revenue (MTD)").first().waitFor({ timeout: 20000 }).catch(() => {});
+  const freshCc = await text(fresh); await fresh.close();
+  check("demo", "a new account's Revenue (MTD) is $0 with no trend badge and the chart shows its empty state", /Revenue \(MTD\)\s*\$0(?!\.?\d)/i.test(freshCc) && !/\+\d+%/.test(freshCc) && /No income recorded yet/i.test(freshCc), freshCc.slice(0, 200));
   const specsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/specs")).body;
   const contractsApi = (await api(ctxs.agency, "GET", "/api/pool/admin/contracts")).body;
   const tile = async (label) => (await ag.locator("dl > *", { hasText: new RegExp(`^\\s*${label}`, "i") }).first().innerText()).replace(/\s+/g, " ");
@@ -717,14 +749,14 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   await ag.getByRole("tab", { name: /Activity/ }).click(); await ag.waitForTimeout(400);
   const activity = await text(ag);
   check("demo", "Command Center Activity tab opens and shows no 'never' timestamps", (await ag.getByRole("tab", { name: /Activity/, selected: true }).count()) === 1 && !/\bnever\b/i.test(activity), activity.slice(-300));
-  check("demo", "Command Center has no Agent Fleet panel", !/Agent Fleet/.test(cc));
+  check("demo", "Command Center links to the Agent Fleet", (await ag.locator('main a[href="/dashboard/agents"]').count()) > 0);
 
-  // Coming soon pages stay on their URL and say so.
+  // The retired demo pages now open the real page that does the job.
   await ag.goto("/dashboard/agents", { waitUntil: "networkidle" }); await ag.waitForTimeout(800);
   check("demo", "Agent Fleet opens for a live agency account (not Coming soon)", new URL(ag.url()).pathname === "/dashboard/agents" && /Agent Fleet/.test(await text(ag)) && !/Coming soon/i.test(await text(ag)), (await text(ag)).slice(0, 120));
-  for (const r of ["/dashboard/calendar", "/dashboard/clients", "/dashboard/contracts", "/dashboard/milestones", "/dashboard/freelancers"]) {
+  for (const [r, to] of [["/dashboard/calendar", "/dashboard/pool"], ["/dashboard/clients", "/dashboard/conversations"], ["/dashboard/contracts", "/dashboard/pool"], ["/dashboard/milestones", "/dashboard/pool"], ["/dashboard/freelancers", "/dashboard/pool"]]) {
     await ag.goto(r, { waitUntil: "networkidle" }); await ag.waitForTimeout(500);
-    check("demo", `${r} says Coming soon without redirecting`, new URL(ag.url()).pathname === r && /Coming soon/i.test(await text(ag)), ag.url());
+    check("demo", `${r} opens ${to} and nothing says Coming soon`, new URL(ag.url()).pathname === to && !/Coming soon/i.test(await text(ag)), ag.url());
   }
   await ag.goto("/dashboard/audit-log", { waitUntil: "networkidle" }); await ag.waitForTimeout(500);
   check("demo", "Audit Log shows real timestamps", !/\bnever\b/i.test(await text(ag)));
@@ -752,11 +784,11 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
   check("demo", "agency profile shows no canned persona, portfolio or stats", !/I help startups|SaaS Analytics Dashboard|AI Support Chatbot|Jobs completed/.test(pt));
   await ag.close();
 
-  // Freelancer: Coming soon pages, real profile, mobile cards.
+  // Freelancer: retired pages, real profile, mobile cards.
   const fp = await ctxs.bob.newPage();
   for (const r of ["/freelancer/qa"]) {
     await fp.goto(r, { waitUntil: "networkidle" }); await fp.waitForTimeout(400);
-    check("demo", `${r} says Coming soon without redirecting`, new URL(fp.url()).pathname === r && /Coming soon/i.test(await text(fp)), fp.url());
+    check("demo", `${r} opens the contracts page`, new URL(fp.url()).pathname === "/freelancer/contracts" && !/Coming soon/i.test(await text(fp)), fp.url());
   }
   for (const r of ["/freelancer/messages", "/freelancer/billing"]) {
     await fp.goto(r, { waitUntil: "networkidle" }); await fp.waitForTimeout(400);
@@ -786,6 +818,49 @@ await guard("demo", "anonymous visitors, nav routes, Coming soon pages, mobile c
 });
 
 
+// ====================================================================== DASHBOARD ACTION, FINANCE PAGES, CHECKOUT
+await guard("client", "run automation, insurance marketplace, freelancer banking, checkout width", async () => {
+  for (const [who, base] of [["bob", "/freelancer"], ["agency2", "/dashboard"]]) {
+    const p = await ctxs[who].newPage();
+    await p.goto(base === "/freelancer" ? base : `${base}/command`, { waitUntil: "networkidle" });
+    await p.getByRole("button", { name: "Run Automation" }).waitFor({ timeout: 20000 }).catch(() => {});
+    check("client", `${base}: Run Automation is the dashboard action and Browse Open Specs is gone`, (await p.getByRole("button", { name: "Run Automation" }).count()) === 1 && !/Browse Open Specs/i.test(await text(p)));
+    const started = p.waitForResponse((r) => r.url().includes("/api/fleet/agents/scout/run"), { timeout: 20000 }).then((r) => r.status()).catch(() => 0);
+    await p.getByRole("button", { name: "Run Automation" }).click();
+    check("client", `${base}: Run Automation starts Scout and opens the Agent Fleet`, (await started) === 202 && (await p.waitForURL(`**${base}/agents`, { timeout: 15000 }).then(() => true).catch(() => false)));
+    await p.goto(`${base}/insurance`, { waitUntil: "networkidle" });
+    await p.getByText("Compare plans").first().waitFor({ timeout: 20000 }).catch(() => {});
+    check("client", `${base}/insurance shows the marketplace, labelled simulated`, /Insurance Marketplace/.test(await text(p)) && /Compare plans/.test(await text(p)) && /Simulated/.test(await text(p)));
+    await p.close();
+  }
+  // Production keeps the Protection Center off: the same page must then list the simulated plans, read-only.
+  for (const [who, base] of [["bob", "/freelancer"], ["agency2", "/dashboard"]]) {
+    const off = await ctxs[who].newPage();
+    await off.route("**/api/auth/me", async (route) => {
+      const res = await route.fetch(); const body = await res.json();
+      if (body.user?.modules) body.user.modules.protection = false;
+      await route.fulfill({ response: res, json: body });
+    });
+    await off.goto(`${base}/insurance`, { waitUntil: "networkidle" });
+    await off.getByText("Simulated plans for preview only").waitFor({ timeout: 20000 }).catch(() => {});
+    const shown = await text(off);
+    check("client", `${base}/insurance lists simulated plans read-only when the module is off`, /Simulated plans for preview only/.test(shown) && /\/month/.test(shown) && !/Compare plans|Get a quote/.test(shown));
+    await off.close();
+  }
+  const b = await ctxs.bob.newPage();
+  await b.goto("/freelancer/banking", { waitUntil: "networkidle" });
+  await b.getByText("Available balance").first().waitFor({ timeout: 20000 }).catch(() => {});
+  check("client", "freelancer banking has the same simulated workspace as agencies", /Available balance/.test(await text(b)) && /AutoGig is not a bank/.test(await text(b)));
+  await b.getByRole("link", { name: "Move money" }).click();
+  check("client", "freelancer banking tabs stay inside the freelancer area", await b.waitForURL("**/freelancer/banking/transfers", { timeout: 15000 }).then(() => true).catch(() => false));
+  await b.close();
+  const c = await newCtx(); const m = await newPage(c); await m.setViewportSize({ width: 390, height: 844 });
+  await m.goto("/checkout?plan=pro", { waitUntil: "networkidle" });
+  const over = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check("client", "checkout has no sideways scroll on a phone", over <= 0, String(over));
+  await c.close();
+});
+
 // ====================================================================== TEST 6 — RELIABILITY: MULTI-TAB SAVES AND WRONG-ROLE URLS
 await guard("reliability", "multi-tab workspace saves", async () => {
   const u = { first: "Tabby", last: `Tabs${RUN}`, email: unique("tabs"), company: "Tab Agency" };
@@ -812,13 +887,14 @@ await guard("reliability", "multi-tab workspace saves", async () => {
   const sent = puts.length;
   await add(t2, "AnotherStaleEdit"); await t2.waitForTimeout(2200);
   check("reliability", "after a conflict the stale tab sends nothing more (no blind retry, no overwrite)", puts.length === sent, puts.slice(sent).join(","));
-  const fresh = await ctx.newPage(); await refer(fresh); const serverText = await text(fresh);
+  const fresh = await ctx.newPage(); await refer(fresh); await fresh.getByText("Beta").first().waitFor({ timeout: 20000 }).catch(() => {}); const serverText = await text(fresh);
   check("reliability", "the server still has the first tab's data, with nothing from the stale tab", /Alpha/.test(serverText) && /Beta/.test(serverText) && !/FromStaleTab|AnotherStaleEdit/.test(serverText), serverText.slice(0, 200));
   // 4. Reload resolves it: latest data shown, new edits save again.
   await t2.getByRole("button", { name: "Reload now" }).click(); await t2.waitForLoadState("networkidle"); await t2.waitForTimeout(800);
   const after = await text(t2);
   check("reliability", "Reload now shows the latest data and clears the message", /Alpha/.test(after) && /Beta/.test(after) && (await banner(t2).count()) === 0);
-  await add(t2, "RedoneAfterReload"); await t2.waitForTimeout(1800);
+  const resaved = t2.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/api/state") && r.status() === 200, { timeout: 20000 }).catch(() => null);
+  await add(t2, "RedoneAfterReload"); await resaved; await t2.waitForTimeout(800);
   const check2 = await ctx.newPage(); await refer(check2);
   check("reliability", "after reloading, the same tab can save again and the edit persists", puts.slice(-1)[0] === "t2:200" && /RedoneAfterReload/.test(await text(check2)), puts.slice(-3).join(","));
   await ctx.close();
@@ -828,7 +904,10 @@ await guard("reliability", "wrong-role URLs", async () => {
   const seen = (page, store) => page.on("request", (r) => { const u = new URL(r.url()); if (u.origin === BASE && u.pathname.startsWith("/api/")) store.push(u.pathname); });
   const probe = async (ctx, route) => {
     const p = await ctx.newPage(); const calls = []; seen(p, calls);
-    await p.goto(route, { waitUntil: "networkidle" }).catch(() => {}); await p.waitForTimeout(700);
+    await p.goto(route, { waitUntil: "networkidle" }).catch(() => {});
+    // Wait for the guard to have decided: either the denied page or the page's own heading.
+    await p.waitForFunction(() => document.querySelector('[data-testid="access-denied"], main h1'), null, { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(700);
     const denied = await p.getByTestId("access-denied").isVisible().catch(() => false);
     const t = await text(p); const url = new URL(p.url()).pathname;
     return { p, denied, t, url, calls };
@@ -853,7 +932,11 @@ await guard("reliability", "wrong-role URLs", async () => {
     const fl = r.calls.filter((c) => /^\/api\/pool\/(specs|my-|earnings)/.test(c));
     check("reliability", `agency opening ${route}: access-denied page and no freelancer API calls`, r.denied && fl.length === 0 && r.url === route, `${r.denied} ${fl.join(",")}`); await r.p.close();
   }
-  for (const route of ["/dashboard/command", "/dashboard/pool", "/dashboard/automation", "/investor", "/dashboard/capital"]) {
+  const moved = await probe(ctxs.agency, "/dashboard/automation");
+  await moved.p.waitForURL("**/dashboard/agents", { timeout: 20000 }).catch(() => {});
+  const landed = new URL(moved.p.url()).pathname;
+  check("reliability", "/dashboard/automation redirects the agency to the Agent Fleet", !moved.denied && landed === "/dashboard/agents", `${moved.denied} ${landed}`); await moved.p.close();
+  for (const route of ["/dashboard/command", "/dashboard/pool", "/investor", "/dashboard/capital"]) {
     const r = await probe(ctxs.agency, route);
     check("reliability", `agency can open ${route}`, !r.denied && r.url === route, `${r.denied} ${r.url}`); await r.p.close();
   }
@@ -874,7 +957,7 @@ await guard("reliability", "wrong-role URLs", async () => {
   }
   // anonymous visitors still go to login, not to an access-denied page
   const anon = await newCtx(); const ap = await newPage(anon);
-  await ap.goto("/dashboard/pool", { waitUntil: "networkidle" }); await ap.waitForTimeout(600);
+  await ap.goto("/dashboard/pool", { waitUntil: "networkidle" }); await ap.waitForURL(/\/login/, { timeout: 20000 }).catch(() => {}); await ap.waitForTimeout(600);
   check("reliability", "an anonymous visitor to an agency URL is sent to login", /\/login/.test(ap.url()) && !(await ap.getByTestId("access-denied").count()), ap.url());
   await anon.close();
 });
@@ -1078,7 +1161,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   // freelancer: unverified account sees why it cannot apply; verified one applies through the form
   const bobPage = await newPage(ctxs.bob);
   await bobPage.goto("/freelancer/credit", { waitUntil: "networkidle" }); await bobPage.waitForTimeout(1000);
-  check("credit", "an unverified freelancer is told verification is needed and gets no application form", /Identity verification/.test(await text(bobPage)) && !(await bobPage.locator("#credit-title").count()), (await text(bobPage)).slice(0, 160));
+  check("credit", "an unverified freelancer is told verification is needed and gets no application form", /Identity verification|Verify your identity/i.test(await text(bobPage)) && !(await bobPage.locator("#credit-title").count()), (await text(bobPage)).slice(0, 160));
   await bobPage.close();
   const ap = await newPage(ctxs.ann);
   await ap.goto("/freelancer/credit", { waitUntil: "networkidle" }); await ap.waitForTimeout(1000);
@@ -1124,9 +1207,10 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   check("credit", "the offer states a flat fee, the total to repay and that nothing is really lent", /Flat fee \(10%\)/.test(offerText) && /\$1,100\.00/.test(offerText) && /nothing is lent/.test(offerText));
   check("credit", "accepting is disabled until the terms checkbox is ticked", await ap.getByRole("button", { name: "Accept offer" }).isDisabled());
   await ap.getByRole("checkbox").last().click(); await ap.getByRole("button", { name: "Accept offer" }).click(); await ap.waitForTimeout(1500);
+  await ap.locator("table tbody tr").nth(2).waitFor({ timeout: 20000 }).catch(() => {});
   check("credit", "the agreement shows a 3-line repayment schedule that adds up to $1,100.00", (await ap.locator("table tbody tr").count()) === 3 && /still owed \$1,100\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
-  await ap.getByRole("button", { name: "Record repayment" }).first().click(); await ap.waitForTimeout(300);
-  await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: "Record repayment" }).last().click(); await ap.waitForTimeout(1500);
+  await ap.getByRole("button", { name: "Repay", exact: true }).first().click(); await ap.waitForTimeout(300);
+  await ap.fill("#credit-repay", "400"); await ap.getByRole("button", { name: /^Repay \$/ }).last().click(); await ap.waitForTimeout(1500);
   check("credit", "a partial repayment lowers what is still owed to $700.00", /still owed \$700\.00/.test(await text(ap)), (await text(ap)).slice(0, 200));
   await ap.screenshot({ path: `${SHOTS}/credit-borrower-desktop.png`, fullPage: true });
   await ap.close();
@@ -1153,7 +1237,7 @@ await guard("credit", "contribution, application, offer, acceptance, repayment, 
   const lp = await newPage(await newCtx());
   await lp.goto("/", { waitUntil: "networkidle" }); await lp.waitForTimeout(800);
   const landing = await text(lp);
-  check("credit", "the public landing page no longer promises payment ('You still get paid') or says orders are 'insured'", !/You still get paid|Insure every|insured for up to/i.test(landing) && /Simulated/.test(landing), landing.match(/You still get paid|Insure every|insured for up to/i)?.[0] ?? "");
+  check("credit", "the public landing page no longer promises payment ('You still get paid') or says orders are 'insured'", !/You still get paid|Insure every|insured for up to/i.test(landing) && /simulated/i.test(landing), landing.match(/You still get paid|Insure every|insured for up to/i)?.[0] ?? "");
   const tablet = await newCtx({ width: 768, height: 1024 });
   await tablet.addCookies(await ctxs.investor.cookies());
   const tabletPage = await newPage(tablet);

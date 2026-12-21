@@ -20,7 +20,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import email as mail, llm, repo
+from .. import assistant, email as mail, llm, repo
 from ..auth import current_user, require_owner
 from ..config import get_settings
 
@@ -82,11 +82,11 @@ def draft_email(body: EmailDraftBody):
             {
                 "role": "user",
                 "content": (
-                    f"Write a cold email to {body.agencyName or 'an agency'}"
-                    f"{f' (focus: {body.focus})' if body.focus else ''}. "
+                    f"Write a cold email to {assistant.redact_for_draft(body.agencyName) or 'an agency'}"
+                    f"{f' (focus: {assistant.redact_for_draft(body.focus)})' if body.focus else ''}. "
                     f"Product: AutoGig — AI agents that find freelance work, write proposals, "
                     f"manage clients and track revenue. Offer: {offer}. "
-                    f"Signed: {body.senderName or 'the AutoGig team'}."
+                    "Sign off with exactly [sender]."
                 ),
             },
         ],
@@ -100,7 +100,7 @@ def draft_email(body: EmailDraftBody):
     if not match:
         return _email_fallback(body)
     subject = match.group(1).strip().strip('"')
-    body_text = raw[match.end():].strip()
+    body_text = raw[match.end():].strip().replace("[sender]", body.senderName or "the AutoGig team")
     if not subject or len(body_text) < 40:
         return _email_fallback(body)
     return {"subject": subject, "body": body_text, "aiGenerated": True}
@@ -131,6 +131,8 @@ def _outreach_fallback(body: OutreachDraftBody) -> dict:
 
 @router.post("/growth/outreach/draft")
 def draft_outreach(body: OutreachDraftBody):
+    # The recipient's and sender's names are filled in here, not sent to the provider.
+    context = assistant.redact_for_draft(body.context, assistant.private_terms({"name": body.target}))
     raw = llm.chat(
         [
             {
@@ -144,11 +146,11 @@ def draft_outreach(body: OutreachDraftBody):
             {
                 "role": "user",
                 "content": (
-                    f"Platform: {body.platform}. Recipient: {body.target}."
-                    f"{f' Context: {body.context}.' if body.context else ''}"
-                    f"{f' Sender offers: {body.service}.' if body.service else ''}"
+                    f"Platform: {body.platform}. Address the recipient as [recipient]."
+                    f"{f' Context: {context}.' if context else ''}"
+                    f"{f' Sender offers: {assistant.redact_for_draft(body.service)}.' if body.service else ''}"
                     " Product: AutoGig — an AI workspace that finds freelance gigs and writes proposals. "
-                    f"Signed: {body.senderName or 'a freelancer'}."
+                    "Sign off with exactly [sender]."
                 ),
             },
         ],
@@ -156,7 +158,8 @@ def draft_outreach(body: OutreachDraftBody):
     )
     if not raw or len(raw) < 30:
         return _outreach_fallback(body)
-    return {"message": raw.strip(), "aiGenerated": True}
+    message = raw.strip().replace("[recipient]", body.target or "there").replace("[sender]", body.senderName or "a freelancer")
+    return {"message": message, "aiGenerated": True}
 
 
 # --------------------------------------------------------------------------- #

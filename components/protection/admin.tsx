@@ -1,4 +1,5 @@
 "use client";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import * as React from "react";
 import Link from "next/link";
 import { ShieldAlert, ShieldOff } from "lucide-react";
@@ -10,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Stat } from "@/components/credit/common";
 import { API_URL } from "@/lib/api";
 import { pct, usd } from "@/lib/capital";
 import {
@@ -21,6 +21,8 @@ import {
 import {
   BusyButton, CenterContext, DemoTag, ErrorText, Field, Note, Panel, Row, useAct, useIntentKey, useProtectionStaff, type CenterValue,
 } from "./common";
+import { CommissionButton, LedgerTab, PartnerCallsTab, ReconcileIssues, StatementsTab } from "./admin-books";
+import { ClaimsTab, EnrollmentsTab, ProductsTab } from "./admin-insurance";
 
 const APPROVALS_HREF = "/dashboard/compliance?tab=approvals";
 type Can = { manage: boolean };
@@ -77,17 +79,29 @@ export function ProtectionAdmin() {
           <div className="-mx-1 overflow-x-auto px-1">
             <TabsList className="w-max">
               <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
+              <TabsTrigger value="claims">Claims</TabsTrigger>
+              <TabsTrigger value="products">Products</TabsTrigger>
+              <TabsTrigger value="statements">Statements</TabsTrigger>
               <TabsTrigger value="money">Funds</TabsTrigger>
+              <TabsTrigger value="ledger">Ledger</TabsTrigger>
               <TabsTrigger value="liquidity">Liquidity facility</TabsTrigger>
               <TabsTrigger value="partners">Partners</TabsTrigger>
+              <TabsTrigger value="calls">Partner calls</TabsTrigger>
               <TabsTrigger value="programs">Sponsored programs</TabsTrigger>
               <TabsTrigger value="demo">Demo tools</TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="overview"><OverviewTab d={d} reconcile={reconcile.data} reconcileLoaded={reconcile.loaded} /></TabsContent>
+          <TabsContent value="enrollments"><EnrollmentsTab partners={d.partners} can={can} /></TabsContent>
+          <TabsContent value="claims"><ClaimsTab partners={d.partners} /></TabsContent>
+          <TabsContent value="products"><ProductsTab partners={d.partners} can={can} /></TabsContent>
+          <TabsContent value="statements"><StatementsTab partners={d.partners} can={can} /></TabsContent>
           <TabsContent value="money"><FundsTab d={d} can={can} /></TabsContent>
+          <TabsContent value="ledger"><LedgerTab funds={d.fundCatalog} /></TabsContent>
           <TabsContent value="liquidity"><LiquidityTab l={d.liquidity} can={can} /></TabsContent>
           <TabsContent value="partners"><PartnersTab partners={d.partners} can={can} /></TabsContent>
+          <TabsContent value="calls"><PartnerCallsTab partners={d.partners} /></TabsContent>
           <TabsContent value="programs"><ProgramsTab programs={d.sponsoredPrograms} can={can} /></TabsContent>
           <TabsContent value="demo"><DemoTab partners={d.partners} can={can} /></TabsContent>
         </Tabs>
@@ -119,12 +133,8 @@ function OverviewTab({ d, reconcile, reconcileLoaded }: { d: AdminDashboard; rec
           </ul>
         )}
       </Panel>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Object.entries(d.counts).map(([k, v]) => (
-          <div key={k} className="panel p-4"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{COUNT_LABELS[k] ?? k}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{v}</p></div>
-        ))}
-      </div>
+      <SummaryBar uniform className="sm:grid-flow-row sm:grid-cols-4"
+        items={Object.entries(d.counts).map(([k, v]) => ({ label: COUNT_LABELS[k] ?? k, value: String(v) }))} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Ledger integrity" description="Full replay of the protection journal: hash chain, sequence, balance per entry and fund purity."
           actions={<Badge variant={d.ledger.ok ? "success" : "destructive"}>{d.ledger.ok ? "Verified" : "Problems found"}</Badge>}>
@@ -138,19 +148,8 @@ function OverviewTab({ d, reconcile, reconcileLoaded }: { d: AdminDashboard; rec
           actions={reconcile && <Badge variant={reconcile.ok ? "success" : "warning"}>{reconcile.ok ? "No issues" : `${reconcile.issues.length} to look at`}</Badge>}>
           {!reconcileLoaded ? <p role="status" className="text-sm text-muted-foreground">Checking…</p>
             : !reconcile ? <p role="alert" className="text-sm text-destructive">The reconciliation check could not run.</p>
-            : reconcile.issues.length === 0 ? <p className="text-sm text-muted-foreground">Cover, premiums, commissions, grants, savings and the advance book agree with their records.</p>
-            : (
-              <ul className="space-y-2 text-sm">
-                {reconcile.issues.map((i, n) => (
-                  <li key={`${i.kind}-${i.subject}-${n}`} className="rounded-lg border p-2.5">
-                    <div className="flex items-center justify-between gap-2"><span className="font-medium">{i.kind.replace(/_/g, " ")}</span>
-                      <Badge variant={i.severity === "medium" ? "warning" : "destructive"}>{i.severity}</Badge></div>
-                    <p className="text-muted-foreground">{i.detail}</p>
-                    <p className="font-mono text-xs text-muted-foreground">{i.subject}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
+            : reconcile.issues.length === 0 ? <p className="text-sm text-muted-foreground">Cover, premiums, commissions, grants, savings, the advance book and imported partner statements agree with their records.</p>
+            : <ReconcileIssues issues={reconcile.issues} />}
         </Panel>
       </div>
     </div>
@@ -182,13 +181,13 @@ function FundsTab({ d, can }: { d: AdminDashboard; can: Can }) {
         </div>
       </Panel>
       <Panel title="Emergency assistance budget" description={`Grants approved for ${a.month}. Grants are decided in the approval queue.`}>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Free to grant" value={usd(a.cashCents)} />
-          <Stat label="Approved, not paid yet" value={usd(a.reservedCents)} />
-          <Stat label="Granted this month" value={`${usd(a.grantedThisMonthCents)} of ${usd(a.monthlyBudgetCents)}`} />
-          <Stat label="Paid in total" value={usd(a.paidCents)} />
-          <Stat label="Funded in total" value={usd(a.fundedCents)} />
-        </div>
+        <SummaryBar items={[
+          { label: "Free to grant", value: usd(a.cashCents), tag: "Demo" },
+          { label: "Approved, not paid yet", value: usd(a.reservedCents), tag: "Demo" },
+          { label: "Granted this month", value: `${usd(a.grantedThisMonthCents)} of ${usd(a.monthlyBudgetCents)}`, tag: "Demo" },
+          { label: "Paid in total", value: usd(a.paidCents), tag: "Demo" },
+          { label: "Funded in total", value: usd(a.fundedCents), tag: "Demo" },
+        ]} />
         {can.manage && (
           <div className="grid gap-5 border-t pt-4 lg:grid-cols-2">
             <BudgetForm current={a.monthlyBudgetCents} />
@@ -196,13 +195,14 @@ function FundsTab({ d, can }: { d: AdminDashboard; can: Can }) {
           </div>
         )}
       </Panel>
-      <Panel title="Commissions" description="Expected from partners when a premium is paid; booked to operations when the partner pays.">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Stat label="Expected" value={usd(d.commissions.expectedCents)} />
-          <Stat label="Received" value={usd(d.commissions.receivedCents)} />
-          <Stat label="Different from expected" value={d.commissions.variance} />
-          <Stat label="Still outstanding" value={d.commissions.outstanding} />
-        </div>
+      <Panel title="Commissions" description="Expected from partners when a premium is paid; booked to operations when the partner pays."
+        actions={can.manage && <CommissionButton partners={d.partners} />}>
+        <SummaryBar uniform items={[
+          { label: "Expected", value: usd(d.commissions.expectedCents), tag: "Demo" },
+          { label: "Received", value: usd(d.commissions.receivedCents), tag: "Demo" },
+          { label: "Different from expected", value: String(d.commissions.variance) },
+          { label: "Still outstanding", value: String(d.commissions.outstanding) },
+        ]} />
         {d.commissions.byPartner.length > 0 && (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
             {d.commissions.byPartner.map((p) => <Row key={p.partner} label={p.partner}>{usd(p.receivedCents)} of {usd(p.expectedCents)}</Row>)}
@@ -303,12 +303,12 @@ function LiquidityTab({ l, can }: { l: Liquidity; can: Can }) {
       <Panel title="Safety Net lending facility" description={`Draws crypto-pool capital (${l.facility.pool}) into the Safety Net advance book. Every draw is a compliance approval.`}
         actions={<Badge variant={l.facility.status === "active" ? "success" : "warning"}>{l.facility.status === "active" ? "Active" : "Paused"}</Badge>}>
         {l.alerts.length > 0 && <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-warning">{l.alerts.map((a) => <li key={a}>{a}</li>)}</ul>}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Drawn from the pool" value={usd(l.book.drawnCents)} />
-          <Stat label="Free for new offers" value={usd(l.book.availableForOffersCents)} hint={`Loss reserve needed: ${usd(l.book.reserveNeededCents)}`} />
-          <Stat label="Out with members" value={usd(l.book.outstandingCents)} hint={`${usd(l.book.reservedCents)} reserved for offers`} />
-          <Stat label="Room to draw more" value={usd(l.pool.headroomCents)} hint={`Pool NAV ${usd(l.pool.navCents)}; exposure ${pct(l.pool.exposureBps)}`} />
-        </div>
+        <SummaryBar uniform items={[
+          { label: "Drawn from the pool", value: usd(l.book.drawnCents), tag: "Demo" },
+          { label: "Free for new offers", value: usd(l.book.availableForOffersCents), hint: `Loss reserve needed: ${usd(l.book.reserveNeededCents)}`, tag: "Demo" },
+          { label: "Out with members", value: usd(l.book.outstandingCents), hint: `${usd(l.book.reservedCents)} reserved for offers`, tag: "Demo" },
+          { label: "Room to draw more", value: usd(l.pool.headroomCents), hint: `Pool NAV ${usd(l.pool.navCents)}; exposure ${pct(l.pool.exposureBps)}`, tag: "Demo" },
+        ]} />
         <div className="grid gap-5 lg:grid-cols-2">
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
             <Row label="Most of pool NAV">{pct(lim.max_nav_bps)}</Row>

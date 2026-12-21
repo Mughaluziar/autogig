@@ -4,7 +4,8 @@
  * rates are basis points. Nothing here is a real loan, deposit, investment or insurance product.
  */
 import * as React from "react";
-import { API_URL, apiFetch } from "@/lib/api";
+import { API_URL, apiFetch, shareInFlight } from "@/lib/api";
+import type { VerificationRefusal } from "@/lib/verification";
 
 export type Pool = {
   settlement: "simulated"; notice: string; contributionsCents: number; cashCents: number; committedCents: number; availableCents: number;
@@ -15,7 +16,17 @@ export type Limits = {
   minContributionCents: number; maxContributionCents: number; minRequestCents: number; maxRequestCents: number;
   maxInstallments: number; installmentDays: number; offerValidDays: number; defaultAfterDays: number;
 };
-export type CreditOverview = { settlement: "simulated"; notice: string; pool: Pool; limits: Limits; eligibility: { reasons: string[] } };
+/** One line of "how this is worked out": what moved the limit and by how much (backend/app/credit/limits.py). */
+export type LimitFactor = { factor: string; label: string; effectCents: number; value: unknown; detail: string };
+/** A member's credit limit, recomputed on every status read. */
+export type CreditLimit = {
+  limitCents: number; inUseCents: number; availableCents: number; maxCents: number; minRequestCents: number; level: number;
+  band: string | null; agreementsRepaid: number; agreementsDefaulted: number; blockedBy: "prior_default" | "verification_incomplete" | null;
+  factors: LimitFactor[]; formula: string; computedAt?: string; previousLimitCents?: number | null; trigger?: string;
+};
+/** `GET /api/credit/status` and `overview.eligibility`. `verification` has the refusal shape (lib/verification.ts). */
+export type CreditEligibility = { eligible?: boolean; reasons: string[]; verification?: VerificationRefusal | null; limit?: CreditLimit };
+export type CreditOverview = { settlement: "simulated"; notice: string; pool: Pool; limits: Limits; eligibility: CreditEligibility };
 
 export type Offer = {
   principalCents: number; feeBps: number; feeTotalCents: number; installments: number; totalRepayableCents: number;
@@ -42,16 +53,52 @@ export type AppStatus = "submitted" | "offered" | "declined" | "accepted" | "rej
 export type CreditApplication = {
   id: string; title: string; contractId?: string; contractTitle?: string; description: string; requestedCents: number; preferredInstallments: number;
   documents: CreditDocument[]; status: AppStatus; offer: Offer | null; createdAt: string;
-  decision: { note?: string; at?: string } | null; applicantId?: string; applicantEmail?: string; applicantName?: string;
+  decision: { note?: string; at?: string; reasonCodes?: string[] } | null; applicantId?: string; applicantEmail?: string; applicantName?: string;
   signals?: NonNullable<Offer["signals"]>;
+  /** Stored when the application is declined; the full notice is at /applications/{id}/notice. */
+  adverseActionNotice?: DeclineNotice | null;
+  reconsideration?: Reconsideration | null;
 };
+export type Reconsideration = { requestedAt: string; note: string; status: string };
+/**
+ * The notice an applicant receives when credit is declined (backend/app/credit/notices.py).
+ * DRAFT WORDING pending legal review while `wordingStatus` is "draft_pending_legal_review".
+ */
+export type DeclineNotice = {
+  version: string; wordingStatus: string; draft?: boolean; applicationId: string; issuedAt: string; product?: string; title: string;
+  reasons: { code: string; text: string }[]; reviewerNote: string | null;
+  creditReport: { used: boolean; agency: string | null; inquiry: string | null; rights: string | null };
+  reconsideration: { available: boolean; deadline: string; how: string };
+  dispute: string; nonDiscrimination: string; notice?: string; reconsiderationRequest?: Reconsideration | null;
+};
+export const DRAFT_WORDING = "draft_pending_legal_review";
+export type ReasonCode = { code: string; text: string };
 export type Installment = { n: number; dueAt: string; principalCents: number; feeCents: number; principalPaidCents: number; feePaidCents: number };
 export type AgreementStatus = "active" | "late" | "repaid" | "defaulted" | "cancelled";
+export type RepaySource = "wallet" | "external";
 export type CreditAgreement = {
   id: string; title: string; grade: string; principalCents: number; feeBps: number; feeTotalCents: number; status: AgreementStatus;
-  schedule: Installment[]; repayments: { id: string; amountCents: number; at: string }[]; openCents: number; principalOpenCents: number;
+  schedule: Installment[]; repayments: { id: string; amountCents: number; at: string; source?: RepaySource }[]; openCents: number; principalOpenCents: number;
   writtenOffCents: number; acceptedAt: string; applicantId?: string;
 };
+/** Monthly borrower statement for one agreement (backend/app/credit/statements.py). Amounts in cents. */
+export type InstallmentState = "paid" | "part_paid" | "due" | "overdue" | "upcoming";
+export type AgreementStatement = {
+  month: string; availableMonths: string[]; periodStart: string; periodEnd: string;
+  agreement: { id: string; reference: string; title: string; product: string; productLabel: string; status: AgreementStatus;
+    principalCents: number; feeTotalCents: number; totalRepayableCents: number; startedAt: string };
+  openingOwedCents: number; closingOwedCents: number; paidThisMonthCents: number; dueThisMonthCents: number;
+  nextInstallment: StatementInstallment | null;
+  rows: { date: string; type: "disbursement" | "repayment" | "default"; description: string; amountCents: number; principalCents: number;
+    feeCents: number; balanceOwedCents: number; reference?: string }[];
+  installments: StatementInstallment[];
+};
+export type StatementInstallment = {
+  n: number; dueAt: string; amountCents: number; principalCents: number; feeCents: number; paidCents: number; state: InstallmentState; dueThisMonth: boolean;
+};
+export const statementUrl = (agreementId: string, month: string, csv = false) =>
+  `/api/credit/agreements/${encodeURIComponent(agreementId)}/statement${csv ? ".csv" : ""}?month=${encodeURIComponent(month)}`;
+
 export type WithdrawalStatus = "requested" | "paying" | "paid" | "declined" | "cancelled";
 export type Withdrawal = {
   id: string; amountCents: number; status: WithdrawalStatus; note?: string | null; reviewNote?: string | null; createdAt: string;
@@ -81,7 +128,11 @@ export const AGREEMENT_LABELS: Record<AgreementStatus, { label: string; variant:
   defaulted: { label: "Defaulted", variant: "destructive" }, cancelled: { label: "Cancelled", variant: "secondary" },
 };
 
-async function readCredit<T>(path: string): Promise<{ status: number; data: T | null }> {
+function readCredit<T>(path: string): Promise<{ status: number; data: T | null }> {
+  return shareInFlight(path, () => fetchCredit<T>(path));
+}
+
+async function fetchCredit<T>(path: string): Promise<{ status: number; data: T | null }> {
   try {
     const response = await apiFetch(path);
     return { status: response.status, data: response.ok ? await response.json() as T : null };

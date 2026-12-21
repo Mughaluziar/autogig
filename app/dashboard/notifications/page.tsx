@@ -17,7 +17,7 @@ export default function NotificationsPage() {
     <>
       <PageHeader
         title="Notifications"
-        description="System alerts, contract wins, HITL escalations, and self-healing scraper events."
+        description="Updates about your bids, contracts, payments and agents."
         actions={
           <Button variant="outline" onClick={async () => { await apiPost("/api/notifications/read-all"); refresh(); }}>
             <BellOff className="size-4" /> Mark all read{unread > 0 ? ` (${unread})` : ""}

@@ -16,6 +16,7 @@ import {
 import { applyOutcome, executeRun, type FleetDeps } from "@/lib/fleet-engine";
 import { COPILOT_HELP, parseCommand, type CopilotAction } from "@/lib/fleet-copilot";
 import { sampleScan } from "@/lib/fleet-samples";
+import { isFleetPath } from "./fleet-routes";
 
 export const HAS_BACKEND = !DEMO_MODE && !!API_URL;
 const TICK_MS = 20_000;
@@ -30,14 +31,17 @@ type FleetContextValue = {
   live: Record<string, LiveRun>;
   /** Start of the previous visit — what the digest covers. */
   prevVisitAt: string;
-  startRun: (id: string, opts?: { trigger?: RunTrigger; dryRun?: boolean; query?: string }) => StartResult;
+  /** The browser fleet answers at once; the server fleet answers once `POST /fleet/agents/{id}/run` has (409 = blocked). */
+  startRun: (id: string, opts?: { trigger?: RunTrigger; dryRun?: boolean; query?: string }) => StartResult | Promise<StartResult>;
   setAgentState: (ids: string[] | "all", state: AgentState, reason?: string) => void;
   updateAgent: (id: string, patch: Partial<FleetAgent>) => void;
   addAgent: (agent: FleetAgent) => void;
-  duplicateAgent: (id: string) => FleetAgent | null;
+  /** Against the server this resolves once the copy exists, with the id the server gave it. */
+  duplicateAgent: (id: string) => FleetAgent | null | Promise<FleetAgent | null>;
   removeAgent: (id: string) => void;
   updateGuardrails: (patch: Partial<Guardrails>) => void;
-  resolveApproval: (id: string, status: "approved" | "rejected", body?: string) => void;
+  /** Resolves to false when the approval was not recorded (for example, already handled elsewhere). */
+  resolveApproval: (id: string, status: "approved" | "rejected", body?: string) => Promise<boolean>;
   ask: (text: string) => Promise<void>;
   explain: (id: string) => string;
   update: (fn: (f: FleetState) => FleetState) => void;
@@ -141,9 +145,10 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
     },
   }), [userName]);
 
-  const startRunRef = React.useRef<FleetContextValue["startRun"]>(() => ({ blocked: "Not ready" }));
+  type BrowserStart = (id: string, opts?: { trigger?: RunTrigger; dryRun?: boolean; query?: string }) => StartResult;
+  const startRunRef = React.useRef<BrowserStart>(() => ({ blocked: "Not ready" }));
 
-  const startRun = React.useCallback<FleetContextValue["startRun"]>((id, opts = {}) => {
+  const startRun = React.useCallback<BrowserStart>((id, opts = {}) => {
     const f = fleetRef.current;
     const agent = f.agents.find((a) => a.id === id);
     if (!agent) return { blocked: "That agent doesn't exist." };
@@ -226,7 +231,7 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
   const loaded = React.useRef(false);
   // Only while Agent Fleet is actually open. Recording a visit changes the saved workspace, so doing it on
   // every dashboard page load made each new tab invalidate the other tabs' copies of the workspace.
-  const onFleetPage = usePathname().startsWith("/dashboard/agents");
+  const onFleetPage = isFleetPath(usePathname());
   React.useEffect(() => {
     if (!ready || loaded.current || !onFleetPage) return;
     loaded.current = true;
@@ -301,9 +306,9 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
     update((f) => ({ ...f, guardrails: { ...f.guardrails, ...patch } }));
   }, [update]);
 
-  const resolveApproval = React.useCallback((id: string, status: "approved" | "rejected", body?: string) => {
+  const resolveApproval = React.useCallback(async (id: string, status: "approved" | "rejected", body?: string) => {
     const ap = fleetRef.current.approvals.find((a) => a.id === id);
-    if (!ap) return;
+    if (!ap || ap.status !== "pending") return false;
     const text = body ?? ap.body;
     if (status === "approved") {
       // Copy first (needs the click's user activation), then open the listing.
@@ -324,6 +329,7 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
       ...f,
       approvals: f.approvals.map((a) => (a.id === id ? { ...a, body: text, status, resolvedAt: new Date().toISOString() } : a)),
     }));
+    return true;
   }, [update]);
 
   // ---- Copilot
@@ -465,8 +471,11 @@ type ServerFleetResponse = { fleet: FleetState & { running?: string[] }; runs: F
 function ServerFleetProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { toast } = useToast();
+  const demo = useDemoStore();
   const signedIn = !!useAuth().user;
   const [oldFleet, , oldReady] = useWorkspaceSlice<FleetState>("fleet", DEFAULT_FLEET);
+  const hasOldSlice = demo?.state.slices?.fleet !== undefined;
+  const clearMigrated = demo?.clearMigrated;
   const [fleet, setFleet] = React.useState<FleetState>(DEFAULT_FLEET);
   const [ready, setReady] = React.useState(false);
   const [prevVisitAt, setPrevVisitAt] = React.useState("");
@@ -504,22 +513,27 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
   }, [refresh, signedIn, watching]);
 
+  // Move the browser's fleet to the server once (docs/agent-fleet-server.md "Moving the fleet from the workspace"):
+  // import it, then drop `slices.fleet` from the workspace once the server has it (201) or already had one (409).
+  const importTried = React.useRef(false);
   React.useEffect(() => {
-    if (!oldReady) return;
+    if (!oldReady || !hasOldSlice || importTried.current || !clearMigrated) return;
+    importTried.current = true;
     const old = normalizeFleet(oldFleet);
     const changed = old.runs.length || old.approvals.length || old.queue.length || old.chat.length
       || JSON.stringify(old.agents) !== JSON.stringify(DEFAULT_FLEET.agents)
       || JSON.stringify(old.guardrails) !== JSON.stringify(DEFAULT_FLEET.guardrails);
-    if (!changed) return;
+    // An untouched default fleet has nothing to move.
+    if (!changed) { clearMigrated("fleet"); return; }
     void apiCall("/api/fleet/import", { fleet: oldFleet }).then((res) => {
-      if (res && res.status === 201) void refresh();
+      if (!res || (res.status !== 201 && res.status !== 409)) return; // keep the slice; the next load tries again
+      clearMigrated("fleet");
+      if (res.status === 201) void refresh();
     });
-  // Imported server fleets reject repeat imports. Only check once when the old slice becomes ready.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [oldReady]);
+  }, [oldReady, hasOldSlice, oldFleet, clearMigrated, refresh]);
 
   React.useEffect(() => {
-    if (!ready || visited.current || !pathname.startsWith("/dashboard/agents") && !pathname.startsWith("/freelancer/agents")) return;
+    if (!ready || visited.current || !isFleetPath(pathname)) return;
     visited.current = true;
     void apiCall<{ prevVisitAt: string }>("/api/fleet/visit", {}).then((res) => {
       if (res && res.status < 400) setPrevVisitAt(res.data.prevVisitAt);
@@ -537,7 +551,7 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     return result;
   }, [fail, refresh]);
 
-  const startRun: FleetContextValue["startRun"] = (id, opts = {}) => {
+  const startRun = async (id: string, opts: { trigger?: RunTrigger; dryRun?: boolean; query?: string } = {}): Promise<StartResult> => {
     const agent = fleetRef.current.agents.find((a) => a.id === id);
     if (!agent) return { blocked: "That agent doesn't exist." };
     if (!ready) return { blocked: "Your fleet is still loading." };
@@ -545,10 +559,23 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     pending.current.add(id);
     const requestId = newId("pending");
     setLive((current) => ({ ...current, [id]: { runId: requestId, agentId: id, steps: [], startedAt: new Date().toISOString(), dryRun: !!opts.dryRun } }));
-    void change("Run", `/api/fleet/agents/${encodeURIComponent(id)}/run`, {
-      dryRun: !!opts.dryRun, trigger: opts.trigger === "copilot" ? "copilot" : "manual", query: opts.query,
-    }).finally(() => { pending.current.delete(id); });
-    return { runId: requestId };
+    try {
+      const result = await apiCall<{ run?: FleetRun; detail?: string }>(`/api/fleet/agents/${encodeURIComponent(id)}/run`, {
+        dryRun: !!opts.dryRun, trigger: opts.trigger === "copilot" ? "copilot" : "manual", query: opts.query,
+      });
+      if (result?.status === 409) {
+        setLive((current) => { const rest = { ...current }; delete rest[id]; return rest; });
+        return { blocked: result.data?.detail ?? `${agent.name} can't run right now.` };
+      }
+      if (!result || result.status >= 400) {
+        setLive((current) => { const rest = { ...current }; delete rest[id]; return rest; });
+        return { blocked: result?.data?.detail ?? "Could not reach the server. Try again." };
+      }
+      return { runId: result.data?.run?.id ?? requestId };
+    } finally {
+      pending.current.delete(id);
+      void refresh();
+    }
   };
 
   const setAgentState: FleetContextValue["setAgentState"] = (ids, state, reason) => {
@@ -558,23 +585,43 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     void change("Agent update", `/api/fleet/agents/${encodeURIComponent(id)}`, patch, "PATCH");
   };
   const addAgent: FleetContextValue["addAgent"] = (agent) => { void change("Deploy agent", "/api/fleet/agents", agent); };
-  const duplicateAgent: FleetContextValue["duplicateAgent"] = (id) => {
-    const agent = fleetRef.current.agents.find((a) => a.id === id);
-    if (!agent) return null;
-    void change("Duplicate agent", `/api/fleet/agents/${encodeURIComponent(id)}/duplicate`, {});
-    return { ...agent, id: newId("pending"), name: `${agent.name} copy`, state: "paused" };
+  const duplicateAgent: FleetContextValue["duplicateAgent"] = async (id) => {
+    const result = await change("Duplicate agent", `/api/fleet/agents/${encodeURIComponent(id)}/duplicate`, {});
+    return result && result.status < 400 ? (result.data as { agent?: FleetAgent }).agent ?? null : null;
   };
   const removeAgent: FleetContextValue["removeAgent"] = (id) => { void change("Remove agent", `/api/fleet/agents/${encodeURIComponent(id)}`, {}, "DELETE"); };
   const updateGuardrails: FleetContextValue["updateGuardrails"] = (patch) => { void change("Guardrails", "/api/fleet/guardrails", patch, "PATCH"); };
-  const resolveApproval: FleetContextValue["resolveApproval"] = (id, status, body) => {
+  const resolveApproval: FleetContextValue["resolveApproval"] = async (id, status, body) => {
     const approval = fleetRef.current.approvals.find((a) => a.id === id);
-    if (!approval) return;
+    if (!approval) return false;
     const text = body ?? approval.body;
-    if (status === "approved") {
-      void navigator.clipboard?.writeText(text).catch(() => {});
-      if (approval.url) window.open(approval.url, "_blank", "noopener,noreferrer");
+    // Approving is recorded on the server first, so an approval already handled in another tab (409) never opens the
+    // listing. Browsers only allow a new tab and clipboard writes during the click itself, so both happen before the
+    // await: the text is copied (harmless, nothing is sent) and a blank tab is opened, then pointed at the listing
+    // once the server agrees, or closed if it refuses.
+    const approving = status === "approved";
+    if (approving) void navigator.clipboard?.writeText(text).catch(() => {});
+    const tab = approving && approval.url ? window.open("", "_blank") : null;
+    const result = await apiCall<{ detail?: string }>(`/api/fleet/approvals/${encodeURIComponent(id)}`, { status, body: text });
+    if (!result || result.status >= 400) {
+      tab?.close();
+      void refresh();
+      toast({
+        title: result?.status === 409 ? "Already handled" : "Approval failed",
+        description: result?.data?.detail ?? "Could not reach the server. Try again.",
+      });
+      return false;
     }
-    void change("Approval", `/api/fleet/approvals/${encodeURIComponent(id)}`, { status, body: text });
+    if (approving && approval.url) {
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = approval.url;
+      } else {
+        window.open(approval.url, "_blank", "noopener,noreferrer");
+      }
+    }
+    void refresh();
+    return true;
   };
   const update: FleetContextValue["update"] = (fn) => {
     const next = fn(fleetRef.current);
@@ -589,7 +636,13 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     const action = parseCommand(message, fleetRef.current.agents);
     await change("Copilot message", "/api/fleet/chat", { from: "user", text: message });
     let reply = COPILOT_HELP;
-    if (action?.type === "run") { startRun(action.id, action); reply = `Started ${action.id}.`; }
+    if (action?.type === "run") {
+      const name = fleetRef.current.agents.find((a) => a.id === action.id)?.name ?? "that agent";
+      const res = await startRun(action.id, { trigger: "copilot", query: action.query, dryRun: action.dryRun });
+      reply = "blocked" in res
+        ? `I can't run ${name} right now: ${res.blocked}`
+        : `${action.dryRun ? "Dry-running" : "Running"} ${name}${action.query ? ` for “${action.query}”` : ""}. Live steps below.`;
+    }
     else if (action?.type === "pause" || action?.type === "resume" || action?.type === "stop") {
       setAgentState(action.ids, action.type === "resume" ? "running" : action.type === "stop" ? "stopped" : "paused");
       reply = `Updated agent state.`;

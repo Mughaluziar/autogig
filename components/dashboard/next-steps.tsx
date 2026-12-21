@@ -4,12 +4,17 @@ import Link from "next/link";
 import { BadgeCheck, ChevronRight, HandCoins, LifeBuoy } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreditApplyDialog } from "@/components/credit/borrower";
-import { VerificationWizard, type VerifyStep } from "@/components/verification/verification-wizard";
+import { FUNDING_STEPS, VerificationWizard, type VerifyStep } from "@/components/verification/verification-wizard";
 import { API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useVerification } from "@/lib/verification";
+import { identityExpired, useVerification } from "@/lib/verification";
 
-const FUNDING_STEPS: VerifyStep[] = ["identity", "bank", "income"];
+
+/** The server says the simulated modules are closed to this account, so their entry points are hidden too. */
+function useModulesOff() {
+  const { user } = useAuth();
+  return Boolean(API_URL) && user?.modules?.simulated === false;
+}
 
 /** Verification and credit as in-place steps: opens the wizard or the credit sheet, never a separate destination. */
 function useFundingFlow() {
@@ -32,11 +37,15 @@ export function NextSteps({ base }: { base: "/dashboard" | "/freelancer" }) {
   const { user } = useAuth();
   const v = useVerification();
   const flow = useFundingFlow();
-  if (API_URL && !v.loaded) return null;
+  const off = useModulesOff();
+  if (off || (API_URL && !v.loaded)) return null;
   const verified = Boolean(v.data?.identityOk);
+  const expired = identityExpired(v.data);
   const steps = [
-    ...(verified ? [] : [{ key: "verify", onClick: flow.openVerify, icon: BadgeCheck, title: "Verify your identity", sub: "Unlocks project credit and larger limits" }]),
-    { key: "credit", onClick: () => flow.openCredit(), icon: HandCoins, title: verified ? "Borrow against a project" : "Project credit", sub: verified ? "Apply for funds before a project starts" : "Opens after identity is verified" },
+    ...(verified ? [] : [{ key: "verify", onClick: flow.openVerify, icon: BadgeCheck,
+      title: expired ? "Your verification expired — verify again" : "Verify your identity",
+      sub: expired ? "Credit, cards and transfers are paused until you do" : "Unlocks project credit and larger limits (simulated)" }]),
+    { key: "credit", onClick: () => flow.openCredit(), icon: HandCoins, title: verified ? "Borrow against a project" : "Project credit", sub: verified ? "Simulated: apply for funds before a project starts" : "Simulated. Opens after identity is verified" },
   ];
   return (
     <Card data-testid="next-steps">
@@ -67,16 +76,19 @@ export function NextSteps({ base }: { base: "/dashboard" | "/freelancer" }) {
 export function ContractFunding({ id, title }: { id: string; title: string }) {
   const v = useVerification();
   const flow = useFundingFlow();
-  if (!API_URL || !v.loaded) return null;
+  const off = useModulesOff();
+  if (off || !API_URL || !v.loaded) return null;
   const verified = Boolean(v.data?.identityOk);
+  const expired = identityExpired(v.data);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-xs" data-testid="contract-funding">
       {verified ? <HandCoins className="size-3.5 text-primary" /> : <BadgeCheck className="size-3.5 text-primary" />}
       <span className="flex-1 text-muted-foreground">
-        {verified ? <>Need cash before the milestones are approved? Apply for project credit against <b className="font-medium text-foreground">{title}</b>.</>
+        {verified ? <>Need cash before the milestones are approved? Apply for simulated project credit against <b className="font-medium text-foreground">{title}</b>.</>
+          : expired ? "Your verification expired — verify again to use project credit against this contract."
           : "Verify your identity to unlock project credit against this contract."}
       </span>
-      <button type="button" className="font-medium text-primary hover:underline" onClick={() => (verified ? flow.openCredit(id) : flow.openVerify())}>{verified ? "Apply for credit" : "Verify identity"}</button>
+      <button type="button" className="font-medium text-primary hover:underline" onClick={() => (verified ? flow.openCredit(id) : flow.openVerify())}>{verified ? "Apply for credit" : expired ? "Verify again" : "Verify identity"}</button>
       {flow.modals}
     </div>
   );
@@ -86,7 +98,8 @@ export function ContractFunding({ id, title }: { id: string; title: string }) {
 export function VerifyNudge({ text }: { href?: string; text: string }) {
   const v = useVerification();
   const [open, setOpen] = React.useState(false);
-  if (!API_URL || !v.loaded || v.data?.identityOk) return null;
+  const off = useModulesOff();
+  if (off || !API_URL || !v.loaded || v.data?.identityOk) return null;
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm" data-testid="verify-nudge">
       <BadgeCheck className="size-4 text-primary" />

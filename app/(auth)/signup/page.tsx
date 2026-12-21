@@ -16,7 +16,7 @@ const roles = [
     href: "/signup/freelancer",
     icon: Briefcase,
     title: "Freelancer",
-    desc: "Join the vetted pool, bid on broadcast specs, deliver, and get paid.",
+    desc: "Join the freelancer pool, bid on broadcast specs, deliver, and get paid.",
   },
 ];
 

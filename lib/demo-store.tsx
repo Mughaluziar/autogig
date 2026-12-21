@@ -90,6 +90,11 @@ type DemoStoreValue = {
   updateCalendarEvents: (fn: (events: Row[]) => Row[]) => void;
   /** Replace one feature-owned slice of the workspace (see useWorkspaceSlice). */
   updateSlice: <T,>(key: string, fn: (current: T | undefined) => T) => void;
+  /**
+   * Forget browser data that has moved to the server (the fleet slice, marketplace profiles, the Radar pipeline),
+   * with the normal workspace save. Call only after the server confirmed the import.
+   */
+  clearMigrated: (what: "fleet" | "accounts" | "radarApplications") => void;
   reset: () => void;
 };
 
@@ -328,6 +333,16 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     [mutate]
   );
 
+  const clearMigrated = React.useCallback(
+    (what: "fleet" | "accounts" | "radarApplications") =>
+      mutate((d) => {
+        if (what === "fleet") { if (d.slices) delete d.slices.fleet; }
+        else if (what === "accounts") d.accounts = [];
+        else if (d.radar) d.radar.applications = [];
+      }),
+    [mutate]
+  );
+
   const run = React.useCallback(
     (opts?: { niche?: string }) => mutate((d) => runCycle(d, opts)),
     [mutate]
@@ -465,7 +480,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     radarPatchApp: radarPatchAppCb, radarRemoveApp: radarRemoveAppCb,
     radarToggleSaved: radarToggleSavedCb, radarDismiss: radarDismissCb,
     radarSetGoal: radarSetGoalCb,
-    hydrated, conflict, updateLedger, updateCalendarEvents, updateSlice,
+    hydrated, conflict, updateLedger, updateCalendarEvents, updateSlice, clearMigrated,
     reset,
   };
   return <DemoStoreContext.Provider value={value}>{children}</DemoStoreContext.Provider>;

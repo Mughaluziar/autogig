@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { useVerificationGate } from "@/components/verification/verification-gate";
 import { apiCall } from "@/lib/api";
 import { newIdempotencyKey, pct, toCents, usd } from "@/lib/capital";
 import { AGREEMENT_LABELS, WITHDRAWAL_LABELS, useCredit, type CreditOverview, type Statement } from "@/lib/credit";
@@ -162,11 +163,13 @@ function WithdrawCard({ statement, onDone }: { statement: Statement; onDone: () 
   const cents = toCents(amount);
   const ok = cents != null && cents >= 1_000 && cents <= statement.withdrawableCents;
   const waiting = statement.withdrawals.filter((w) => w.status === "requested" || w.status === "paying");
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const gate = useVerificationGate();
+  const submit = async (e?: React.FormEvent): Promise<void> => {
+    e?.preventDefault();
     setBusy("ask");
     const res = await apiCall<{ detail?: string }>("/api/credit/withdrawals", { amountCents: cents, idempotencyKey: key, note });
     setBusy(null);
+    if (gate.intercept(res, () => void submit())) return;
     if (!res || res.status >= 400) return toast({ title: "Request not sent", description: res?.data?.detail ?? "Can't reach the server." });
     toast({ title: "Withdrawal requested", description: "The platform reviews it and pays it when the pool has uncommitted cash. Simulated.", variant: "success" });
     setAmount(""); setNote(""); setKey(newIdempotencyKey());

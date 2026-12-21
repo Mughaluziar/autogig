@@ -30,7 +30,7 @@ import { FreeSafetyTools } from "./safety-tools";
  * The member's Protection & Benefits Center: one design for freelancers and agencies. `basePath` ("/freelancer" or
  * "/dashboard") is where that role's verification and billing pages live.
  */
-export function ProtectionCenter({ basePath }: { basePath: string }) {
+export function ProtectionCenter({ basePath, only }: { basePath: string; only?: "insurance" }) {
   const [version, setVersion] = React.useState(0);
   const overview = useProtectionGet<Overview>(`${BASE}/overview`, version);
   const disclosures = useProtectionGet<Disclosure[]>(`${BASE}/disclosures`, version);
@@ -71,7 +71,9 @@ export function ProtectionCenter({ basePath }: { basePath: string }) {
   }
   return (
     <CenterContext.Provider value={center}>
-      <CenterBody overview={overview.data} />
+      {only === "insurance"
+        ? <div className="space-y-5"><Note tone="warn" title="Simulated">{overview.data.notice}</Note><InsuranceSection /></div>
+        : <CenterBody overview={overview.data} />}
       {pending && (
         <ConsentDialog kind={pending.kind} disclosures={disclosures.data} reload={disclosures.refresh}
           onClose={(ok) => { pending.resolve(ok); setPending(null); if (ok) refreshAll(); }} />

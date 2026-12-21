@@ -32,10 +32,9 @@ import { notifications as notificationsSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
 import { useUnreadMessages } from "@/lib/messages";
 import { MessagesPopup } from "@/components/messages/popup";
-import { EmptyState } from "@/components/shared/empty-state";
 import { CoverOfferPrompt } from "@/components/capital/cover-offer-prompt";
 import { PageTransition } from "@/components/page-transition";
-import { adminNav, freelancerNav, investorNav, isDemoOnlyRoute, type NavItem, type NavSection } from "./nav-config";
+import { adminNav, freelancerNav, investorNav, retiredTarget, type NavItem, type NavSection } from "./nav-config";
 import { isSimulatedPath } from "@/lib/access";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
@@ -53,7 +52,6 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { user, restored, logout, setRole, demoMode } = useAuth();
-  // Demo-data pages stay visible as a roadmap but are marked "Soon".
   // Banking, Marketplace, Capital and Token are simulated demonstrations: the server decides who may open them.
   const hideSimulated = !demoMode && user?.modules?.simulated === false;
   // Compliance areas are listed only for staff holding the permission (the server enforces it on every route).
@@ -62,20 +60,28 @@ export function DashboardShell({
   // A module page (the Protection & Benefits Center) is listed only when the server says this account may open it:
   // with the module off the server answers 404, so there is nothing to link to (also in the frontend-only demo).
   const modules = user?.modules;
-  const moduleOpen = (item: NavItem) => !item.module || (!demoMode && modules?.[item.module] === true);
+  const moduleOpen = (item: NavItem) => (!item.module || (!demoMode && modules?.[item.module] === true))
+    // Insurance is a section of the Protection & Benefits Center: list the placeholder only while that center is closed.
+    && !(item.hideWithModule && !demoMode && modules?.[item.hideWithModule] === true);
   const nav = React.useMemo(
     () => (demoMode ? navItems.map((section) => ({ ...section, items: section.items.filter(moduleOpen) })) : navItems.map((section) => ({
       ...section,
       items: section.items
         .filter(moduleOpen)
         .filter((item) => !(hideSimulated && item.simulated))
-        .filter((item) => !item.permission || permissions === null || permissions.has(item.permission))
-        .map((item) => (isDemoOnlyRoute(item.href) ? { ...item, soon: true } : item)),
+        .filter((item) => !item.permission || permissions === null || permissions.has(item.permission)),
     }))).filter((section) => section.items.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [navItems, demoMode, hideSimulated, permissionKey, modules?.protection]
   );
-  const comingSoon = !demoMode && isDemoOnlyRoute(pathname);
+  // Demo-only pages open the live page that covers the same work (nav-config.ts). The agency targets mean nothing to a
+  // freelancer or investor, who go to their own dashboard instead.
+  const retired = demoMode ? null : retiredTarget(pathname);
+  React.useEffect(() => {
+    if (!retired || !user) return;
+    const reachable = user.role === "admin" || user.owner || pathname.startsWith("/freelancer");
+    router.replace(reachable ? retired : dashboardHomeFor(user.role));
+  }, [retired, user, pathname, router]);
   // Live badges (unread messages) on the items that ask for one.
   const wantsMessages = navItems.some((section) => section.items.some((item) => item.live === "messages"));
   const unreadMessages = useUnreadMessages(!demoMode && wantsMessages && Boolean(user));
@@ -99,7 +105,7 @@ export function DashboardShell({
   const [navQuery, setNavQuery] = React.useState("");
   const navMatches = navQuery.trim()
     ? nav.flatMap((section) => section.items).filter((item) =>
-        !item.soon && item.label.toLowerCase().includes(navQuery.trim().toLowerCase())).slice(0, 6)
+        item.label.toLowerCase().includes(navQuery.trim().toLowerCase())).slice(0, 6)
     : [];
 
   // Auth guard — when the dev bypass is off (NEXT_PUBLIC_DEV_BYPASS_AUTH=false),
@@ -163,13 +169,12 @@ export function DashboardShell({
                   key={item.href}
                   href={item.href}
                   prefetch={false}
-                  title={item.soon ? `${item.label} (coming soon)` : item.label}
+                  title={item.label}
                   className={cn(
                     "relative flex size-10 items-center justify-center rounded-xl transition-all duration-200 hover:scale-105 active:scale-95",
                     active
                       ? "bg-primary/15 text-primary ring-1 ring-primary/40 shadow-[0_0_12px_hsl(var(--primary)/0.5)]"
-                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                    item.soon && !active && "opacity-50"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
                   )}
                 >
                   <item.icon className="size-[18px]" />
@@ -292,7 +297,7 @@ export function DashboardShell({
                 </DropdownItem>
               ))}
               <DropdownSeparator />
-              <Link href="/dashboard/notifications">
+              <Link href={`${basePath(pathname)}/notifications`}>
                 <DropdownItem className="justify-center text-primary">View all</DropdownItem>
               </Link>
             </Dropdown>
@@ -351,7 +356,7 @@ export function DashboardShell({
               Can&apos;t reach the server — some data may be missing or out of date, and changes you make now may not be saved.
             </div>
           )}
-          {isSimulatedPath(pathname) && !comingSoon && (
+          {isSimulatedPath(pathname) && !retired && (
             <div role="note" data-testid="simulated-banner" className="mx-auto mb-4 flex max-w-7xl items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs sm:text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
@@ -362,13 +367,7 @@ export function DashboardShell({
           )}
           <PageTransition>
             <div className="mx-auto max-w-7xl">
-              {comingSoon ? (
-                <EmptyState
-                  title="Coming soon"
-                  description="This section isn't built for live accounts yet, so it's switched off rather than showing made-up data. The freelancer pool, Upwork leads, orders and automation are live."
-                  action={<Button variant="outline" onClick={() => router.push(pathname.startsWith("/freelancer") ? "/freelancer" : "/dashboard/command")}>Back to dashboard</Button>}
-                />
-              ) : !demoMode && !user ? (
+              {retired || (!demoMode && !user) ? (
                 // Not signed in (or the session is still being restored): never mount the page, so it
                 // can't fire data requests that would only come back 401. The redirect to login is above.
                 <div role="status" className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-primary" /></div>
@@ -432,9 +431,6 @@ function NavGroup({
           >
             <item.icon className="size-4 shrink-0" />
             <span className="flex-1 truncate">{item.label}</span>
-            {item.soon && (
-              <Badge variant="secondary" className="h-5 px-1.5">Soon</Badge>
-            )}
             {item.badge && (
               <Badge variant={active ? "secondary" : "destructive"} className="h-5 px-1.5">
                 {item.badge}

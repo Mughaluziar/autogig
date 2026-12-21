@@ -91,7 +91,7 @@ function getContextForPath(pathname: string): ContextConfig {
       ],
     };
   }
-  if (pathname.startsWith("/dashboard/agents") || pathname.startsWith("/dashboard/automation")) {
+  if (pathname.startsWith("/dashboard/agents") || pathname.startsWith("/freelancer/agents") || pathname.startsWith("/dashboard/automation")) {
     return {
       label: "Agent Fleet",
       tip: "Tip: Review guardrails and pending approvals before enabling automated runs.",
@@ -356,7 +356,10 @@ export function AiMascotButton() {
       triggerJoy();
     } else {
       const detail = typeof res?.data.detail === "string" ? res.data.detail : "";
-      reply(
+      // With the AI switched off on the server, the suggested questions still get their built-in answers.
+      const builtIn = res?.status === 503 ? GUEST_ANSWERS[trimmed] : undefined;
+      if (builtIn) reply(builtIn);
+      else reply(
         !res ? "Network error reaching AutoBot. Please check your connection."
           : res.status === 404 ? "AutoBot chat isn't switched on yet."
           : detail || "AutoBot couldn't answer. Please try again.",
@@ -430,11 +433,11 @@ export function AiMascotButton() {
           }}
           aria-label="Open AutoBot help"
           className={cn(
-            "group flex items-center gap-2 rounded-full border border-indigo-400/30 bg-card/90 px-3 py-2 text-xs font-medium text-foreground shadow-lg shadow-indigo-500/15 backdrop-blur-md transition-all hover:scale-105 hover:border-cyan-400/60 hover:shadow-cyan-500/25 active:scale-95",
+            "group flex items-center gap-2 rounded-full border border-violet-400/30 bg-card/90 px-3 py-2 text-xs font-medium text-foreground shadow-lg shadow-violet-500/15 backdrop-blur-md transition-all hover:scale-105 hover:border-cyan-400/60 hover:shadow-cyan-500/25 active:scale-95",
             animationsOn && "animate-fade-in"
           )}
         >
-          <span className="relative flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-400 text-white shadow-inner">
+          <span className="relative flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-white shadow-inner">
             <AstroMiniHead />
           </span>
           <span className="hidden sm:inline">AutoBot</span>
@@ -460,15 +463,15 @@ export function AiMascotButton() {
           role="dialog"
           aria-label="AutoBot AI Assistant"
           className={cn(
-            "absolute bottom-[88px] max-sm:bottom-0 flex max-h-[min(78dvh,560px)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-2xl border border-indigo-400/30 bg-card/95 shadow-2xl shadow-indigo-500/20 backdrop-blur-xl",
+            "absolute bottom-[88px] max-sm:bottom-0 flex max-h-[min(78dvh,560px)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-2xl border border-violet-400/30 bg-card/95 shadow-2xl shadow-violet-500/20 backdrop-blur-xl",
             alignLeft ? "left-0" : "right-0",
             animationsOn && "animate-scale-in"
           )}
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-gradient-to-r from-indigo-500/10 via-transparent to-cyan-500/10 px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-gradient-to-r from-violet-500/10 via-transparent to-cyan-500/10 px-4 py-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-1 text-white shadow-md shadow-indigo-500/30">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 via-violet-500 to-cyan-400 p-1 text-white shadow-md shadow-violet-500/30">
                 <AstroMiniHead />
               </div>
               <div>
@@ -533,7 +536,7 @@ export function AiMascotButton() {
 
           {/* Interactive Onboarding Card */}
           {showOnboarding && currentStep && (
-            <div className="border-b border-indigo-500/20 bg-indigo-500/5 px-4 py-3">
+            <div className="border-b border-violet-500/20 bg-violet-500/5 px-4 py-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
                   Quick Tour · {onboardingStep + 1}/{ONBOARDING_STEPS.length}
@@ -641,7 +644,7 @@ export function AiMascotButton() {
                   type="button"
                   disabled={sending}
                   onClick={() => sendMessage(prompt)}
-                  className="rounded-full border border-indigo-400/25 bg-background/80 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
+                  className="rounded-full border border-violet-400/25 bg-background/80 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
                 >
                   {prompt}
                 </button>
@@ -724,7 +727,7 @@ export function AiMascotButton() {
       {hovered && !panelOpen && !dragging && (
         <div
           className={cn(
-            "pointer-events-none absolute -top-9 right-0 whitespace-nowrap rounded-full border border-indigo-400/30 bg-card/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-lg backdrop-blur-md",
+            "pointer-events-none absolute -top-9 right-0 whitespace-nowrap rounded-full border border-violet-400/30 bg-card/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-lg backdrop-blur-md",
             animationsOn && "animate-fade-in"
           )}
         >
@@ -737,7 +740,7 @@ export function AiMascotButton() {
         {sparkles && animationsOn && (
           <div className="pointer-events-none absolute -inset-3 flex items-center justify-center">
             <span className="absolute -top-2 left-1 size-2 animate-ping rounded-full bg-cyan-400" />
-            <span className="absolute -top-1 right-0 size-2 animate-ping rounded-full bg-indigo-400 [animation-delay:120ms]" />
+            <span className="absolute -top-1 right-0 size-2 animate-ping rounded-full bg-violet-400 [animation-delay:120ms]" />
             <span className="absolute bottom-3 -left-2 size-1.5 animate-ping rounded-full bg-sky-300 [animation-delay:220ms]" />
           </div>
         )}
@@ -768,7 +771,7 @@ export function AiMascotButton() {
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-1 rounded-full bg-gradient-to-tr from-indigo-500/35 via-blue-500/25 to-cyan-400/40 blur-md transition-opacity duration-300",
+              "pointer-events-none absolute inset-1 rounded-full bg-gradient-to-tr from-violet-500/35 via-violet-500/25 to-cyan-400/40 blur-md transition-opacity duration-300",
               hovered || panelOpen || isThinking ? "opacity-100" : "opacity-70"
             )}
           />
@@ -783,7 +786,7 @@ export function AiMascotButton() {
 
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-0.5 right-0 flex size-5 items-center justify-center rounded-full border border-white/30 bg-indigo-600 text-white opacity-0 shadow-sm transition-opacity duration-200 group-hover:opacity-100"
+            className="pointer-events-none absolute -bottom-0.5 right-0 flex size-5 items-center justify-center rounded-full border border-white/30 bg-violet-600 text-white opacity-0 shadow-sm transition-opacity duration-200 group-hover:opacity-100"
           >
             <Move className="size-2.5" />
           </span>
@@ -792,7 +795,7 @@ export function AiMascotButton() {
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none -mt-1.5 h-2 w-10 rounded-full bg-indigo-950/35 blur-[3px] dark:bg-cyan-400/25",
+            "pointer-events-none -mt-1.5 h-2 w-10 rounded-full bg-violet-950/35 blur-[3px] dark:bg-cyan-400/25",
             animationsOn && !dragging && "animate-mascot-shadow",
             panelOpen && "max-sm:opacity-0"
           )}
@@ -834,7 +837,7 @@ function AstroBotSvg({
         <linearGradient id="astro-blue" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#38bdf8" />
           <stop offset="50%" stopColor="#3b82f6" />
-          <stop offset="100%" stopColor="#4f46e5" />
+          <stop offset="100%" stopColor="#7c3aed" />
         </linearGradient>
         <filter id="astro-glow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="1.4" result="blur" />
@@ -934,7 +937,7 @@ function AstroBotSvg({
           <>
             <circle cx="31" cy="34.5" r="2.3" fill="#22d3ee" />
             <circle cx="40" cy="34.5" r="2.3" fill="#38bdf8" />
-            <circle cx="49" cy="34.5" r="2.3" fill="#818cf8" />
+            <circle cx="49" cy="34.5" r="2.3" fill="#a78bfa" />
           </>
         ) : blinking ? (
           <>

@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn, formatRelative } from "@/lib/utils";
 import { CompanyAvatar, Chip, MatchRing, Prose } from "./bits";
-import { BASE, applyHref, facets, hostOf, jobPay, listingHref, matchBreakdown, skillList } from "./radar-data";
+import { facets, hostOf, jobPay, matchBreakdown, skillList } from "./radar-data";
+import { useRadarLinks } from "./radar-links";
 import { usePipeline, useListing, useSaved, useSkills } from "./use-radar";
 import { stageLabel } from "./pipeline-board";
 import { STAGES, type Listing, type Stage } from "./types";
@@ -33,6 +34,7 @@ export function DetailSkeleton() {
 }
 
 export function NotFound({ kind }: { kind: "job" | "gig" }) {
+  const { BASE } = useRadarLinks();
   return (
     <div className="panel mx-auto flex max-w-lg flex-col items-center gap-3 px-6 py-14 text-center">
       <Radar className="size-10 text-muted-foreground/50" />
@@ -61,6 +63,7 @@ export function SourceNote({ listing, partial }: { listing: Listing; partial: bo
 }
 
 export function JobDetail({ id }: { id: string }) {
+  const { BASE, listingHref, applyHref } = useRadarLinks();
   const router = useRouter();
   const { listing, similar, loading, partial } = useListing(id);
   const { skills } = useSkills();

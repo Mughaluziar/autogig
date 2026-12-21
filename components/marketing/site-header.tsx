@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
+  { href: "/#radar", label: "Radars" },
+  { href: "/#fleet", label: "Agent Fleet" },
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/services", label: "Features" },
-  { href: "/transparency", label: "Trust" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function SiteHeader() {
@@ -21,7 +21,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-lg">
       <div className="container flex h-16 items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/25">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-sm shadow-violet-600/40">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 3L3.5 8l8.5 5 8.5-5L12 3z" fill="currentColor" />
               <path d="M3.5 12.5L12 17.5l8.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
@@ -32,7 +32,7 @@ export function SiteHeader() {
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex">
-          {navLinks.map((l: any) => (
+          {navLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -42,13 +42,11 @@ export function SiteHeader() {
               )}
             >
               {l.label}
-              {l.badge && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary">{l.badge}</span>}
-            </Link>
+                          </Link>
           ))}
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <ThemeToggle />
           <Button variant="ghost" asChild>
             <Link href="/login">Login</Link>
           </Button>
@@ -57,7 +55,7 @@ export function SiteHeader() {
           </Button>
         </div>
 
-        <button className="lg:hidden" onClick={() => setOpen((o) => !o)} aria-label="Menu">
+        <button className="lg:hidden" onClick={() => setOpen((o) => !o)} aria-label="Menu" aria-expanded={open}>
           {open ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
       </div>
@@ -65,7 +63,7 @@ export function SiteHeader() {
       {open && (
         <div className="animate-fade-in border-t bg-background/95 backdrop-blur-lg lg:hidden">
           <nav className="container flex flex-col py-3">
-            {navLinks.map((l: any) => (
+            {navLinks.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}

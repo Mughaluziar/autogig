@@ -3,8 +3,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 const values = [
-  { icon: Rocket, title: "Velocity", desc: "We build on proven, production-grade infrastructure and ship improvements to the workspace every week." },
-  { icon: Target, title: "Results-obsessed", desc: "Every feature exists to move one number: clients won. Leads, proposals, conversions and revenue are always measurable." },
+  { icon: Rocket, title: "One place", desc: "Finding work, proposals, contracts and invoices share one workspace." },
+  { icon: Target, title: "Honest numbers", desc: "Figures come from your own records. Anything simulated is labelled." },
   { icon: ShieldCheck, title: "Human in control", desc: "Human-in-the-loop by design — you review every proposal and message before it goes out. Nothing sends silently." },
 ];
 
@@ -44,10 +44,10 @@ export default function AboutPage() {
       <section className="py-20">
         <div className="container flex flex-col items-center gap-4 text-center">
           <Bot className="size-10 text-primary" />
-          <h2 className="max-w-xl text-2xl font-bold">Modern stack, built to stay online</h2>
+          <h2 className="max-w-xl text-2xl font-bold">What it runs on</h2>
           <p className="max-w-2xl text-muted-foreground">
-            Built on Next.js, FastAPI, MongoDB, Tailwind CSS and Groq LLM — deployed on Vercel and Render
-            for fast, reliable delivery.
+            Built on Next.js, FastAPI, MongoDB, Tailwind CSS and Groq LLM — deployed on Vercel and Render.
+            AutoGig is in beta.
           </p>
         </div>
       </section>

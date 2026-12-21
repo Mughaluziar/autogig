@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, MessageSquare } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -27,8 +27,11 @@ const demoRows = (demoContracts as any[]).map((c) => ({ id: c.id, title: c.title
   milestonesDone: c.milestonesDone, milestonesTotal: c.milestonesTotal, milestones: [] })) as unknown as PoolContract[];
 
 export default function FreelancerContractsPage() {
-  const [tab, setTab] = React.useState("contracts");
-  React.useEffect(() => { setTab(new URLSearchParams(window.location.search).get("tab") ?? "contracts"); }, []);
+  return <React.Suspense><Contracts /></React.Suspense>;
+}
+
+function Contracts() {
+  const tab = useSearchParams().get("tab") ?? "contracts";
   const { toast } = useToast();
   const router = useRouter();
   const pool = usePool<PoolContract[]>("/api/pool/my-contracts", demoRows);
@@ -52,8 +55,7 @@ export default function FreelancerContractsPage() {
     <>
       <nav aria-label="Contracts sections" className="mb-5 flex flex-wrap gap-2 border-b pb-3 text-sm">
         {([ ["contracts", "My Contracts"], ["specs", "Open Specs"], ["bids", "My Bids"] ] as const).map(([id, label]) =>
-          <Link key={id} href={id === "contracts" ? "/freelancer/contracts" : `/freelancer/contracts?tab=${id}`}
-            onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined}
+          <Link key={id} href={id === "contracts" ? "/freelancer/contracts" : `/freelancer/contracts?tab=${id}`} aria-current={tab === id ? "page" : undefined}
             className={`rounded-md px-3 py-2 ${tab === id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{label}</Link>)}
       </nav>
       {tab === "specs" ? <OpenSpecsPage /> : tab === "bids" ? <MyBidsPage /> : <>
@@ -68,10 +70,10 @@ export default function FreelancerContractsPage() {
         <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
         {!pool.loading && !pool.error && !contracts.length && (
           <EmptyState title="No contracts yet" description="When an agency awards one of your bids, the contract and its milestones appear here."
-            action={<Button asChild size="sm"><Link href="/freelancer/specs">Browse open specs</Link></Button>} />
+            action={<Button asChild size="sm"><Link href="/freelancer/contracts?tab=specs">Browse open specs</Link></Button>} />
         )}
-        {contracts.map((c) => (
-          <Card key={c.id}>
+        {contracts.length > 0 && <div className="divide-y overflow-hidden rounded-xl border bg-card">{contracts.map((c) => (
+          <Card key={c.id} className="rounded-none border-0 bg-transparent shadow-none">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
               <CardTitle className="text-base">{c.title}</CardTitle>
               <div className="flex items-center gap-3">
@@ -89,7 +91,7 @@ export default function FreelancerContractsPage() {
                 <Progress value={c.milestonesTotal ? (c.milestonesDone / c.milestonesTotal) * 100 : 0} />
               </div>
               {c.status === "active" && <ContractFunding id={c.id} title={c.title} />}
-              <ul className="divide-y rounded-lg border">
+              <ul className="divide-y border-t">
                 {c.milestones.map((m) => {
                   const key = `${c.id}:${m.id}`;
                   return (
@@ -113,7 +115,7 @@ export default function FreelancerContractsPage() {
               </ul>
             </CardContent>
           </Card>
-        ))}
+        ))}</div>}
       </div>
       <StartConversationDialog target={ask} onClose={() => setAsk(null)}
         onStarted={(id) => { setAsk(null); router.push(`/freelancer/messages?thread=${encodeURIComponent(id)}`); }} />

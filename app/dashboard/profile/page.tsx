@@ -66,7 +66,7 @@ export default function ProfilePage() {
     <>
       <PageHeader
         title="My Profile"
-        description="How clients and the matching engine see you."
+        description="Used to match you with work and to personalise your drafts."
         actions={<Button variant="gradient" onClick={save}><Save className="size-4" /> Save profile</Button>}
       />
 
@@ -81,12 +81,12 @@ export default function ProfilePage() {
               </div>
               <div>
                 <p className="flex items-center justify-center gap-1.5 font-semibold">{user?.name}</p>
-                <p className="text-sm text-muted-foreground">{title || "Freelancer"}</p>
+                <p className="text-sm text-muted-foreground">{title || (user?.role === "freelancer" ? "Freelancer" : "Agency")}</p>
                 <p className="mt-0.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"><MapPin className="size-3" /> {location || "Location not set"}</p>
               </div>
               <Badge>{user?.role}</Badge>
               <div className="flex w-full items-center justify-between rounded-lg border p-3 text-left">
-                <div><p className="text-sm font-medium">Available for work</p><p className="text-xs text-muted-foreground">Show up in client searches</p></div>
+                <div><p className="text-sm font-medium">Available for work</p><p className="text-xs text-muted-foreground">Saved on your profile</p></div>
                 <Switch checked={available} onCheckedChange={setAvailable} />
               </div>
               <ChangePhotoButton />

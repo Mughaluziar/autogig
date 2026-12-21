@@ -200,7 +200,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
   // Sign out: end the session on the server (revokes it, clears the cookies), then locally.
   const logout = React.useCallback(() => {
-    if (!DEMO_MODE) void apiFetch("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+    // keepalive: the request still reaches the server (which clears the cookies) if the tab closes at once.
+    if (!DEMO_MODE) void apiFetch("/api/auth/logout", { method: "POST", body: "{}", keepalive: true }).catch(() => {});
     endSession();
   }, [endSession]);
 
