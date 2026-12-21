@@ -16,7 +16,7 @@ from fastapi import HTTPException
 from .. import db, records
 from ..account_settings import preferences
 from ..records import Unique
-from . import model
+from . import model, workflow
 
 states = records.collection(
     "fleet_states",
@@ -27,7 +27,7 @@ runs = records.collection("fleet_runs", indexes=[[("user_id", 1), ("created_at",
 approvals = records.collection("fleet_approvals", indexes=[[("user_id", 1), ("created_at", -1)]])
 
 STATE_FIELDS = ("agents", "guardrails", "queue", "seen", "usage", "streak", "lastVisitAt", "chat", "sources",
-                "setupDismissed", "running", "imported")
+                "setupDismissed", "running", "imported", "workflow")
 RUN_FIELDS = ("agentId", "agentName", "kind", "trigger", "dryRun", "startedAt", "finishedAt", "status", "summary",
               "steps", "metrics")
 APPROVAL_FIELDS = ("kind", "agentId", "agentName", "title", "subtitle", "body", "url", "job", "proposalId",
@@ -75,7 +75,8 @@ async def mutate(user_id: str, fn: Callable[[dict], dict | None]) -> dict:
 
 def state_out(doc: dict) -> dict:
     running = [agent_id for agent_id in (doc.get("running") or {}) if model.is_running(doc, agent_id)]
-    return {"v": 1, **{k: doc.get(k) for k in STATE_FIELDS if k not in ("running", "imported")},
+    return {"v": 1, **{k: doc.get(k) for k in STATE_FIELDS if k not in ("running", "imported", "workflow")},
+            "workflow": workflow.out(doc),
             "running": running, "nextDueAt": model.iso(doc["next_due_at"]) if doc.get("next_due_at") else None}
 
 

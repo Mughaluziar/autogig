@@ -453,3 +453,26 @@ export function touchStreak(f: FleetState): FleetState {
   const count = f.streak.lastDay === dayKey(y) ? f.streak.count + 1 : 1;
   return { ...f, streak: { count, lastDay: today } };
 }
+
+/* ---- Workflow map (mirrors backend/app/fleet workflow rules) ---- */
+export type WorkflowEdge = { id: string; from: string; to: string };
+export type WorkflowDoc = {
+  version: number;
+  layout: Record<string, { x: number; y: number }>;
+  edges: WorkflowEdge[];
+  versions: { version: number; savedAt: string; note?: string; edges?: WorkflowEdge[] }[];
+  templates: { id: string; name: string; description: string }[];
+};
+export const PSEUDO_NODES = ["sources", "approvals", "inbox"] as const;
+/** Allowed hand-offs by agent kind. The server enforces the same table; today only Scout -> Writer. */
+export const HANDOFFS: Partial<Record<AgentKind, AgentKind[]>> = { scout: ["writer"] };
+/** Returns null when `from -> to` is allowed, otherwise the reason it is refused. */
+export function connectionProblem(agents: FleetAgent[], from: string, to: string, edges: WorkflowEdge[]): string | null {
+  if (from === to) return "An agent cannot hand off to itself.";
+  const a = agents.find((x) => x.id === from);
+  const b = agents.find((x) => x.id === to);
+  if (!a || !b) return "Only agents can hand work to other agents. Sources, Approvals and Inbox are fixed.";
+  if (!HANDOFFS[a.kind]?.includes(b.kind)) return `${KIND_META[a.kind].label} cannot hand work to ${KIND_META[b.kind].label}. Today only Scout can hand matches to Writer.`;
+  if (edges.some((e) => e.from === from && e.to === to)) return "Those two are already connected.";
+  return null;
+}

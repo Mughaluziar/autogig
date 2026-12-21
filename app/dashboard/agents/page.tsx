@@ -23,6 +23,7 @@ import { scheduleNote, useFleet } from "@/components/agents/fleet-provider";
 import { useFleetRoutes, type FleetRoutes } from "@/components/agents/fleet-routes";
 import { SectionHero } from "@/components/shared/section-hero";
 import { SummaryBar } from "@/components/shared/summary-bar";
+import { WorkflowCanvas } from "@/components/agents/workflow/workflow-canvas";
 import { LiveMap } from "@/components/agents/live-map";
 import { CopilotPanel } from "@/components/agents/copilot";
 import { ApprovalCard } from "@/components/agents/approval-card";
@@ -52,6 +53,23 @@ function todayStats(agent: FleetAgent, runs: FleetRun[]): { label: string; value
 }
 
 export default function AgentFleetPage() {
+  const [view, setView] = React.useState<"map" | "overview">("map");
+  return (
+    <>
+      <div role="tablist" aria-label="Fleet view" className="mb-3 inline-flex rounded-full bg-muted/60 p-1">
+        {(["map", "overview"] as const).map((v) => (
+          <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
+            className={cn("rounded-full px-4 py-1 text-sm font-medium capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", view === v ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground")}>
+            {v}
+          </button>
+        ))}
+      </div>
+      {view === "map" ? <WorkflowCanvas /> : <FleetOverview />}
+    </>
+  );
+}
+
+function FleetOverview() {
   const { fleet, ready, live, prevVisitAt, startRun, setAgentState, updateAgent, duplicateAgent, updateGuardrails, update } = useFleet();
   const demo = useDemoStore();
   const { user } = useAuth();

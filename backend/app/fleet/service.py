@@ -11,6 +11,7 @@ Scheduler
   due agent that its guardrails allow. scheduler_loop() runs it every minute (FLEET_RUNNER).
 """
 import asyncio
+import contextvars
 import logging
 import time
 from datetime import datetime, timedelta
@@ -20,7 +21,7 @@ from fastapi import HTTPException
 from .. import bids, db, repo, seed, terms
 from ..auth import is_owner
 from ..config import get_settings
-from . import drafts, engine, model, store
+from . import drafts, engine, model, store, workflow
 
 log = logging.getLogger("autopilot.fleet")
 
@@ -175,6 +176,9 @@ async def _user_name(user: dict) -> str:
     return str(doc.get("name") or "")
 
 
+_chain_budget: contextvars.ContextVar = contextvars.ContextVar("fleet_chain_budget", default=None)
+
+
 async def start_run(user: dict, agent_id: str, *, trigger: str = "manual", dry_run: bool = False,
                     query: str | None = None) -> dict:
     """Claim the agent, record the run and start it. Raises 404 for an unknown agent and 409 with the reason
@@ -286,10 +290,18 @@ async def finish(user: dict, agent: dict, run: dict, outcome: engine.Outcome, st
     if outcome.approvals and trigger != "manual":
         await repo.notify(uid, f"{agent['name']}: {outcome.summary[:120]}", "They're waiting in Agent Fleet approvals.",
                           "info")
-    for kind in outcome.chain:
-        for nxt in state["agents"]:
-            if (nxt["kind"] == kind and nxt["state"] == "running" and nxt.get("schedule") == "chain"
+    if outcome.chain:
+        budget = _chain_budget.get()
+        if budget is None:
+            budget = [workflow.MAX_CHAIN_RUNS]
+            _chain_budget.set(budget)
+        for target in workflow.targets(state, agent["id"]):
+            nxt = next((a for a in state["agents"] if a["id"] == target), None)
+            if (nxt and nxt["state"] == "running" and nxt.get("schedule") == "chain"
                     and nxt.get("autonomy") in ("approve", "auto")):
+                if budget[0] <= 0:
+                    break   # loop guard: one run may only start a few chained runs
+                budget[0] -= 1
                 try:
                     await start_run(user, nxt["id"], trigger="chain")
                 except HTTPException:
@@ -480,7 +492,11 @@ async def remove_agent(user: dict, agent_id: str) -> None:
         _agent_or_404(state, agent_id)
         if model.is_running(state, agent_id):
             raise HTTPException(409, "This agent is running. Try again when the run has finished.")
-        return {"agents": [a for a in state["agents"] if a["id"] != agent_id]}
+        changes = {"agents": [a for a in state["agents"] if a["id"] != agent_id]}
+        pruned = workflow.prune(state, agent_id)
+        if pruned:
+            changes["workflow"] = pruned
+        return changes
 
     await store.mutate(user["id"], drop)
     for row in await store.approvals.find({"user_id": user["id"], "agentId": agent_id, "status": "pending"}):

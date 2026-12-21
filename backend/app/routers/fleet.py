@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import assistant, llm, ratelimit
 from ..auth import current_user
-from ..fleet import drafts, importer, model, service, store
+from ..fleet import drafts, importer, model, service, store, workflow
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
@@ -371,3 +371,47 @@ async def resolve_approval(approval_id: str, body: ApprovalBody, user: dict = De
 @admin_router.post("/chat", status_code=201)
 async def add_chat(body: ChatBody, user: dict = Depends(current_user)):
     return {"message": await service.add_chat(user, body.sender, body.text, body.runId)}
+
+
+class WorkflowBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expectVersion: int = Field(ge=1)
+    layout: dict
+    edges: list
+    note: str | None = Field(default=None, max_length=120)
+
+
+class RestoreBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int = Field(ge=1)
+
+
+class TemplateBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    templateId: str = Field(max_length=60)
+
+
+def _workflow_out(state: dict) -> dict:
+    return {**workflow.out(state), "templates": workflow.TEMPLATES}
+
+
+@admin_router.get("/workflow")
+async def get_workflow(user: dict = Depends(current_user)):
+    return _workflow_out(await store.load(user["id"]))
+
+
+@admin_router.put("/workflow")
+async def put_workflow(body: WorkflowBody, user: dict = Depends(current_user)):
+    state = await store.mutate(user["id"], lambda s: workflow.save(s, body.expectVersion, body.layout, body.edges,
+                                                                   body.note or ""))
+    return _workflow_out(state)
+
+
+@admin_router.post("/workflow/restore")
+async def restore_workflow(body: RestoreBody, user: dict = Depends(current_user)):
+    return _workflow_out(await store.mutate(user["id"], lambda s: workflow.restore(s, body.version)))
+
+
+@admin_router.post("/workflow/template")
+async def template_workflow(body: TemplateBody, user: dict = Depends(current_user)):
+    return _workflow_out(await store.mutate(user["id"], lambda s: workflow.apply_template(s, body.templateId)))
