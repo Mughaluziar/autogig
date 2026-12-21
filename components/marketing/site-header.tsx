@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 const navLinks = [
   { href: "/#radar", label: "Radars" },
-  { href: "/#fleet", label: "Agent Fleet" },
+  { href: "/#workforce", label: "AI workforce" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
