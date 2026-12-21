@@ -23,6 +23,7 @@ import {
 } from "./common";
 import { CommissionButton, LedgerTab, PartnerCallsTab, ReconcileIssues, StatementsTab } from "./admin-books";
 import { ClaimsTab, EnrollmentsTab, ProductsTab } from "./admin-insurance";
+import { PartnersAdmin } from "./admin-partners";
 
 const APPROVALS_HREF = "/dashboard/compliance?tab=approvals";
 type Can = { manage: boolean };
@@ -82,6 +83,7 @@ export function ProtectionAdmin() {
               <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
               <TabsTrigger value="claims">Claims</TabsTrigger>
               <TabsTrigger value="products">Products</TabsTrigger>
+              <TabsTrigger value="insurers">Insurance partners</TabsTrigger>
               <TabsTrigger value="statements">Statements</TabsTrigger>
               <TabsTrigger value="money">Funds</TabsTrigger>
               <TabsTrigger value="ledger">Ledger</TabsTrigger>
@@ -95,6 +97,7 @@ export function ProtectionAdmin() {
           <TabsContent value="overview"><OverviewTab d={d} reconcile={reconcile.data} reconcileLoaded={reconcile.loaded} /></TabsContent>
           <TabsContent value="enrollments"><EnrollmentsTab partners={d.partners} can={can} /></TabsContent>
           <TabsContent value="claims"><ClaimsTab partners={d.partners} /></TabsContent>
+          <TabsContent value="insurers"><PartnersAdmin can={can} /></TabsContent>
           <TabsContent value="products"><ProductsTab partners={d.partners} can={can} /></TabsContent>
           <TabsContent value="statements"><StatementsTab partners={d.partners} can={can} /></TabsContent>
           <TabsContent value="money"><FundsTab d={d} can={can} /></TabsContent>

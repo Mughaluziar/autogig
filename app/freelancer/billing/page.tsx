@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertCircle, CalendarClock, Check, Crown, ExternalLink, Gavel, Loader2, Receipt, Rocket, Undo2, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadState } from "@/components/shared/load-state";
+import { InsuranceEntitlements } from "@/components/protection/partner-entitlements";
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -195,6 +196,7 @@ export default function FreelancerBillingPage() {
             {!config && configFailed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reloadConfig()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
               <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal" || busy === "switch"} trialAvailable={trialAvailable} onSwitch={(id) => void switchPlan(id)} />
             )}
+            <div className="mt-6"><InsuranceEntitlements current={plan} /></div>
             {config && !config.live && (
               <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />
                 {config.simulated ? "Online checkout isn't switched on: on this development server, checkout can simulate a purchase and nothing is charged." : "Online checkout isn't switched on yet, so plans and bids can't be bought and nothing is charged."}

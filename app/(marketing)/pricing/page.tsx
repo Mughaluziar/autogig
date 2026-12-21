@@ -8,6 +8,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { subscriptionPlans as subscriptionPlansSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { InsuranceEntitlements } from "@/components/protection/partner-entitlements";
 
 // Plans are sold monthly only (backend/app/pricing.py PLAN_INTERVAL), so this page shows monthly prices and
 // no yearly option: it never shows a price checkout can't charge. A yearly price would also have to end in .99.
@@ -79,6 +80,7 @@ export default function PricingPage() {
             </Card>
           ))}
         </div>
+        <div className="mx-auto mt-10 max-w-4xl"><InsuranceEntitlements /></div>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           {SUBSCRIPTIONS_LIVE ? "Every paid plan starts with a 3-day trial — share or refer and it extends to 7 days." : "Nothing is charged during the beta."}
         </p>

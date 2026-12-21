@@ -140,6 +140,13 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `insurance_enrollments` | yes | Kept | Insurance applications and policies with partner references; insurance records. |
 | `insurance_premiums` | yes | Kept | Premiums collected, reported or sponsored; kept with the fund ledger. |
 | `insurance_claims` | yes | Kept | Claims sent to partners and their outcomes; insurance records. |
+| `insurer_providers` | yes | Kept | Insurance partner company profile and review decisions; onboarding and audit records. |
+| `insurer_documents` | no | Kept | Provider licence and verification documents (metadata only; file contents are never exported). |
+| `insurer_products` | no | Kept | Products an insurance partner submitted; no customer data. |
+| `insurer_applications` | yes | Kept | Applications and expressions of interest the person sent to a partner (simulated); answers are not exported. |
+| `insurer_messages` | yes | Deleted | Messages in the person's application thread with a provider. |
+| `insurer_views` | no | Deleted | Daily product view marks used for provider view counts. |
+| `insurer_entitlements` | no | None | Per-plan insurance entitlements staff configure; no personal data. |
 | `insurance_documents` | yes | Kept | Policy document metadata from partners. |
 | `insurance_commissions` | no | Kept | Commissions per policy period; ids and amounts only. |
 | `sponsored_programs` | no | Not applicable | Platform-sponsored coverage programs; no personal data. |

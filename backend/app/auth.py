@@ -40,7 +40,7 @@ from .config import get_settings
 ROLES = ("admin", "freelancer", "client", "investor")
 # Roles a new account can choose. "client" stays in ROLES only so existing
 # documents still parse.
-SIGNUP_ROLES = ("admin", "freelancer", "investor")
+SIGNUP_ROLES = ("admin", "freelancer", "investor", "insurer")
 RETIRED_ROLES = ("client",)
 MIN_PASSWORD_LENGTH = 8
 _ALGORITHM = "HS256"

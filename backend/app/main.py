@@ -262,6 +262,9 @@ app.include_router(protection_routes.tools_router, prefix=settings.api_prefix, d
 app.include_router(protection_routes.journey_router, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(protection_routes.catalogue_router, prefix=settings.api_prefix,
                    dependencies=[Depends(require_roles("admin", "freelancer"))])
+from .routers import insurer as insurer_routes  # noqa: E402  (insurance partner portal: docs/insurance-partner.md)
+for _r in (insurer_routes.provider_router, insurer_routes.admin_router, insurer_routes.customer_router):
+    app.include_router(_r, prefix=settings.api_prefix, dependencies=[Depends(current_user)])
 app.include_router(circle_routes.public_router, prefix=settings.api_prefix)
 app.include_router(token.public_router, prefix=settings.api_prefix)
 app.include_router(token.router, prefix=settings.api_prefix, dependencies=[Depends(require_simulated_access)])

@@ -5,6 +5,7 @@ import {
   AlertCircle, ArrowRight, CalendarClock, Check, Crown, ExternalLink, Infinity as InfinityIcon, Loader2, Megaphone,
   Receipt, Rocket, Sparkles, Users, X, Zap,
 } from "lucide-react";
+import { InsuranceEntitlements } from "@/components/protection/partner-entitlements";
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -182,6 +183,7 @@ export default function PlanPage() {
         {!config && failed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reload()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
           <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal" || busy === "switch"} trialAvailable={trialAvailable} onSwitch={(id) => void switchPlan(id)} />
         )}
+        <div className="mt-6"><InsuranceEntitlements current={plan} /></div>
         {config && !config.live && (
           <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />
             {DEMO_MODE ? "This is the frontend-only demo: checkout runs against the server, so nothing here is billed." : "Online checkout isn't switched on yet, so upgrades can't be bought and nothing is charged."}

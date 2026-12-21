@@ -308,6 +308,20 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          True, lambda: _rec("insurance_documents")),
     Coll("insurance_commissions", _uid(), "keep", "Commissions expected and received per policy period: financial "
          "records with ids and amounts only.", False, lambda: _rec("insurance_commissions")),
+    # --- Insurance partner portal (app/insurer) -------------------------------------------------------------------
+    Coll("insurer_providers", _uid(), "keep", "Insurance partner company profile and review decisions (licence details). "
+         "Kept as onboarding and audit records.", True, lambda: _rec("insurer_providers")),
+    Coll("insurer_documents", _uid(), "keep", "Provider licence and verification documents (metadata; file contents are "
+         "never exported).", False, lambda: _rec("insurer_documents"), exclude=("data",)),
+    Coll("insurer_products", _uid(), "keep", "Products an insurance partner submitted; no customer data.", False,
+         lambda: _rec("insurer_products")),
+    Coll("insurer_applications", _uid(), "keep", "Insurance applications and expressions of interest the person sent to a "
+         "partner (simulated). Kept as insurance records.", True, lambda: _rec("insurer_applications"), exclude=("answers",)),
+    Coll("insurer_messages", _uid(), "delete", "Messages in the person's application thread with a provider.", True,
+         lambda: _rec("insurer_messages")),
+    Coll("insurer_views", _uid(), "delete", "Daily product view marks used for provider view counts.", False,
+         lambda: _rec("insurer_views")),
+    Coll("insurer_entitlements", (), "none", "Per-plan insurance entitlements staff configure; no personal data."),
     Coll("sponsored_programs", (), "none", "Platform-sponsored coverage programs (rules, budget); no personal data."),
     Coll("assistance_applications", _uid(), "scrub", "Emergency assistance requests. Unpaid requests are deleted; paid "
          "grants are kept as financial records with the description removed.", True,
