@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, BadgeCheck, BarChart3, FileCheck2, Inbox, Lock, ShieldCheck, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BadgeCheck, BarChart3, FileCheck2, Inbox, Lock, ShieldCheck, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Become an Insurance Partner | AutoGig",
@@ -28,9 +26,9 @@ export default function InsurancePartnersPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Insurance partner programme</p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Become an <span className="bg-gradient-to-r from-violet-600 to-emerald-500 bg-clip-text text-transparent">Insurance Partner</span></h1>
           <p className="mt-4 text-lg text-muted-foreground">Offer your products to freelancers and agencies who work on AutoGig. You stay the insurer: you set the terms, the price and the decision on every application.</p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button size="lg" variant="gradient" asChild><Link href="/signup/insurer">Register as a provider <ArrowRight /></Link></Button>
-            <Button size="lg" variant="outline" asChild><Link href="/login?next=/insurer">Partner sign in</Link></Button>
+          <div role="status" className="mx-auto mt-8 max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-left text-sm">
+            <p className="font-semibold">Provider registration is closed for now</p>
+            <p className="mt-1 text-muted-foreground">We are not accepting insurance partner applications yet. Registration opens once licensed integrations are ready. Nothing on this page is an offer, and no insurance is sold through AutoGig today.</p>
           </div>
         </div>
       </section>
@@ -63,7 +61,7 @@ export default function InsurancePartnersPage() {
           <li>Coverage amounts, limits and prices are entered and owned by you. AutoGig shows them as entered and does not invent or guarantee any figure.</li>
           <li>Registering is an expression of interest, not an agreement. Staff may decline or suspend a provider or product.</li>
         </ul>
-        <div className="mt-8"><Button size="lg" variant="gradient" asChild><Link href="/signup/insurer">Start your application <ArrowRight /></Link></Button></div>
+        <p className="mt-8 text-sm font-medium">Provider registration is closed for now. Check back when licensed integrations are ready.</p>
       </section>
     </div>
   );
