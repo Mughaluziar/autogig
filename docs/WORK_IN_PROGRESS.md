@@ -8,22 +8,23 @@ Updated: 2026-12-21. Priority order: 1 landing, 2 Fleet map, 3 agent config/work
 - Insurance backend: branch worktree-agent-a811ae2e1b780f2eb (worktree .claude/worktrees/agent-a811ae2e1b780f2eb), commit f13a361; 118 related tests pass. Contract: docs/insurance-partner-api.md (for Zubaid).
 - Insurance frontend (customer marketplace, plan comparison, partner landing, insurer portal, staff review): commit 8b6f501 same branch. typecheck+lint clean ONLY; never run against the backend.
 
-## Release status (2026-12-22)
-- PR #20 (Fleet): CI all green, mergeable. PR #21 (Insurance): CI failure fixed (data-lifecycle doc lacked insurer collections; full backend suite 1408 passed locally), plus review fix: partner signup, provider portal and staff review return 404 / 422 while PROTECTION_CENTER is off (test added). Re-running CI.
-- Security review (read-only agent): no authz/IDOR/XSS/money-route findings. Non-blocking, not fixed: product JSON with wrong types gives 500 not 422; age limits not enforced; no application status transition table; insurer accounts can reach generic current_user routes; PUT /workflow has no body-size cap before validation; extra (non-default) agents chain only through drawn edges.
-- Insurance gaps, documented not built: claims link (claims exist only for the legacy enrollment flow; partner applications create no policy, so there is nothing real to link); one account = one provider (data model change not backward-compatible); decision emails (no usable verified email sender in production).
-- Backup: user reported the production backup verified (2026-12-22); no archive was visible on the Claude machine, so this rests on the user's statement.
-- MERGED: PR #20 -> 0b37926, PR #21 -> 2fa861a (main). All CI green on both (incl. backend-mongo). Full backend suite on merged main: 1428 passed, 10 skipped.
-- Vercel frontend LIVE from 2fa861a: landing, /insurance-partners, /pricing, /signup/insurer 200, no overflow at 390/1440, no page errors.
-- BLOCKER: Render deploy of autopilot-api. Claude has no RENDER_API_KEY or dashboard access. Production still runs the old backend (473 API paths, no /api/fleet/workflow, no /api/insurer/*), so the new Fleet map falls back to read-only layout until the backend is deployed.
-- Open UX risk: public /insurance-partners links to /signup/insurer while registration is intentionally closed in production (API answers "not open yet" once deployed). Consider adding a visible "registration not open yet" notice.
+## Release status (updated 2026-12-22, after production verification)
+- Backup: the user reported the production backup verified before the merge (no archive was visible on the Claude machine; this rests on the user's statement).
+- Merged to main: PR #20 Agent Fleet -> 0b37926; PR #21 Insurance -> 2fa861a; PR #23 insurance-partners closed-registration notice -> a247284. All five CI checks (frontend, backend, backend-mongo, Vercel, Vercel Preview Comments) passed on all three PRs.
+- Render: the user deployed autopilot-api. Backend 2fa861a verified by comparing the live OpenAPI surface with a local build of 2fa861a: 508 paths / 565 operations, identical in both directions (Render exposes no commit id). Health ok, login ok.
+- Production API checks (synthetic freelancer): fleet workflow GET v1 -> PUT 200 (v2) -> stale 409 -> invalid handoff 422 -> reload shows saved layout; /api/insurer/me, /api/insurer/admin/providers, /api/protection/partners/products, /api/protection/insurance/plans all 404; insurer signup 422 "Insurance partner registration is not open yet."
+- Production browser check (Fleet map, same synthetic account, 10/10 PASS): login, map opens by default with 8 nodes, previously saved layout loads, drag enables Save, save makes v2 -> v3, layout persists after reload, config panel opens, no page errors, no failed requests, no console errors, mobile 390px 8 nodes and no overflow.
+- Frontend: /insurance-partners shows a closed-registration notice and has no signup link (0 occurrences of /signup/insurer on the live page). Landing page unchanged (390/1440, no overflow, no page errors).
+- Insurance stays disabled in production: PROTECTION_CENTER off; insurer signup, portal and staff review closed.
 
-## Pending
-1. Deploy commit 2fa861a to Render service autopilot-api (manual deploy), then verify: health, login, GET/PUT /api/fleet/workflow, /api/insurer/me 404, /api/protection/partners/products 404, insurer signup 422, landing unchanged.
-2. Update this file with the deployed commit and results.
+## Remaining work
+- See docs/insurance-gaps-assessment.md (gaps A, B, C, plus status of every earlier review finding). Nothing implemented yet; waiting for approval.
+- Fleet known gaps: no Orchestrator node; Inbox node is a link only.
+- Synthetic QA accounts to delete on 2027-01-04: see docs/qa-account-deletions.md. Do not delete earlier.
+- This docs branch is intentionally NOT merged into main (needs approval).
 
 ## Rules
 Production keeps PROTECTION_CENTER off. No purchases, premiums or payout promises. Do not touch Fahim pages or Zubaid's app. No force-push. Backup before any backend deploy. Push/merge with the Mughaluziar token per command.
 
 ## Exact next action
-Deploy 2fa861a on Render, then run the production verification above.
+Wait for approval, then implement the insurance gaps per docs/insurance-gaps-assessment.md. No production changes without approval.
