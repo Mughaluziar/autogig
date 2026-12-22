@@ -78,7 +78,10 @@ def test_open_specs_show_bid_counts_but_never_other_freelancers_bids(client, peo
 def test_bid_rules_update_withdraw_and_max_rate(client, people):
     agency, _, ann, _, _ = people
     s = spec(client, agency, maxRate=40)
-    assert bid(client, ann, s["id"], rate=55).status_code == 422                       # above the cap
+    over = bid(client, ann, s["id"], rate=55)                                          # above the cap
+    assert over.status_code == 422 and over.json()["detail"] == "The agency's maximum rate for this spec is $40/h."
+    cents_cap = spec(client, agency, maxRate=42.5)
+    assert bid(client, ann, cents_cap["id"], rate=50).json()["detail"] == "The agency's maximum rate for this spec is $42.50/h."
     assert bid(client, ann, s["id"], hours=0).status_code == 422
     assert bid(client, ann, s["id"], rate=0).status_code == 422
     assert bid(client, ann, s["id"], rate=0.001).status_code == 422

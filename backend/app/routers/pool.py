@@ -150,7 +150,9 @@ async def place_bid(spec_id: str, body: BidBody, user: dict = Depends(freelancer
         raise HTTPException(404, "This spec isn't open for bids.")
     rate_cents = _cents(body.rate)
     if spec.get("max_rate_cents") and rate_cents > spec["max_rate_cents"]:
-        raise HTTPException(422, f"The agency's maximum rate for this spec is ${_usd(spec['max_rate_cents'])}/h.")
+        cap = spec["max_rate_cents"]
+        shown = f"{cap // 100:,}" if cap % 100 == 0 else f"{cap / 100:,.2f}"
+        raise HTTPException(422, f"The agency's maximum rate for this spec is ${shown}/h.")
     account = await db.find_user(user["email"]) or {}
     fields = {"spec_id": spec["id"], "spec_title": spec["title"], "freelancer_id": user["id"],
               "freelancer_name": account.get("name") or user["email"].split("@")[0], "hours": body.hours,
