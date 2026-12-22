@@ -17,11 +17,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[100] flex w-full max-w-sm flex-col gap-2">
+      {/* Phones: under the top bar, inside the screen edges, clear of the bottom buttons. Larger screens: bottom-right. */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4rem)] z-[100] flex flex-col gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-auto sm:w-full sm:max-w-sm">
         {toasts.map((t: any) => (
           <div
             key={t.id}
-            className="flex animate-fade-in items-start gap-3 rounded-lg border bg-card p-4 shadow-lg"
+            role="status"
+            className="pointer-events-auto flex animate-fade-in items-start gap-3 rounded-xl border bg-card/95 p-4 shadow-lg backdrop-blur-md"
           >
             {t.variant === "success" ? (
               <CheckCircle2 className="mt-0.5 size-5 text-success" />
@@ -32,7 +34,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <p className="text-sm font-medium">{t.title}</p>
               {t.description && <p className="text-sm text-muted-foreground">{t.description}</p>}
             </div>
-            <button onClick={() => setToasts((prev) => prev.filter((x: any) => x.id !== t.id))}>
+            <button type="button" aria-label="Dismiss" className="-m-1 rounded-md p-1 hover:bg-accent" onClick={() => setToasts((prev) => prev.filter((x: any) => x.id !== t.id))}>
               <X className="size-4 text-muted-foreground" />
             </button>
           </div>

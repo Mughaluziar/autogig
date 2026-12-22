@@ -21,7 +21,7 @@ export function useProfilePhoto() {
 }
 
 /** Working "Change photo" button: validates, square-crops to 256px and saves. */
-export function ChangePhotoButton() {
+export function ChangePhotoButton({ label = "Change photo", className }: { label?: string; className?: string } = {}) {
   const { toast } = useToast();
   const input = React.useRef<HTMLInputElement>(null);
 
@@ -58,11 +58,24 @@ export function ChangePhotoButton() {
   return (
     <>
       <input ref={input} type="file" accept="image/*" className="sr-only" aria-label="Upload profile photo" onChange={onFile} />
-      <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>Change photo</Button>
+      <Button type="button" variant="outline" size="sm" className={className} onClick={() => input.current?.click()}>{label}</Button>
     </>
   );
 }
 
-export function PhotoAvatar({ name, size }: { name: string; size?: number }) {
-  return <Avatar name={name} src={useProfilePhoto()} size={size} />;
+/** Removes the saved photo from this browser; renders nothing when there is none. */
+export function RemovePhotoButton({ className }: { className?: string }) {
+  const { toast } = useToast();
+  const src = useProfilePhoto();
+  if (!src) return null;
+  return (
+    <Button type="button" variant="ghost" size="sm" className={className} onClick={() => {
+      try { localStorage.removeItem(KEY); window.dispatchEvent(new Event(EVT)); toast({ title: "Photo removed" }); }
+      catch { toast({ title: "Could not remove the photo", description: "Browser storage is unavailable." }); }
+    }}>Remove</Button>
+  );
+}
+
+export function PhotoAvatar({ name, size, className }: { name: string; size?: number; className?: string }) {
+  return <Avatar name={name} src={useProfilePhoto()} size={size} className={className} />;
 }

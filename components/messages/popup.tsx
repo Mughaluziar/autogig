@@ -5,10 +5,12 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, MessagesSquare, Send, X } from "lucide-react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { MAX_MESSAGE, MESSAGES_CHANGED, useConversation, usePolling } from "@/lib/messages";
+import { useFloatingDockHidden } from "@/lib/floating-dock";
 import { cn, formatRelative } from "@/lib/utils";
 
 /**
- * Floating Messages button and panel, bottom-left so it never competes with AutoBot (bottom-right). Lists come from
+ * Floating Messages button and panel, bottom-left so it never competes with AutoBot (bottom-right). Desktop only:
+ * below `lg` the shell's top bar has a Messages button instead, so nothing floats over the page on a phone. Lists come from
  * GET /api/messages/summary (backend/app/routers/messages.py); a direct conversation is read and answered in place with
  * the same hook as the Messages page. Marketplace mail opens on the Messages page.
  */
@@ -46,6 +48,7 @@ export function MessagesPopup({ role }: { role: string }) {
     return () => window.removeEventListener(MESSAGES_CHANGED, load);
   }, [on, load]);
   React.useEffect(() => { setOpen(false); }, [pathname]);
+  const dockHidden = useFloatingDockHidden() && !open;
 
   if (!on || data?.available === false) return null;
   const unread = data?.unread.total ?? 0;
@@ -54,7 +57,7 @@ export function MessagesPopup({ role }: { role: string }) {
     <>
       {open && (
         <section data-testid="messages-popup" aria-label="Messages"
-          className="fixed bottom-20 left-4 z-[45] flex h-[min(70dvh,30rem)] w-[min(calc(100vw-2rem),22rem)] flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl lg:left-[84px]">
+          className="fixed bottom-20 left-4 z-[45] hidden h-[min(70dvh,30rem)] w-[min(calc(100vw-2rem),22rem)] flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl lg:left-[84px] lg:flex">
           <header className="flex items-center gap-2 border-b px-3 py-2.5">
             {active && <button type="button" onClick={() => setActive(null)} aria-label="Back to conversations"><ArrowLeft className="size-4" /></button>}
             <p className="flex-1 text-sm font-semibold">Messages</p>
@@ -96,8 +99,9 @@ export function MessagesPopup({ role }: { role: string }) {
         </section>
       )}
       <button type="button" data-testid="messages-popup-button" onClick={() => { setOpen((v) => !v); setActive(null); }}
-        aria-expanded={open} aria-label={unread ? `Messages, ${unread} unread` : "Messages"}
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex size-12 items-center justify-center rounded-full border bg-card text-primary shadow-lg hover:border-primary/50 lg:left-[84px]">
+        aria-expanded={open} aria-label={unread ? `Messages, ${unread} unread` : "Messages"} inert={dockHidden || undefined}
+        className={cn("fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 hidden size-12 items-center justify-center rounded-full border bg-card text-primary shadow-lg transition-[opacity,transform] duration-200 hover:border-primary/50 lg:left-[84px] lg:flex",
+          dockHidden && "pointer-events-none translate-y-3 opacity-0")}>
         <MessagesSquare className="size-5" />
         {unread > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{unread}</span>}
       </button>
