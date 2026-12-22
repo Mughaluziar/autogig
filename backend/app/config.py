@@ -298,6 +298,9 @@ class Settings(BaseSettings):
     # "off" = 404 for everyone but owners, "invited" = owners and accounts granted simulated-module access, "all" = every
     # signed-in user. Blank follows SIMULATED_MODULES. Production refuses "all" unless ALLOW_PUBLIC_SIMULATED_MODULES=true.
     protection_center: str = ""
+    # Largest raw request body PUT /api/fleet/workflow accepts. A maximal valid workflow (60 layout nodes, 40 handoffs)
+    # is about 20 KB; real ones are 3-6 KB.
+    fleet_workflow_max_body_bytes: int = 32768
     # Real money and real policies stay off until licensed partners are contracted and counsel signs off. Production refuses
     # true for this release, and no live partner adapter exists, so the switch cannot turn anything real on by itself.
     protection_live_approved: bool = False
