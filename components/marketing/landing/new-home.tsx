@@ -15,13 +15,6 @@ const CARD = "rounded-2xl border border-white/10 bg-card shadow-[0_24px_60px_-48
 
 const PROOF = ["Job and gig matches ranked against your skills", "AI-assisted proposals you edit before sending", "Nothing is sent to a client without your approval"];
 
-const HOW = [
-  ["Say what you do", "Add your skills, rate and the kind of work you want."],
-  ["Run a scan", "AutoGig searches the sources you chose and ranks what it finds."],
-  ["Review the draft", "Edit the proposal or reply until it sounds like you."],
-  ["Send and track", "Send it yourself, then follow it from interview to contract and earnings."],
-];
-
 const AUDIENCES = [
   { icon: Users, title: "For freelancers", items: ["Job Radar and Gig Radar in one place", "Proposal drafts in your tone", "Contracts, milestones and recorded earnings", "Direct messages with the agencies you work with"], href: "/signup/freelancer", cta: "Join as a freelancer" },
   { icon: Bot, title: "For agencies", items: ["AI assistants with daily limits you set", "Freelancer Pool with blind bids and milestones", "Invoices with shareable pay links", "A Mission Control view of bids, contracts and approvals"], href: "/signup", cta: "Start your agency" },
@@ -138,21 +131,6 @@ export function NewHome() {
       </section>
 
       <CardsShowcase />
-
-      <section id="how-it-works" className="scroll-mt-20 border-y border-white/10 bg-white/[0.02]">
-        <div className={SECTION}>
-          <h2 className={H2}>How it works</h2>
-          <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {HOW.map(([title, text], i) => (
-              <li key={title} className="border-t-2 border-primary/50 pt-4">
-                <span className="text-sm font-bold text-cyan-300">Step {i + 1}</span>
-                <h3 className="mt-2 text-lg font-bold">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
 
       <section className={SECTION}>
         <h2 className={H2}>Built for both sides of the work</h2>
