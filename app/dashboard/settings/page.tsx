@@ -1,9 +1,10 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ShieldCheck, ShieldOff, Save, Bot, Cpu, Sliders, Bell, User, KeyRound, Mail } from "lucide-react";
+import { Save, Bot, Cpu, Sliders, Bell, User, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { DisclosureSettings } from "@/components/account/disclosure-settings";
 import { PageHeader } from "@/components/shared/page-header";
+import { Notice } from "@/components/shared/kit";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,12 +14,21 @@ import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
-import { apiCall, apiPost } from "@/lib/api";
+import { apiCall, apiGet, apiPost } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+
+const NOTIF_KEYS = ["newJob", "proposalReply", "payment", "weeklyReport", "marketing"] as const;
+const DIGESTS = ["realtime", "daily", "weekly", "off"];
+type Saved = Record<string, unknown>;
+/** A saved number as the text in its field; anything else (null from an old invalid save) as an empty field. */
+const numText = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : "");
 
 export default function SettingsPage() {
   const { user, demoMode } = useAuth();
   const { toast } = useToast();
+  // Saving stays off until the saved values are on screen, so the defaults below never overwrite them.
+  const [status, setStatus] = React.useState<"loading" | "ready" | "error">(demoMode ? "ready" : "loading");
+  const ready = status === "ready";
 
   // Agents
   const [matchThreshold, setMatchThreshold] = React.useState("80");
@@ -33,6 +43,32 @@ export default function SettingsPage() {
   const [salesWebhook, setSalesWebhook] = React.useState("");
   const [pinging, setPinging] = React.useState(false);
 
+  // Only the newest load may fill the form: an older one that ends late would show stale values.
+  const loadId = React.useRef(0);
+  const load = React.useCallback(async () => {
+    const id = ++loadId.current;
+    if (demoMode) { setStatus("ready"); return; }
+    setStatus("loading");
+    const saved = await apiGet<Saved>("/api/settings");
+    if (id !== loadId.current) return;
+    if (!saved) { setStatus("error"); return; }
+    setMatchThreshold(numText(saved.matchThreshold));
+    setBudgetFloor(numText(saved.budgetFloor));
+    setAppsPerDay(numText(saved.appsPerDay));
+    if (typeof saved.autoBid === "boolean") setAutoBid(saved.autoBid);
+    if (typeof saved.selfHeal === "boolean") setSelfHeal(saved.selfHeal);
+    const n = saved.notifications && typeof saved.notifications === "object" ? (saved.notifications as Saved) : {};
+    setNotif((cur) => ({ ...cur, ...Object.fromEntries(NOTIF_KEYS.filter((k) => typeof n[k] === "boolean").map((k) => [k, n[k]])) }));
+    if (typeof n.digest === "string" && DIGESTS.includes(n.digest)) setDigest(n.digest);
+    setSalesWebhook(typeof saved.salesWebhook === "string" ? saved.salesWebhook : "");
+    setStatus("ready");
+  }, [demoMode]);
+  React.useEffect(() => {
+    const loads = loadId;
+    void load();
+    return () => { loads.current++; }; // a load still running when the page closes is ignored
+  }, [load]);
+
   /** PATCH settings; false (with a toast saying why) when the server refused. */
   async function patchSettings(body: Record<string, unknown>): Promise<boolean> {
     const res = await apiCall<{ detail?: string }>("/api/settings", body, "PATCH");
@@ -42,10 +78,17 @@ export default function SettingsPage() {
   }
 
   async function saveAll() {
+    if (!ready) return;
+    const fields = [matchThreshold, budgetFloor, appsPerDay];
+    const [threshold, floor, perDay] = fields.map((v) => Number(v));
+    if (fields.some((v) => v.trim() === "") || [threshold, floor, perDay].some((v) => !Number.isFinite(v) || v < 0) || threshold > 100) {
+      toast({ title: "Settings not saved", description: "Enter a match threshold from 0 to 100, and a budget and daily limit of 0 or more." });
+      return;
+    }
     const ok = await patchSettings({
-      matchThreshold: Number(matchThreshold),
-      budgetFloor: Number(budgetFloor),
-      appsPerDay: Number(appsPerDay),
+      matchThreshold: threshold,
+      budgetFloor: floor,
+      appsPerDay: perDay,
       autoBid, selfHeal,
       notifications: { ...notif, digest },
       salesWebhook,
@@ -54,6 +97,7 @@ export default function SettingsPage() {
   }
 
   async function testSalesPing() {
+    if (!ready) return;
     setPinging(true);
     try {
       if (!(await patchSettings({ salesWebhook }))) return;
@@ -79,8 +123,18 @@ export default function SettingsPage() {
       <PageHeader
         title="Settings"
         description="Agents, notifications, account and API — everything tunable in one place."
-        actions={<Button variant="gradient" onClick={saveAll}><Save className="size-4" /> Save changes</Button>}
+        actions={<Button variant="gradient" onClick={saveAll} disabled={!ready} data-testid="settings-save">
+          {status === "loading" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save changes
+        </Button>}
       />
+
+      {status === "loading" && <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" /> Loading your saved settings…</p>}
+      {status === "error" && (
+        <Notice kind="error" className="mb-4" testId="settings-load-error" title="Your saved settings couldn't be loaded"
+          action={<Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw className="size-4" /> Try again</Button>}>
+          Saving is off until they load, so nothing you saved is overwritten.
+        </Notice>
+      )}
 
       <Tabs defaultValue="agents">
         <TabsList>
@@ -100,9 +154,9 @@ export default function SettingsPage() {
               <CardDescription>Tuning knobs for matching, bidding, and rate limits.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5"><Label>JD match threshold (%)</Label><Input value={matchThreshold} onChange={(e) => setMatchThreshold(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Minimum client budget ($)</Label><Input value={budgetFloor} onChange={(e) => setBudgetFloor(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Max applications per day</Label><Input value={appsPerDay} onChange={(e) => setAppsPerDay(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="set-match">JD match threshold (%)</Label><Input id="set-match" inputMode="numeric" value={matchThreshold} onChange={(e) => setMatchThreshold(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="set-budget">Minimum client budget ($)</Label><Input id="set-budget" inputMode="numeric" value={budgetFloor} onChange={(e) => setBudgetFloor(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="set-perday">Max applications per day</Label><Input id="set-perday" inputMode="numeric" value={appsPerDay} onChange={(e) => setAppsPerDay(e.target.value)} /></div>
             </CardContent>
           </Card>
 
@@ -164,8 +218,9 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Webhook URL</Label>
+                <Label htmlFor="set-webhook">Webhook URL</Label>
                 <Input
+                  id="set-webhook"
                   placeholder="https://hooks.zapier.com/… or your n8n webhook"
                   value={salesWebhook}
                   onChange={(e) => setSalesWebhook(e.target.value)}
@@ -175,10 +230,10 @@ export default function SettingsPage() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={testSalesPing} disabled={pinging || !salesWebhook}>
+                <Button variant="outline" onClick={testSalesPing} disabled={!ready || pinging || !salesWebhook}>
                   <Bell className="size-4" /> {pinging ? "Pinging…" : "Send test ping"}
                 </Button>
-                <Button variant="gradient" onClick={saveAll} disabled={!salesWebhook}>Save webhook</Button>
+                <Button variant="gradient" onClick={saveAll} disabled={!ready || !salesWebhook}>Save webhook</Button>
               </div>
             </CardContent>
           </Card>

@@ -68,6 +68,18 @@ labels), `components/shared/jump-nav.tsx` (section nav: sticky chips on phones, 
 `components/shared/platform-logo.tsx` (brand-coloured monograms, no third-party logo files) and
 `components/profile/profile-kit.tsx` (profile header, chip editor, save bar).
 
+## Agency Settings (`/dashboard/settings`)
+
+The page used to open with fixed defaults (match threshold 80, budget 500, 10 a day) and "Save changes" sent them back,
+so one save overwrote what the agency had saved. Now:
+
+* The page reads `GET /api/settings` and fills the thresholds, the auto-draft switch, the notification switches, the
+  digest and the sales webhook from it.
+* "Save changes", "Save webhook" and "Send test ping" stay off until the saved values are on screen. If they can't be
+  loaded, the page says so and offers "Try again".
+* The three number fields must be numbers: the threshold from 0 to 100, the budget and the daily limit 0 or more.
+  Otherwise nothing is sent and a toast says why.
+
 ## Test hooks
 
 Every `data-testid` and field id used by `scripts/qa/e2e.mjs` is kept. One step changed: the sign-in email form
@@ -80,5 +92,6 @@ now opens with the "Change email" button, so the e2e script clicks it first.
   do nothing.
 * The agency profile (`/api/settings` → `profile`) is stored but not used for matching. Matching uses the Job Radar
   skills, which both profile pages now edit.
-* The agency Settings page (`/dashboard/settings`) doesn't load its saved values from the server.
+* The agency Settings page saves the match threshold, minimum budget, daily limit, the auto-draft and self-heal switches
+  and the notification switches, but no server code reads them yet. Only the sales webhook is used.
 * The "New sign-in" email links to `/dashboard/settings` for every role.
