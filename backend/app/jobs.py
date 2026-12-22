@@ -14,8 +14,11 @@ NOTIFIED_MEMORY = 500
 
 
 async def radar_scan() -> dict:
-    """Refresh public feeds and notify eligible users about new strong matches for their skills and saved searches."""
-    from . import db, repo, seed
+    """Refresh public feeds and notify eligible users about new strong matches for their skills and saved searches.
+
+    Each user's own Settings decide what counts: the match threshold, the minimum client budget, and whether they
+    want these alerts at all (app/agency_settings.py)."""
+    from . import agency_settings, db, repo, seed
     from .fleet.service import eligible_account
     from .routers.radar import radar_jobs
 
@@ -30,7 +33,12 @@ async def radar_scan() -> dict:
             skipped += 1
             continue
         user_id = account["id"]
-        profile = await repo.get_settings_doc(user_id, seed.SETTINGS)
+        saved = await repo.get_settings_doc(user_id, {})
+        if not agency_settings.wants(saved, "newJob"):
+            continue
+        profile = {**seed.SETTINGS, **saved}
+        threshold = agency_settings.match_threshold(saved)
+        floor = agency_settings.budget_floor(saved, account["role"])
         queries = []
         skills = profile.get("skillProfile") or []
         if skills:
@@ -50,7 +58,8 @@ async def radar_scan() -> dict:
         for query in queries:
             personalized = await radar_jobs(q=query, limit=100, kind="all", user=account)
             for job in personalized["jobs"]:
-                if job.get("matchScore", 0) >= 80 and job.get("id") not in prior and job.get("id") not in dismissed:
+                if (job.get("matchScore", 0) >= threshold and job.get("id") not in prior
+                        and job.get("id") not in dismissed and not agency_settings.below_floor(job, floor)):
                     matches[job["id"]] = job
         to_notify = list(matches.values())[:MAX_ALERTS_PER_SCAN]
         for job in to_notify:

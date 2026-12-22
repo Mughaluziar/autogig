@@ -71,14 +71,34 @@ labels), `components/shared/jump-nav.tsx` (section nav: sticky chips on phones, 
 ## Agency Settings (`/dashboard/settings`)
 
 The page used to open with fixed defaults (match threshold 80, budget 500, 10 a day) and "Save changes" sent them back,
-so one save overwrote what the agency had saved. Now:
+so one save overwrote what the agency had saved. No server code read those values either. Now:
 
-* The page reads `GET /api/settings` and fills the thresholds, the auto-draft switch, the notification switches, the
-  digest and the sales webhook from it.
-* "Save changes", "Save webhook" and "Send test ping" stay off until the saved values are on screen. If they can't be
+* The page reads `GET /api/settings` and `GET /api/freelancer/bid-rules` before it allows a save. If they can't be
   loaded, the page says so and offers "Try again".
-* The three number fields must be numbers: the threshold from 0 to 100, the budget and the daily limit 0 or more.
-  Otherwise nothing is sent and a toast says why.
+* The number fields must be numbers: the threshold from 0 to 100, the budget 0 or more, the daily limit a whole number
+  from 0 to 100. Otherwise nothing is sent and a toast says why. The server checks the same values
+  (`backend/app/agency_settings.py`) and answers 422 with one readable sentence.
+
+What the server does with each value:
+
+| Field | Stored as | Used by |
+|---|---|---|
+| JD match threshold (%) | `matchThreshold` | The scheduled Job Radar scan (`backend/app/jobs.py`) alerts only new matches at or above it. It was a fixed 80, which is still the default. |
+| Minimum client budget ($) | `budgetFloor` | The same scan skips gigs with a known US-dollar budget below it. Hourly rates, salaries and other currencies are not compared. |
+| Max AutoGig bids per day | bid rules `dailyBidCap` | Every bid AutoGig places checks it (`backend/app/bids.py`). The page writes it through `PUT /api/freelancer/bid-rules` and keeps the other two rules. |
+| New matching jobs | `notifications.newJob` | Off: the scan sends this account no job alerts. |
+| Client messages | `notifications.proposalReply` | Off: a new inbox message (inbound email or Outlook sync) is kept but makes no alert. |
+
+A value nobody saved means the default the page shows. Freelancer accounts don't have this page, so for them an unsaved
+budget floor is 0 and their Job Radar alerts are the same as before.
+
+Removed from the page, because no server code could act on them:
+
+* The "Auto-draft qualifying jobs" switch. The Writer agent in Agent Fleet drafts proposals, so the page now links
+  there. Agent Fleet is not changed.
+* The payment, weekly report and product update switches, and the job digest choice. Payment and sign-in alerts always
+  show, and the server sends no weekly report, product update or digest email. Values saved before stay stored: the
+  page sends back the whole `notifications` object.
 
 ## Test hooks
 
@@ -87,11 +107,12 @@ now opens with the "Change email" button, so the e2e script clicks it first.
 
 ## Known gaps (not changed here)
 
-* Notification preferences saved in `/api/settings` aren't read by any server code, and the server sends only security
-  emails. So Settings lists the security emails and the in-app notifications instead of showing switches that would
-  do nothing.
+* The server sends only security emails. So the freelancer Settings page lists the security emails and the in-app
+  notifications instead of showing switches. Only the agency Settings page has notification switches (see above).
 * The agency profile (`/api/settings` → `profile`) is stored but not used for matching. Matching uses the Job Radar
   skills, which both profile pages now edit.
-* The agency Settings page saves the match threshold, minimum budget, daily limit, the auto-draft and self-heal switches
-  and the notification switches, but no server code reads them yet. Only the sales webhook is used.
+* The bid rules' minimum match score and minimum bid can be changed only through `PUT /api/freelancer/bid-rules`. The
+  page that edited them, `/dashboard/bidding`, now redirects to `/dashboard/gigs`.
+* AutoGig places real bids only for platform owners today (`backend/app/bids.py`). For other agencies the daily bid cap
+  limits only sandbox bids.
 * The "New sign-in" email links to `/dashboard/settings` for every role.
