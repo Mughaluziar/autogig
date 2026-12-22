@@ -31,6 +31,7 @@ export const OAUTH_ERRORS: Record<string, string> = {
   no_account: "There's no AutoGig account for that sign-in yet. Choose Sign up to create one.",
   retired: "Client accounts have been retired. To pay an invoice, use the pay link you were sent.",
   server_error: "Something went wrong on our side. Try again.",
+  unlinked: "You removed that account from your sign-in methods. Sign in another way, then link it again in Settings.",
 };
 
 const ALWAYS_LISTED = ["google", "apple", "microsoft"];
