@@ -73,6 +73,7 @@ def bid_out(bid: dict, spec_title: str = "", *, with_freelancer: bool = False) -
         "id": bid["id"], "specId": bid["spec_id"], "spec": spec_title or bid.get("spec_title", ""),
         "hours": bid["hours"], "rate": _usd(bid["rate_cents"]), "total": _usd(bid["hours"] * bid["rate_cents"]),
         "note": bid.get("note", ""), "status": bid["status"], "submitted": bid.get("created_at"),
+        "updatedAt": bid.get("updated_at"), "decidedAt": bid.get("decided_at"),
     }
     if with_freelancer:
         out["freelancerId"] = bid["freelancer_id"]
@@ -80,19 +81,38 @@ def bid_out(bid: dict, spec_title: str = "", *, with_freelancer: bool = False) -
     return out
 
 
-def contract_out(contract: dict) -> dict:
+def contract_out(contract: dict, spec: dict | None = None) -> dict:
+    """A contract with its milestones. `spec` (the spec it was awarded from) adds the brief: deadline, summary, stack."""
     milestones = contract.get("milestones", [])
     done = sum(1 for m in milestones if m["status"] == "approved")
+    brief = spec or {}
     return {
         "id": contract["id"], "specId": contract["spec_id"], "title": contract["title"],
         "hours": contract["hours"], "rate": _usd(contract["rate_cents"]), "value": _usd(contract["total_cents"]),
         "status": contract["status"], "milestonesDone": done, "milestonesTotal": len(milestones),
         "freelancerId": contract["freelancer_id"], "freelancerName": contract.get("freelancer_name", ""),
-        "createdAt": contract.get("created_at"),
+        "createdAt": contract.get("created_at"), "completedAt": contract.get("completed_at"),
+        "deadline": brief.get("deadline"), "summary": brief.get("summary", ""), "stack": brief.get("stack", []),
         "milestones": [{"id": m["id"], "title": m["title"], "amount": _usd(m["amount_cents"]), "status": m["status"],
-                        "deliveryNote": m.get("delivery_note", ""), "rejectionNote": m.get("rejection_note", "")}
+                        "deliveryNote": m.get("delivery_note", ""), "rejectionNote": m.get("rejection_note", ""),
+                        "deliveredAt": m.get("delivered_at"), "approvedAt": m.get("approved_at"),
+                        "sentBackAt": m.get("sent_back_at")}
                        for m in milestones],
     }
+
+
+async def contracts_out(contracts: list[dict]) -> list[dict]:
+    """contract_out for a list, each with its spec's brief (one read per distinct spec)."""
+    specs: dict[str, dict | None] = {}
+    for c in contracts:
+        if c["spec_id"] not in specs:
+            specs[c["spec_id"]] = await store.get("specs", c["spec_id"])
+    return [contract_out(c, specs[c["spec_id"]]) for c in contracts]
+
+
+def _stamp() -> str:
+    """Now, in the same text form the store returns for created_at (milestones live inside the contract document)."""
+    return store.now().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def earning_out(row: dict) -> dict:
@@ -140,7 +160,8 @@ async def place_bid(spec_id: str, body: BidBody, user: dict = Depends(freelancer
         # Editing, or bidding again after withdrawing: the spec's credit was already paid for.
         if existing["status"] not in ("submitted", "withdrawn"):
             raise HTTPException(409, "Your bid on this spec was already decided.")
-        bid = await store.update("bids", existing["id"], {k: fields[k] for k in ("hours", "rate_cents", "note", "status")},
+        bid = await store.update("bids", existing["id"], {**{k: fields[k] for k in ("hours", "rate_cents", "note", "status")},
+                                                           "updated_at": store.now()},
                                  expect={"status": existing["status"]})
         if not bid:
             raise HTTPException(409, "Your bid changed at the same time. Reload and try again.")
@@ -158,7 +179,7 @@ async def place_bid(spec_id: str, body: BidBody, user: dict = Depends(freelancer
     # The spec may have been awarded while we wrote: the bid then stays 'submitted' for a closed spec, so recheck.
     fresh = await store.get("specs", spec["id"])
     if not fresh or fresh["status"] != "open":
-        await store.update("bids", bid["id"], {"status": "rejected"})
+        await store.update("bids", bid["id"], {"status": "rejected", "decided_at": store.now()})
         if not existing:
             await credits.refund(bid)
         raise HTTPException(409, "This spec was just closed. Your bid wasn't accepted.")
@@ -171,7 +192,7 @@ async def withdraw_bid(spec_id: str, user: dict = Depends(freelancer_only)):
     bid = next(iter(await store.find("bids", {"spec_id": spec_id[:64], "freelancer_id": user["id"]})), None)
     if not bid or bid["status"] != "submitted":
         raise HTTPException(404, "You have no open bid on this spec.")
-    done = await store.update("bids", bid["id"], {"status": "withdrawn"}, expect={"status": "submitted"})
+    done = await store.update("bids", bid["id"], {"status": "withdrawn", "updated_at": store.now()}, expect={"status": "submitted"})
     if not done:
         raise HTTPException(409, "Your bid was just decided and can't be withdrawn.")
     return {"ok": True}
@@ -184,7 +205,7 @@ async def my_bids(user: dict = Depends(freelancer_only)):
 
 @router.get("/pool/my-contracts")
 async def my_contracts(user: dict = Depends(freelancer_only)):
-    return [contract_out(c) for c in await store.find("contracts", {"freelancer_id": user["id"]})]
+    return await contracts_out(await store.find("contracts", {"freelancer_id": user["id"]}))
 
 
 async def _mutate_contract(contract_id: str, mutate) -> dict:
@@ -225,11 +246,11 @@ async def deliver_milestone(contract_id: str, milestone_id: str, body: DeliverBo
         m = _milestone(contract, milestone_id)
         if m["status"] != "pending":
             raise HTTPException(409, f"This milestone is already {m['status']}.")
-        m.update({"status": "delivered", "delivery_note": body.note.strip(), "rejection_note": ""})
+        m.update({"status": "delivered", "delivery_note": body.note.strip(), "rejection_note": "", "delivered_at": _stamp()})
         return {"milestones": contract["milestones"]}
     saved = await _mutate_contract(contract_id, mutate)
     await repo.notify(saved["owner_id"], "Milestone delivered", f"\"{saved['title']}\": a milestone is ready for review.", "info")
-    return contract_out(saved)
+    return contract_out(saved, await store.get("specs", saved["spec_id"]))
 
 
 @router.get("/pool/bid-credits")
@@ -350,10 +371,10 @@ async def _finish_award(spec: dict) -> dict:
             contract = next(iter(await store.find("contracts", {"spec_id": spec["id"]}, limit=1)), None)
     if not contract:
         raise RuntimeError("Claimed pool award could not create its contract")
-    await store.update("bids", bid["id"], {"status": "awarded"}, expect={"status": "submitted"})
+    await store.update("bids", bid["id"], {"status": "awarded", "decided_at": store.now()}, expect={"status": "submitted"})
     async for other in store.iter_records("bids", {"spec_id": spec["id"]}):
         if other["id"] != bid["id"] and other["status"] == "submitted":
-            await store.update("bids", other["id"], {"status": "rejected"}, expect={"status": "submitted"})
+            await store.update("bids", other["id"], {"status": "rejected", "decided_at": store.now()}, expect={"status": "submitted"})
     await store.update("specs", spec["id"], {"status": "awarded", "contract_id": contract["id"]},
                        expect={"status": "awarding"})
     return contract
@@ -381,7 +402,7 @@ async def recover_pending(*, owner_id: str | None = None) -> dict:
         awards += 1
     async for spec in store.iter_records("specs", {**scope, "status": "closed"}):
         async for bid in store.iter_records("bids", {"spec_id": spec["id"], "status": "submitted"}):
-            await store.update("bids", bid["id"], {"status": "rejected"}, expect={"status": "submitted"})
+            await store.update("bids", bid["id"], {"status": "rejected", "decided_at": store.now()}, expect={"status": "submitted"})
         await credits.refund_open_bids(spec["id"])
     async for contract in store.iter_records("contracts", scope):
         for milestone in contract.get("milestones", []):
@@ -397,7 +418,7 @@ async def award(spec_id: str, body: AwardBody, user: dict = Depends(agency_only)
     if spec["status"] == "awarding":
         if spec.get("awarded_bid_id") != body.bidId:
             raise HTTPException(409, "This spec is being awarded to another bid.")
-        return contract_out(await _finish_award(spec))
+        return contract_out(await _finish_award(spec), spec)
     if spec["status"] != "open":
         raise HTTPException(409, f"This spec is already {spec['status']}.")
     bid = await store.get("bids", body.bidId)
@@ -428,7 +449,7 @@ async def award(spec_id: str, body: AwardBody, user: dict = Depends(agency_only)
     contract = await _finish_award(claimed)
     await repo.notify(bid["freelancer_id"], "You won a spec", f"Your bid on \"{spec['title']}\" was awarded.", "success")
     await repo.log_activity(user["id"], "Freelancer pool", f"Awarded \"{spec['title']}\"")
-    return contract_out(contract)
+    return contract_out(contract, spec)
 
 
 @router.post("/pool/admin/specs/{spec_id}/close")
@@ -438,7 +459,7 @@ async def close_spec(spec_id: str, user: dict = Depends(agency_only)):
         raise HTTPException(409, f"This spec is already {spec['status']}.")
     for bid in await store.find("bids", {"spec_id": spec["id"]}):
         if bid["status"] == "submitted":
-            await store.update("bids", bid["id"], {"status": "rejected"})
+            await store.update("bids", bid["id"], {"status": "rejected", "decided_at": store.now()})
     # Nobody was hired, so nobody's bid had a chance: give the credits back.
     refunded = await credits.refund_open_bids(spec["id"])
     return {"ok": True, "creditsRefunded": refunded}
@@ -446,7 +467,7 @@ async def close_spec(spec_id: str, user: dict = Depends(agency_only)):
 
 @router.get("/pool/admin/contracts")
 async def agency_contracts(user: dict = Depends(agency_only)):
-    return [contract_out(c) for c in await store.find("contracts", {"owner_id": user["id"]})]
+    return await contracts_out(await store.find("contracts", {"owner_id": user["id"]}))
 
 
 async def _own_contract(contract_id: str, user: dict) -> dict:
@@ -465,16 +486,16 @@ async def approve_milestone(contract_id: str, milestone_id: str, user: dict = De
         m = _milestone(contract, milestone_id)
         if m["status"] != "delivered":
             raise HTTPException(409, "Only a delivered milestone can be approved.")
-        m["status"] = "approved"
+        m.update({"status": "approved", "approved_at": _stamp()})
         approved.update(m)
         fields: dict = {"milestones": contract["milestones"]}
         if all(x["status"] == "approved" for x in contract["milestones"]):
-            fields["status"] = "completed"
+            fields.update({"status": "completed", "completed_at": store.now()})
         return fields
     saved = await _mutate_contract(contract_id, mutate)
     await _ensure_earning(saved, approved)
     await repo.notify(saved["freelancer_id"], "Milestone approved", f"\"{saved['title']}\": {approved['title']} was approved.", "success")
-    return contract_out(saved)
+    return contract_out(saved, await store.get("specs", saved["spec_id"]))
 
 
 class RejectBody(BaseModel):
@@ -489,11 +510,11 @@ async def reject_milestone(contract_id: str, milestone_id: str, body: RejectBody
         m = _milestone(contract, milestone_id)
         if m["status"] != "delivered":
             raise HTTPException(409, "Only a delivered milestone can be sent back.")
-        m.update({"status": "pending", "rejection_note": body.reason.strip()})
+        m.update({"status": "pending", "rejection_note": body.reason.strip(), "sent_back_at": _stamp()})
         return {"milestones": contract["milestones"]}
     saved = await _mutate_contract(contract_id, mutate)
     await repo.notify(saved["freelancer_id"], "Milestone sent back", f"\"{saved['title']}\": changes were requested.", "warning")
-    return contract_out(saved)
+    return contract_out(saved, await store.get("specs", saved["spec_id"]))
 
 
 @router.get("/pool/admin/earnings")

@@ -546,11 +546,16 @@ async def _freelancer_background(user: dict) -> str:
         return ""
     profile = doc.get("profile") or {}
     parts = []
-    for key, label in (("experience", "Experience"), ("availability", "Availability"), ("hourlyRate", "Hourly rate (USD)"),
-                       ("country", "Based in"), ("bio", "About")):
+    for key, label in (("headline", "Headline"), ("experience", "Experience"), ("availability", "Availability"),
+                       ("hourlyRate", "Hourly rate (USD)"), ("country", "Based in"), ("bio", "About")):
         value = profile.get(key)
         if value not in (None, "", []):
             parts.append(f"{label}: {str(value)[:600]}")
+    # Portfolio titles and descriptions only: links stay out of the prompt.
+    work = [f"{item.get('title', '')}{' — ' + item['description'] if item.get('description') else ''}"
+            for item in (profile.get("portfolio") or [])[:6] if isinstance(item, dict) and item.get("title")]
+    if work:
+        parts.append("Past work: " + "; ".join(work)[:900])
     return "\n".join(parts)
 
 

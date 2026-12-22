@@ -21,7 +21,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .. import auth, datarights, db, email as mail, repo, rights_store, session as sessions, terms
 from ..access import store as access_store
@@ -258,6 +258,27 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 EMAIL_CODE_TTL = 15 * 60
 EMAIL_CODE_ATTEMPTS = 5
 EMAIL_CHANGES_PER_HOUR = 3
+MAX_PORTFOLIO_ITEMS = 12             # routers/auth.py MAX_PORTFOLIO (not imported here: see update_profile)
+
+
+def _profile_problem(exc: ValidationError) -> str:
+    """The first problem in a profile edit, in words the profile page can show next to the field."""
+    for err in exc.errors():
+        loc = err.get("loc") or ()
+        if loc and loc[0] == "portfolio":
+            if len(loc) == 1:
+                return f"Show at most {MAX_PORTFOLIO_ITEMS} portfolio items."
+            field = loc[2] if len(loc) > 2 else ""
+            n = loc[1] + 1 if isinstance(loc[1], int) else ""
+            if field == "url":
+                reason = str(err.get("msg", "")).removeprefix("Value error, ")
+                return f"Portfolio item {n}: {reason}"
+            if field == "title":
+                return f"Portfolio item {n}: give it a title of up to 120 characters."
+            return f"Portfolio item {n}: keep the description under 300 characters."
+        if loc and loc[0] == "headline":
+            return "Keep your headline under 120 characters."
+    return "Check the profile details (rate, skills, bio or linked account)."
 
 
 class ProfileBody(BaseModel):
@@ -282,11 +303,15 @@ async def update_profile(body: ProfileBody, user: dict = Depends(current_user)):
         from . import auth as auth_routes     # (imported here: routers.auth imports modules that import this one)
         try:
             parsed = auth_routes.SignupProfile(**body.profile)
+        except ValidationError as exc:
+            raise HTTPException(422, _profile_problem(exc)) from None
         except Exception:
             raise HTTPException(422, "Check the profile details (rate, skills, bio or linked account).")
         new_profile = auth_routes._profile_doc(parsed)
-        if "linkedAccount" not in body.profile and (doc.get("profile") or {}).get("linkedAccount"):
-            new_profile["linkedAccount"] = doc["profile"]["linkedAccount"]       # not part of this edit: keep it
+        # Fields this edit doesn't mention are kept, so a page that edits some of them can't erase the others.
+        for key in ("linkedAccount", "headline", "portfolio"):
+            if key not in body.profile and (doc.get("profile") or {}).get(key):
+                new_profile[key] = doc["profile"][key]
         changes["profile"] = new_profile
     await db.update_user(doc["email"], changes)
     if "name" in changes:
