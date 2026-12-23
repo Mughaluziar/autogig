@@ -6,7 +6,7 @@ import re
 import pytest
 
 from conftest import bearer, memory_only, run, signup
-from app import auth, db, security
+from app import auth, db, ratelimit, security
 from app.access import store as access_store
 from app.config import get_settings
 from app.main import app
@@ -39,9 +39,16 @@ def _insurer(client, email="ins-guard@example.com"):
     return bearer(signup(client, email=email, role="insurer")["token"])
 
 
+def _reset_limits(client):
+    """Clear the request budgets: in memory, and in the rate_limits collection when the tests run against Mongo
+    (there the counters outlive the in-memory dicts, and a fast sweep of every route would otherwise hit 429)."""
+    ratelimit.reset_memory()
+    if ratelimit.backend() == "mongo":
+        run(client, db._get_db().rate_limits.delete_many, {})
+
+
 def _hit(client, headers, method, path):
-    security._hits.clear()
-    security._auth_hits.clear()
+    _reset_limits(client)
     url = re.sub(r"\{[^}]+\}", "x", path)
     kw = {"json": {}} if method not in ("GET", "DELETE") else {}
     return client.request(method, url, headers=headers, **kw)
@@ -82,6 +89,7 @@ def test_a_guard_refusal_does_not_end_the_session(client):
     ins = _insurer(client)
     denied = _hit(client, ins, "GET", "/api/banking/accounts")
     assert _denied_by_guard(denied)
+    _reset_limits(client)
     assert client.get("/api/auth/me", headers=ins).status_code == 200      # still signed in
     assert client.get("/api/insurer/me", headers=ins).status_code == 200
 
@@ -127,5 +135,6 @@ def test_other_roles_are_unchanged(client):
             if (method, path) in PUBLIC or path.startswith("/api/auth/") or path.startswith("/api/me/sessions"):
                 continue
             assert not _denied_by_guard(_hit(client, hdr, method, path)), (who, method, path)
+    _reset_limits(client)
     assert client.get("/api/auth/me", headers=people["agency"]).status_code == 200
     assert client.get("/api/notifications", headers=people["freelancer"]).status_code == 200
