@@ -18,6 +18,7 @@ import {
 import { apiCall, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { useFloatingDockHidden } from "@/lib/floating-dock";
 
 const STORAGE_MINIMIZED = "ag-mascot-minimized";
 const STORAGE_ANIMATIONS = "ag-mascot-animations";
@@ -175,6 +176,9 @@ export function AiMascotButton() {
   const [hovered, setHovered] = React.useState(false);
   const [mood, setMood] = React.useState<Mood>("idle");
   const [sparkles, setSparkles] = React.useState(false);
+  // Out of the way while the page scrolls down, a field is being typed in (phones), or a sticky action bar needs the
+  // corner (lib/floating-dock.ts). An open chat stays put.
+  const dockHidden = useFloatingDockHidden();
 
   // Onboarding state
   const [showOnboarding, setShowOnboarding] = React.useState(false);
@@ -415,14 +419,17 @@ export function AiMascotButton() {
   };
 
   if (!mounted || HIDDEN_ON.test(pathname)) return null;
+  const tucked = dockHidden && !panelOpen;
 
   const alignLeft = typeof window !== "undefined" && Math.abs(offset.x) > window.innerWidth / 2;
 
   if (minimized) {
     return (
       <div
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
+        className={cn("fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 transition-opacity duration-200 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]",
+          tucked && "pointer-events-none opacity-0")}
         style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
+        inert={tucked || undefined}
       >
         <button
           type="button"
@@ -454,8 +461,10 @@ export function AiMascotButton() {
 
   return (
     <div
-      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 select-none sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
+      className={cn("fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 select-none transition-opacity duration-200 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]",
+        tucked && "pointer-events-none opacity-0")}
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
+      inert={tucked || undefined}
     >
       {/* Interactive AI Chat + Onboarding Panel */}
       {panelOpen && (

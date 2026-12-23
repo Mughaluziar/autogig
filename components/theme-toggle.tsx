@@ -8,7 +8,8 @@ export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
-  const isDark = resolvedTheme === "dark";
+  // The theme is known only in the browser: until then render as light, as the server did, so hydration matches.
+  const isDark = mounted && resolvedTheme === "dark";
   return (
     <Button
       variant="ghost"
@@ -17,7 +18,7 @@ export function ThemeToggle() {
       title={isDark ? "Switch to light" : "Switch to dark"}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
-      {mounted && isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+      {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
     </Button>
   );
 }

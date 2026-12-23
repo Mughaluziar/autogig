@@ -19,7 +19,7 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from .. import assistant, db, repo, seed, disclosure
+from .. import agency_settings, assistant, db, repo, seed, disclosure
 from ..auth import current_user
 from ..config import get_settings
 from .. import llm
@@ -164,6 +164,7 @@ async def sync_outlook_inbox(user: dict = Depends(current_user)):
     if not settings.nango_secret_key or _OUTLOOK_INTEGRATION not in enabled_integrations:
         raise HTTPException(503, "Microsoft Outlook is not enabled in Nango.")
     saved_settings = await repo.get_settings_doc(user["id"], seed.SETTINGS)
+    wants_reply_alerts = agency_settings.wants(saved_settings, "proposalReply")
     connections = saved_settings.get("nangoConnections", {})
     connection = connections.get(_OUTLOOK_INTEGRATION) if isinstance(connections, dict) else None
     connection_id = connection.get("connectionId") if isinstance(connection, dict) else None
@@ -266,7 +267,8 @@ async def sync_outlook_inbox(user: dict = Depends(current_user)):
             duplicates += 1
             continue
         added += 1
-        await repo.notify(user["id"], f"New {platform} message", f"Message from {sender}", "info")
+        if wants_reply_alerts:
+            await repo.notify(user["id"], f"New {platform} message", f"Message from {sender}", "info")
         await emit_activepieces_event("inbox.message_received", {
             "user_id": user["id"], "platform": platform, "message_id": item["id"],
         })
@@ -369,7 +371,8 @@ async def receive_inbound(body: InboundEmail, background: BackgroundTasks,
     }, digest)
     if not saved:
         return {"accepted": True, "duplicate": True}
-    await repo.notify(user_id, f"New {platform} message", f"Message from {sender}", "info")
+    if agency_settings.wants(await repo.get_settings_doc(user_id, {}), "proposalReply"):
+        await repo.notify(user_id, f"New {platform} message", f"Message from {sender}", "info")
     await emit_activepieces_event("inbox.message_received", {
         "user_id": user_id, "platform": platform, "message_id": saved["id"],
     })

@@ -11,6 +11,7 @@ import {
   Gift,
   LogOut,
   Menu,
+  MessagesSquare,
   Search,
   ShieldOff,
   ShieldCheck,
@@ -24,7 +25,8 @@ import { useDemoStore } from "@/lib/demo-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
+import { PhotoAvatar } from "@/components/shared/photo-picker";
+import { API_URL } from "@/lib/api";
 import { Dropdown, DropdownItem, DropdownLabel, DropdownSeparator } from "@/components/ui/dropdown";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth, dashboardHomeFor, SIGNUP_WALL, type Role } from "@/lib/auth";
@@ -194,7 +196,7 @@ export function DashboardShell({
   );
 
   return (
-    <div className="aurora flex h-screen overflow-hidden bg-background">
+    <div className="aurora flex h-screen overflow-hidden bg-background supports-[height:100dvh]:h-dvh">
       {/* Desktop icon rail */}
       <aside className="hidden w-[68px] shrink-0 border-r border-border/60 bg-card/80 backdrop-blur-xl lg:block">{IconRail}</aside>
 
@@ -213,7 +215,7 @@ export function DashboardShell({
 
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Topbar — floating glass */}
-        <header className="relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top)] box-content md:h-14">
+        <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-3 pt-[env(safe-area-inset-top)] box-content sm:gap-3 sm:px-4 md:h-14">
           <button aria-label="Open navigation" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden" onClick={() => setOpen(true)}>
             <Menu className="size-5" />
           </button>
@@ -275,6 +277,21 @@ export function DashboardShell({
 
             <ThemeToggle />
 
+            {/* Messages on phones and tablets: the floating Messages button is desktop-only (components/messages/popup.tsx). */}
+            {!demoMode && API_URL && user && wantsMessages && (user.role === "freelancer" || user.role === "admin") && (
+              <Button asChild variant="ghost" size="icon" className="relative lg:hidden">
+                <Link href={user.role === "freelancer" ? "/freelancer/messages" : "/dashboard/pool?tab=messages"} prefetch={false}
+                  aria-label={unreadMessages ? `Messages, ${unreadMessages} unread` : "Messages"} data-testid="topbar-messages">
+                  <MessagesSquare className="size-5" />
+                  {unreadMessages > 0 && (
+                    <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                      {unreadMessages > 99 ? "99+" : unreadMessages}
+                    </span>
+                  )}
+                </Link>
+              </Button>
+            )}
+
             {/* Notifications */}
             <Dropdown
               trigger={
@@ -306,7 +323,7 @@ export function DashboardShell({
             <Dropdown
               trigger={
                 <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent">
-                  <Avatar name={user?.name ?? "User"} size={32} />
+                  <PhotoAvatar name={user?.name ?? "User"} size={32} />
                   <div className="hidden text-left sm:block">
                     <p className="text-sm font-medium leading-tight">{user?.name}</p>
                     <p className="text-xs text-muted-foreground">{user ? ROLE_NAMES[user.role] ?? roleLabel : roleLabel}</p>
@@ -339,7 +356,8 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-4 md:p-5 md:pb-28">
+        {/* Bottom padding keeps the last row clear of the AutoBot button, which also steps aside while scrolling down on phones. */}
+        <main className="flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:p-5 md:pb-28">
           {demo?.conflict && !demoMode && (
             <div role="alert" className="mx-auto mb-4 flex max-w-7xl flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm">
               <AlertTriangle className="size-4 shrink-0 text-destructive" />

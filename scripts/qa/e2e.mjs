@@ -1079,6 +1079,7 @@ await guard("profile", "name correction and a verified email change through the 
   const me1 = await api(ctx, "GET", "/api/auth/me");
   check("profile", "the corrected name is saved and shown", me1.body?.user?.name === "Eliza Corrected" && /updated/i.test(await page.getByTestId("name-message").innerText()), JSON.stringify(me1.body?.user?.name));
 
+  await page.getByRole("button", { name: "Change email" }).click();                       // the form opens on request
   await page.fill("#new-email", eliNew); await page.fill("#email-pw", PW); await page.getByTestId("email-request").click();
   await page.getByTestId("email-devcode").waitFor({ timeout: 15000 });
   const still = await api(ctx, "GET", "/api/auth/me");

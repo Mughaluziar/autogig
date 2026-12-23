@@ -193,3 +193,36 @@ def test_editing_without_the_linked_account_keeps_it(client):
     client.patch("/api/me/profile", headers=h, json={"profile": {"skills": ["Go", "Rust"]}})
     after = client.get("/api/auth/me", headers=h).json()["user"]["profile"]
     assert after["linkedAccount"] == before["linkedAccount"] and after["skills"] == ["Go", "Rust"]
+
+
+def test_headline_and_portfolio_are_saved_validated_and_kept_by_partial_edits(client, me):
+    h, _ = me
+    item = {"title": "  Ops   dashboard ", "url": "https://example.com/work/ops", "description": "React and D3"}
+    ok = client.patch("/api/me/profile", headers=h, json={"profile": {
+        "skills": ["React"], "headline": "  Full-stack   developer ", "portfolio": [item, {"title": "Talk", "url": ""}]}})
+    assert ok.status_code == 200, ok.text
+    profile = client.get("/api/auth/me", headers=h).json()["user"]["profile"]
+    assert profile["headline"] == "Full-stack developer"
+    assert profile["portfolio"] == [{"title": "Ops dashboard", "url": "https://example.com/work/ops", "description": "React and D3"},
+                                    {"title": "Talk"}]
+    # An edit that doesn't mention them keeps them.
+    client.patch("/api/me/profile", headers=h, json={"profile": {"skills": ["React", "Go"]}})
+    kept = client.get("/api/auth/me", headers=h).json()["user"]["profile"]
+    assert kept["headline"] == "Full-stack developer" and len(kept["portfolio"]) == 2 and kept["skills"] == ["React", "Go"]
+    # An edit that sends them empty clears them.
+    client.patch("/api/me/profile", headers=h, json={"profile": {"skills": ["React"], "headline": "", "portfolio": []}})
+    cleared = client.get("/api/auth/me", headers=h).json()["user"]["profile"]
+    assert "headline" not in cleared and "portfolio" not in cleared
+
+    bad = [
+        ({"portfolio": [{"title": "x", "url": "javascript:alert(1)"}]}, "Portfolio item 1"),
+        ({"portfolio": [{"title": "x", "url": "http://localhost/admin"}]}, "Portfolio item 1"),
+        ({"portfolio": [{"title": "ok"}, {"title": "x", "url": "https://user:pw@example.com"}]}, "Portfolio item 2"),
+        ({"portfolio": [{"title": ""}]}, "title"),
+        ({"portfolio": [{"title": "x", "description": "d" * 301}]}, "description"),
+        ({"portfolio": [{"title": f"w{i}"} for i in range(13)]}, "at most 12"),
+        ({"headline": "h" * 121}, "headline"),
+    ]
+    for body, words in bad:
+        res = client.patch("/api/me/profile", headers=h, json={"profile": body})
+        assert res.status_code == 422 and words in res.json()["detail"], (body, res.text)

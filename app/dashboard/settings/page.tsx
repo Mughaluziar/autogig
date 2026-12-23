@@ -1,37 +1,72 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ShieldCheck, ShieldOff, Save, Bot, Cpu, Sliders, Bell, User, KeyRound, Mail } from "lucide-react";
+import { Save, Bot, Cpu, Sliders, Bell, User, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { DisclosureSettings } from "@/components/account/disclosure-settings";
 import { PageHeader } from "@/components/shared/page-header";
+import { Notice } from "@/components/shared/kit";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
-import { apiCall, apiPost } from "@/lib/api";
+import { apiCall, apiGet, apiPost } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { detailText } from "@/components/account/settings-shared";
+
+type Saved = Record<string, unknown>;
+/** The bid rules every AutoGig send checks (`/api/freelancer/bid-rules`); this page edits their daily cap. */
+type BidRules = { minimumMatchScore: number; minimumBudget: number; dailyBidCap: number };
+const BID_RULES = "/api/freelancer/bid-rules";
+const isObject = (v: unknown): v is Saved => !!v && typeof v === "object" && !Array.isArray(v);
+/** A saved number as the text in its field; anything else (null from an old invalid save) as an empty field. */
+const numText = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : "");
 
 export default function SettingsPage() {
   const { user, demoMode } = useAuth();
   const { toast } = useToast();
+  // Saving stays off until the saved values are on screen, so the defaults below never overwrite them.
+  const [status, setStatus] = React.useState<"loading" | "ready" | "error">(demoMode ? "ready" : "loading");
+  const ready = status === "ready";
 
-  // Agents
+  const [saving, setSaving] = React.useState(false);
+
+  // Agents: the server uses these for Job Radar alerts (threshold, budget) and AutoGig sends (daily cap).
   const [matchThreshold, setMatchThreshold] = React.useState("80");
   const [budgetFloor, setBudgetFloor] = React.useState("500");
-  const [appsPerDay, setAppsPerDay] = React.useState("10");
-  const [autoBid, setAutoBid] = React.useState(true);
-  const [selfHeal, setSelfHeal] = React.useState(true);
+  const [dailyCap, setDailyCap] = React.useState("5");
+  const savedCap = React.useRef<number | null>(null);
 
-  // Notifications
-  const [notif, setNotif] = React.useState({ newJob: true, proposalReply: true, payment: true, weeklyReport: false, marketing: false });
-  const [digest, setDigest] = React.useState("daily");
+  // Notifications: the whole saved object, so values this page doesn't show are kept when it saves.
+  const [notif, setNotif] = React.useState<Saved>({});
   const [salesWebhook, setSalesWebhook] = React.useState("");
   const [pinging, setPinging] = React.useState(false);
+
+  // Only the newest load may fill the form: an older one that ends late would show stale values.
+  const loadId = React.useRef(0);
+  const load = React.useCallback(async () => {
+    const id = ++loadId.current;
+    if (demoMode) { setStatus("ready"); return; }
+    setStatus("loading");
+    const [saved, rules] = await Promise.all([apiGet<Saved>("/api/settings"), apiGet<BidRules>(BID_RULES)]);
+    if (id !== loadId.current) return;
+    if (!saved || !rules) { setStatus("error"); return; }
+    setMatchThreshold(numText(saved.matchThreshold));
+    setBudgetFloor(numText(saved.budgetFloor));
+    setDailyCap(numText(rules.dailyBidCap));
+    savedCap.current = rules.dailyBidCap;
+    setNotif(isObject(saved.notifications) ? saved.notifications : {});
+    setSalesWebhook(typeof saved.salesWebhook === "string" ? saved.salesWebhook : "");
+    setStatus("ready");
+  }, [demoMode]);
+  React.useEffect(() => {
+    const loads = loadId;
+    void load();
+    return () => { loads.current++; }; // a load still running when the page closes is ignored
+  }, [load]);
 
   /** PATCH settings; false (with a toast saying why) when the server refused. */
   async function patchSettings(body: Record<string, unknown>): Promise<boolean> {
@@ -41,19 +76,37 @@ export default function SettingsPage() {
     return false;
   }
 
+  /** Save the daily cap into the bid rules, keeping the other two rules as they are now. */
+  async function saveDailyCap(cap: number): Promise<boolean> {
+    if (demoMode) { savedCap.current = cap; return true; }
+    const rules = await apiGet<BidRules>(BID_RULES);
+    const res = rules ? await apiCall<BidRules & { detail?: unknown }>(BID_RULES, { ...rules, dailyBidCap: cap }, "PUT") : null;
+    if (res && res.status < 400) { savedCap.current = res.data.dailyBidCap; return true; }
+    toast({ title: "Daily limit not saved", description: res ? detailText(res.data?.detail) : "Can't reach the server — try again." });
+    return false;
+  }
+
   async function saveAll() {
-    const ok = await patchSettings({
-      matchThreshold: Number(matchThreshold),
-      budgetFloor: Number(budgetFloor),
-      appsPerDay: Number(appsPerDay),
-      autoBid, selfHeal,
-      notifications: { ...notif, digest },
-      salesWebhook,
-    });
-    if (ok) toast({ title: "Settings saved", variant: "success" });
+    if (!ready || saving) return;
+    const fields = [matchThreshold, budgetFloor, dailyCap];
+    const [threshold, floor, cap] = fields.map((v) => Number(v));
+    if (fields.some((v) => v.trim() === "") || !(threshold >= 0 && threshold <= 100) || !(floor >= 0 && floor <= 10_000_000)
+      || !Number.isInteger(cap) || cap < 0 || cap > 100) {
+      toast({ title: "Settings not saved", description: "Enter a match threshold from 0 to 100, a budget of 0 or more, and a daily limit from 0 to 100 in whole bids." });
+      return;
+    }
+    setSaving(true);
+    try {
+      if (!(await patchSettings({ matchThreshold: threshold, budgetFloor: floor, notifications: notif, salesWebhook }))) return;
+      if (cap !== savedCap.current && !(await saveDailyCap(cap))) return;
+      toast({ title: "Settings saved", variant: "success" });
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function testSalesPing() {
+    if (!ready) return;
     setPinging(true);
     try {
       if (!(await patchSettings({ salesWebhook }))) return;
@@ -67,11 +120,8 @@ export default function SettingsPage() {
   }
 
   const notifRows = [
-    { key: "newJob", label: "New matching jobs", desc: "Job Radar finds roles above your threshold" },
-    { key: "proposalReply", label: "Proposal replies", desc: "A client responds to a bid or message" },
-    { key: "payment", label: "Payments", desc: "Invoice paid, payout released, credit changes" },
-    { key: "weeklyReport", label: "Weekly performance report", desc: "Earnings, win rate and pipeline summary" },
-    { key: "marketing", label: "Product updates", desc: "New features and tips" },
+    { key: "newJob", label: "New matching jobs", desc: "Job Radar finds a new job at or above your match threshold and minimum budget" },
+    { key: "proposalReply", label: "Client messages", desc: "A marketplace message, such as a reply to your proposal, reaches your AutoGig inbox" },
   ] as const;
 
   return (
@@ -79,8 +129,18 @@ export default function SettingsPage() {
       <PageHeader
         title="Settings"
         description="Agents, notifications, account and API — everything tunable in one place."
-        actions={<Button variant="gradient" onClick={saveAll}><Save className="size-4" /> Save changes</Button>}
+        actions={<Button variant="gradient" onClick={saveAll} disabled={!ready || saving} data-testid="settings-save">
+          {status === "loading" || saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save changes
+        </Button>}
       />
+
+      {status === "loading" && <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" /> Loading your saved settings…</p>}
+      {status === "error" && (
+        <Notice kind="error" className="mb-4" testId="settings-load-error" title="Your saved settings couldn't be loaded"
+          action={<Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw className="size-4" /> Try again</Button>}>
+          Saving is off until they load, so nothing you saved is overwritten.
+        </Notice>
+      )}
 
       <Tabs defaultValue="agents">
         <TabsList>
@@ -97,12 +157,24 @@ export default function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Sliders className="size-5" /> Agent Thresholds</CardTitle>
-              <CardDescription>Tuning knobs for matching, bidding, and rate limits.</CardDescription>
+              <CardDescription>What Job Radar alerts you about, and how many bids AutoGig may place in a day.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5"><Label>JD match threshold (%)</Label><Input value={matchThreshold} onChange={(e) => setMatchThreshold(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Minimum client budget ($)</Label><Input value={budgetFloor} onChange={(e) => setBudgetFloor(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Max applications per day</Label><Input value={appsPerDay} onChange={(e) => setAppsPerDay(e.target.value)} /></div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-match">JD match threshold (%)</Label>
+                <Input id="set-match" inputMode="decimal" aria-describedby="set-match-hint" value={matchThreshold} onChange={(e) => setMatchThreshold(e.target.value)} />
+                <p id="set-match-hint" className="text-xs text-muted-foreground">Job Radar alerts you about new jobs that match at least this much.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-budget">Minimum client budget ($)</Label>
+                <Input id="set-budget" inputMode="decimal" aria-describedby="set-budget-hint" value={budgetFloor} onChange={(e) => setBudgetFloor(e.target.value)} />
+                <p id="set-budget-hint" className="text-xs text-muted-foreground">Alerts skip gigs priced in US dollars below this. Hourly rates, salaries and other currencies aren&apos;t compared.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-perday">Max AutoGig bids per day</Label>
+                <Input id="set-perday" inputMode="numeric" aria-describedby="set-perday-hint" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
+                <p id="set-perday-hint" className="text-xs text-muted-foreground">Bids AutoGig places for you count toward it; bids you send yourself on a marketplace don&apos;t.</p>
+              </div>
             </CardContent>
           </Card>
 
@@ -118,18 +190,12 @@ export default function SettingsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Feature Flags</CardTitle>
-              <CardDescription>Toggle autonomous behaviors on or off.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Proposal drafting</CardTitle>
+              <CardDescription>Drafts for qualifying jobs come from the Writer agent in Agent Fleet.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
-              {[
-                { label: "Auto-draft qualifying jobs", desc: "Prepare a personalized proposal for review; submission still needs explicit approval", v: autoBid, set: setAutoBid },
-              ].map((f: any) => (
-                <div key={f.label} className="flex items-center justify-between rounded-lg border p-4">
-                  <div><p className="font-medium">{f.label}</p><p className="text-xs text-muted-foreground">{f.desc}</p></div>
-                  <Switch checked={f.v} onCheckedChange={f.set} />
-                </div>
-              ))}
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <p>Start, pause or tune the Writer there, including its schedule and the match it needs before it drafts.</p>
+              <Button asChild variant="outline"><Link href="/dashboard/agents"><Bot className="size-4" /> Open Agent Fleet</Link></Button>
             </CardContent>
           </Card>
         </TabsContent>
@@ -137,22 +203,17 @@ export default function SettingsPage() {
         {/* Notifications */}
         <TabsContent value="notifications" className="mt-6 max-w-2xl">
           <Card>
-            <CardHeader><CardTitle>Email &amp; in-app notifications</CardTitle><CardDescription>Choose what you want to hear about.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>In-app notifications</CardTitle><CardDescription>Choose which alerts appear under the bell. Changes apply when you save.</CardDescription></CardHeader>
             <CardContent className="space-y-3">
-              {notifRows.map((n: any) => (
-                <div key={n.key} className="flex items-center justify-between rounded-lg border p-4">
+              {notifRows.map((n) => (
+                <div key={n.key} className="flex items-center justify-between gap-4 rounded-lg border p-4">
                   <div><p className="font-medium">{n.label}</p><p className="text-xs text-muted-foreground">{n.desc}</p></div>
-                  <Switch checked={notif[n.key as keyof typeof notif]} onCheckedChange={(v) => setNotif((s) => ({ ...s, [n.key]: v }))} />
+                  <Switch id={`notif-${n.key}`} aria-label={n.label} checked={notif[n.key] !== false} onCheckedChange={(v) => setNotif((s) => ({ ...s, [n.key]: v }))} />
                 </div>
               ))}
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div><p className="font-medium">Job digest frequency</p><p className="text-xs text-muted-foreground">How often we email new matches</p></div>
-                <Select value={digest} onChange={(e) => setDigest(e.target.value)} className="w-36">
-                  <option value="realtime">Real-time</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="off">Off</option>
-                </Select>
+              <div className="rounded-lg border border-dashed p-4" data-testid="notif-always-on">
+                <div className="flex items-center justify-between gap-4"><p className="font-medium">Payments and security</p><Badge variant="secondary">Always on</Badge></div>
+                <p className="mt-1 text-xs text-muted-foreground">Payment, payout and sign-in alerts always appear, because they need your attention.</p>
               </div>
             </CardContent>
           </Card>
@@ -164,8 +225,9 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Webhook URL</Label>
+                <Label htmlFor="set-webhook">Webhook URL</Label>
                 <Input
+                  id="set-webhook"
                   placeholder="https://hooks.zapier.com/… or your n8n webhook"
                   value={salesWebhook}
                   onChange={(e) => setSalesWebhook(e.target.value)}
@@ -175,10 +237,10 @@ export default function SettingsPage() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={testSalesPing} disabled={pinging || !salesWebhook}>
+                <Button variant="outline" onClick={testSalesPing} disabled={!ready || pinging || !salesWebhook}>
                   <Bell className="size-4" /> {pinging ? "Pinging…" : "Send test ping"}
                 </Button>
-                <Button variant="gradient" onClick={saveAll} disabled={!salesWebhook}>Save webhook</Button>
+                <Button variant="gradient" onClick={saveAll} disabled={!ready || saving || !salesWebhook}>Save webhook</Button>
               </div>
             </CardContent>
           </Card>

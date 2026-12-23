@@ -30,7 +30,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
-from .. import db, email as mail, oauth, ratelimit, repo, session as sessions, terms
+from .. import db, email as mail, oauth, ratelimit, repo, session as sessions, terms, urlsafety
 from ..account_settings import two_step
 from ..modules_gate import allowed as simulated_allowed, protection_state
 from ..compliance import permissions as compliance_permissions
@@ -189,6 +189,29 @@ class LinkedAccount(BaseModel):
     url: str = Field(max_length=300)
 
 
+MAX_PORTFOLIO = 12
+
+
+class PortfolioItem(BaseModel):
+    """One piece of work the freelancer shows agencies: a title, a public link and a line about it."""
+    title: str = Field(min_length=1, max_length=120)
+    url: str = Field(default="", max_length=500)
+    description: str = Field(default="", max_length=300)
+
+    @field_validator("title", "description")
+    @classmethod
+    def _text(cls, v: str) -> str:
+        return " ".join(v.split())
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        v = v.strip()
+        if v and urlsafety.url_problem(v):
+            raise ValueError(urlsafety.url_problem(v))
+        return v
+
+
 class SignupProfile(BaseModel):
     country: str = Field(default="", max_length=64)
     hourlyRate: float | None = Field(default=None, ge=0, le=10_000)
@@ -197,7 +220,14 @@ class SignupProfile(BaseModel):
     availability: str = Field(default="", max_length=20)
     teamSize: str = Field(default="", max_length=20)
     bio: str = Field(default="", max_length=1000)
+    headline: str = Field(default="", max_length=120)
+    portfolio: list[PortfolioItem] = Field(default_factory=list, max_length=MAX_PORTFOLIO)
     linkedAccount: LinkedAccount | None = None
+
+    @field_validator("headline")
+    @classmethod
+    def _headline(cls, v: str) -> str:
+        return " ".join(v.split())
 
     @field_validator("skills")
     @classmethod
@@ -236,6 +266,10 @@ def _profile_doc(profile: SignupProfile | None) -> dict:
     for key in ("country", "experience", "availability", "teamSize", "bio"):
         if key in out:
             out[key] = out[key].strip()
+    if "headline" in out and not out["headline"]:
+        del out["headline"]
+    if "portfolio" in out:
+        out["portfolio"] = [{k: v for k, v in item.items() if v} for item in out["portfolio"]]
     if profile.linkedAccount:
         try:
             url = normalize_linked_account(profile.linkedAccount.platform, profile.linkedAccount.url)

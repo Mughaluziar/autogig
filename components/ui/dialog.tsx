@@ -30,11 +30,11 @@ export function Dialog({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 animate-fade-in bg-black/50 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
-      <div role="dialog" aria-modal="true" className="relative z-10 w-full max-h-[92dvh] animate-slide-up overflow-y-auto rounded-t-2xl border bg-card p-5 shadow-xl sm:max-w-lg sm:animate-scale-in sm:rounded-xl sm:p-6">
+      <div role="dialog" aria-modal="true" className="relative z-10 w-full max-h-[92dvh] animate-slide-up overflow-y-auto overscroll-contain rounded-t-2xl border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:max-w-lg sm:animate-scale-in sm:rounded-xl sm:p-6">
         <button
           onClick={() => onOpenChange(false)}
           aria-label="Close"
-          className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
+          className="absolute right-3 top-3 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <X className="size-5" />
         </button>

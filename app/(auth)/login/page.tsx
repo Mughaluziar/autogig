@@ -11,6 +11,7 @@ import { useAuth, afterSignIn, isRole, sessionFields, type Role } from "@/lib/au
 import { apiCall } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { OAUTH_ERRORS, SocialSignIn } from "@/components/auth/social-sign-in";
+import { TwoStepStep, type TwoStepAnswer } from "@/components/auth/two-step-step";
 import { cn } from "@/lib/utils";
 import { nextFromLocation, rememberNext, withNext } from "@/lib/safe-next";
 
@@ -30,6 +31,8 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [oauthError, setOauthError] = React.useState("");
+  // Two-step sign-in is on: the password step answered with a challenge for the code step.
+  const [challenge, setChallenge] = React.useState("");
   // ?next= — where to go after signing in (e.g. back to checkout).
   const [next, setNext] = React.useState("");
   React.useEffect(() => setNext(nextFromLocation()), []);
@@ -50,7 +53,7 @@ export default function LoginPage() {
     try {
       // Frontend-only demo (no backend) signs in locally; with a backend the
       // session must come from the server.
-      const res = await apiCall<{ ok: boolean; token?: string; user?: any; detail?: string }>(
+      const res = await apiCall<{ ok: boolean; token?: string; user?: any; detail?: string; twoStepRequired?: boolean; challenge?: string }>(
         "/api/auth/login",
         { email, password, role }
       );
@@ -65,23 +68,44 @@ export default function LoginPage() {
         });
         return;
       }
-      const user = res?.data?.user;
-      // Always use the account's real role from the server — never the tab
-      // the user happened to click.
-      const actualRole: Role = isRole(user?.role) ? user.role : role;
-      const name: string | undefined = user?.name ?? email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
-      const fields = sessionFields(user);
-      login(actualRole, {
-        email: email || undefined,
-        name: name ? name.replace(/\b\w/g, (c) => c.toUpperCase()) : undefined,
-        ...fields,
-      });
-      if (fields.verificationRequired) rememberNext(next);
-      router.push(afterSignIn({ role: actualRole, verificationRequired: fields.verificationRequired }, next));
+      if (res?.data.twoStepRequired && res.data.challenge) {
+        setChallenge(res.data.challenge);
+        return;
+      }
+      finish(res?.data?.user);
     } finally {
       setLoading(false);
     }
   };
+
+  const finish = (user: Record<string, any> | undefined) => {
+    // Always use the account's real role from the server — never the tab
+    // the user happened to click.
+    const actualRole: Role = isRole(user?.role) ? user.role : role;
+    const name: string | undefined = user?.name ?? email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
+    const fields = sessionFields(user);
+    login(actualRole, {
+      email: email || undefined,
+      name: name ? name.replace(/\b\w/g, (c) => c.toUpperCase()) : undefined,
+      ...fields,
+    });
+    if (fields.verificationRequired) rememberNext(next);
+    router.push(afterSignIn({ role: actualRole, verificationRequired: fields.verificationRequired }, next));
+  };
+
+  const afterTwoStep = (answer: TwoStepAnswer) => {
+    if (typeof answer.recoveryCodesLeft === "number") {
+      toast({
+        title: `You have ${answer.recoveryCodesLeft} recovery code${answer.recoveryCodesLeft === 1 ? "" : "s"} left`,
+        description: answer.recoveryCodesLeft < 3 ? "Make new ones in Settings, under Two-step sign-in." : "Each recovery code works once.",
+      });
+    }
+    finish(answer.user);
+  };
+
+  if (challenge) {
+    return <TwoStepStep challenge={challenge} onDone={afterTwoStep} onRestart={() => { setChallenge(""); setPassword(""); }} />;
+  }
 
   return (
     <div>

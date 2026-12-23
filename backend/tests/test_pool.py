@@ -78,7 +78,10 @@ def test_open_specs_show_bid_counts_but_never_other_freelancers_bids(client, peo
 def test_bid_rules_update_withdraw_and_max_rate(client, people):
     agency, _, ann, _, _ = people
     s = spec(client, agency, maxRate=40)
-    assert bid(client, ann, s["id"], rate=55).status_code == 422                       # above the cap
+    over = bid(client, ann, s["id"], rate=55)                                          # above the cap
+    assert over.status_code == 422 and over.json()["detail"] == "The agency's maximum rate for this spec is $40/h."
+    cents_cap = spec(client, agency, maxRate=42.5)
+    assert bid(client, ann, cents_cap["id"], rate=50).json()["detail"] == "The agency's maximum rate for this spec is $42.50/h."
     assert bid(client, ann, s["id"], hours=0).status_code == 422
     assert bid(client, ann, s["id"], rate=0).status_code == 422
     assert bid(client, ann, s["id"], rate=0.001).status_code == 422
@@ -268,3 +271,46 @@ def test_notifications_reach_the_other_party(client, people):
     a = client.get("/api/pool/admin/specs", headers=agency).json()[0]["bids"][0]
     client.post(f"/api/pool/admin/specs/{s['id']}/award", headers=agency, json={"bidId": a["id"]})
     assert "You won a spec" in titles(ann)
+
+
+def test_contracts_carry_the_spec_brief_and_milestone_dates(client, people):
+    agency, _, ann, bob, _ = people
+    s = spec(client, agency, summary="Charts for the ops team", stack=["React", "D3"])
+    a = bid(client, ann, s["id"], 20, 50).json()
+    b = bid(client, bob, s["id"], 30, 40).json()
+    assert a["decidedAt"] is None and a["updatedAt"] is None
+    edited = bid(client, ann, s["id"], 20, 50, note="Can start Monday").json()
+    assert edited["updatedAt"] and edited["decidedAt"] is None
+    c = client.post(f"/api/pool/admin/specs/{s['id']}/award", headers=agency,
+                    json={"bidId": a["id"], "milestones": [{"title": "Design", "amount": 400}, {"title": "Build", "amount": 600}]}).json()
+    assert c["deadline"] == FUTURE and c["summary"] == "Charts for the ops team" and c["stack"] == ["React", "D3"]
+    mine = client.get("/api/pool/my-contracts", headers=ann).json()[0]
+    assert mine["deadline"] == FUTURE and mine["stack"] == ["React", "D3"] and mine["completedAt"] is None
+    assert client.get("/api/pool/admin/contracts", headers=agency).json()[0]["deadline"] == FUTURE
+    # Both bids were decided at the award.
+    assert client.get("/api/pool/my-bids", headers=ann).json()[0]["decidedAt"]
+    assert client.get("/api/pool/my-bids", headers=bob).json()[0]["decidedAt"]
+    assert b["id"] != a["id"]
+
+    m1, m2 = c["milestones"][0]["id"], c["milestones"][1]["id"]
+    first = c["milestones"][0]
+    assert first["deliveredAt"] is None and first["approvedAt"] is None and first["sentBackAt"] is None
+    delivered = client.post(f"/api/pool/contracts/{c['id']}/milestones/{m1}/deliver", headers=ann, json={"note": "v1"}).json()
+    assert delivered["milestones"][0]["deliveredAt"] and delivered["deadline"] == FUTURE
+    back = client.post(f"/api/pool/admin/contracts/{c['id']}/milestones/{m1}/reject", headers=agency, json={"reason": "More"}).json()
+    assert back["milestones"][0]["sentBackAt"]
+    client.post(f"/api/pool/contracts/{c['id']}/milestones/{m1}/deliver", headers=ann, json={"note": "v2"})
+    approved = client.post(f"/api/pool/admin/contracts/{c['id']}/milestones/{m1}/approve", headers=agency).json()
+    assert approved["milestones"][0]["approvedAt"] and approved["completedAt"] is None
+    client.post(f"/api/pool/contracts/{c['id']}/milestones/{m2}/deliver", headers=ann, json={})
+    done = client.post(f"/api/pool/admin/contracts/{c['id']}/milestones/{m2}/approve", headers=agency).json()
+    assert done["status"] == "completed" and done["completedAt"]
+
+
+def test_closing_a_spec_dates_the_rejected_bids(client, people):
+    agency, _, ann, _, _ = people
+    s = spec(client, agency)
+    bid(client, ann, s["id"])
+    client.post(f"/api/pool/admin/specs/{s['id']}/close", headers=agency)
+    row = client.get("/api/pool/my-bids", headers=ann).json()[0]
+    assert row["status"] == "rejected" and row["decidedAt"]
