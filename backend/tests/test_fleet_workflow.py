@@ -204,9 +204,15 @@ def test_restore_and_template_cannot_bypass_the_limits(client, alice):
     assert client.post("/api/fleet/workflow/template", headers=h, content=b'{"templateId": "scan-only"}').status_code == 200
 
 
-def test_a_normal_full_size_workflow_fits_the_default_limit():
-    """The most a valid workflow can hold (60 layout nodes, 40 handoffs) must stay well under the default cap."""
-    layout = {f"node-{i:0>50}": {"x": -99999.123456789, "y": 99999.123456789} for i in range(workflow.MAX_LAYOUT)}
-    edges = [{"id": f"edge-{i:0>50}", "from": f"a-{i:0>50}", "to": f"b-{i:0>50}"} for i in range(workflow.MAX_EDGES)]
-    size = len(_json.dumps({"expectVersion": 1, "layout": layout, "edges": edges, "note": "n" * 120}).encode())
-    assert size < get_settings().fleet_workflow_max_body_bytes, size
+def test_a_maximal_valid_workflow_fits_the_default_limit_with_room_to_spare():
+    """The most a valid workflow can hold, measured in bytes: 60 layout nodes and 40 handoffs with 60-character ids (ids
+    are ASCII only), the longest floats, and a 120-character note of 4-byte emoji written as \\uXXXX escapes (12 bytes each)."""
+    def name(prefix, i):
+        return (prefix + str(i)).ljust(60, "k")
+    layout = {name("n", i): {"x": -99999.99999999999, "y": -99999.99999999999} for i in range(workflow.MAX_LAYOUT)}
+    edges = [{"id": name("e", i), "from": name("a", i), "to": name("b", i)} for i in range(workflow.MAX_EDGES)]
+    body = {"expectVersion": 999999, "layout": layout, "edges": edges, "note": "\U0001F600" * 120}
+    escaped = len(_json.dumps(body, separators=(",", ":"), ensure_ascii=True).encode())
+    raw = len(_json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode())
+    cap = get_settings().fleet_workflow_max_body_bytes
+    assert raw <= escaped < cap * 0.6, (raw, escaped, cap)      # about 16 KB against a 32 KB cap
