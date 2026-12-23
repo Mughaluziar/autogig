@@ -25,11 +25,13 @@ import json
 import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import assistant, llm, ratelimit
 from ..auth import current_user
+from ..config import get_settings
 from ..fleet import drafts, importer, model, service, store, workflow
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
@@ -391,6 +393,31 @@ class TemplateBody(BaseModel):
     templateId: str = Field(max_length=60)
 
 
+SMALL_BODY_BYTES = 2048   # restore / template bodies carry one number or one short id
+
+
+def _limited_body(model_cls, limit):
+    """Read the request body in chunks, count the bytes actually received (Content-Length can be missing or wrong),
+    stop with 413 once over the limit, and only then parse and validate. `limit` is a number or a callable."""
+    async def read(request: Request):
+        cap = limit() if callable(limit) else limit
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > cap:
+                raise HTTPException(413, f"That request is too large (limit {cap // 1024 or 1} KB). "
+                                         "Remove some items and try again.")
+        try:
+            data = json.loads(bytes(raw) or b"null")
+        except ValueError:
+            raise HTTPException(422, "The request body must be valid JSON.")
+        try:
+            return model_cls.model_validate(data)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors())
+    return read
+
+
 def _workflow_out(state: dict) -> dict:
     return {**workflow.out(state), "templates": workflow.TEMPLATES}
 
@@ -401,17 +428,20 @@ async def get_workflow(user: dict = Depends(current_user)):
 
 
 @admin_router.put("/workflow")
-async def put_workflow(body: WorkflowBody, user: dict = Depends(current_user)):
+async def put_workflow(body: WorkflowBody = Depends(_limited_body(WorkflowBody, lambda: get_settings().fleet_workflow_max_body_bytes)),
+                       user: dict = Depends(current_user)):
     state = await store.mutate(user["id"], lambda s: workflow.save(s, body.expectVersion, body.layout, body.edges,
                                                                    body.note or ""))
     return _workflow_out(state)
 
 
 @admin_router.post("/workflow/restore")
-async def restore_workflow(body: RestoreBody, user: dict = Depends(current_user)):
+async def restore_workflow(body: RestoreBody = Depends(_limited_body(RestoreBody, SMALL_BODY_BYTES)),
+                           user: dict = Depends(current_user)):
     return _workflow_out(await store.mutate(user["id"], lambda s: workflow.restore(s, body.version)))
 
 
 @admin_router.post("/workflow/template")
-async def template_workflow(body: TemplateBody, user: dict = Depends(current_user)):
+async def template_workflow(body: TemplateBody = Depends(_limited_body(TemplateBody, SMALL_BODY_BYTES)),
+                            user: dict = Depends(current_user)):
     return _workflow_out(await store.mutate(user["id"], lambda s: workflow.apply_template(s, body.templateId)))

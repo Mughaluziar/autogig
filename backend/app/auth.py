@@ -116,6 +116,39 @@ _TERMS_PENDING_PREFIXES = ("/auth/me", "/auth/logout", "/me/terms", "/me/export"
 _DELETION_PENDING_PATHS = ("/auth/me", "/auth/logout", "/me/deletion", "/me/export", "/me/terms")
 _UNVERIFIED_PATHS = ("/auth/me", "/auth/verify-email", "/auth/resend-verification")
 
+# Insurance partner accounts are deny-by-default: they may call only these exact (method, route template) pairs, which
+# are the partner portal and the few account routes it needs (sign-in state, email check, terms, data rights). Every
+# other route answers 403, whatever its own guard says, so a new route is closed to insurers until it is listed here
+# AND in tests/test_insurer_route_guard.py. The staff review routes (/insurer/admin/*) are not listed: staff accounts
+# are not insurers, and they keep their own permission guards.
+# Still to add before the portal opens (no insurer page uses them yet): change password, sessions, two-step sign-in.
+INSURER_ROUTES = frozenset({
+    ("GET", "/insurer/me"), ("PUT", "/insurer/profile"),
+    ("POST", "/insurer/documents"), ("GET", "/insurer/documents/{doc_id}/file"),
+    ("GET", "/insurer/products"), ("POST", "/insurer/products"), ("PATCH", "/insurer/products/{product_id}"),
+    ("POST", "/insurer/products/{product_id}/submit"), ("POST", "/insurer/products/{product_id}/publish"),
+    ("POST", "/insurer/products/{product_id}/unpublish"),
+    ("GET", "/insurer/applications"), ("GET", "/insurer/applications/{app_id}/messages"),
+    ("POST", "/insurer/applications/{app_id}/messages"), ("POST", "/insurer/applications/{app_id}/status"),
+    ("GET", "/insurer/claims"), ("GET", "/insurer/analytics"),
+    ("GET", "/auth/me"), ("POST", "/auth/verify-email"), ("POST", "/auth/resend-verification"),
+    ("GET", "/me/terms"), ("POST", "/me/terms/accept"),
+    ("GET", "/me/deletion"), ("GET", "/me/deletion/preview"), ("POST", "/me/deletion"), ("DELETE", "/me/deletion"),
+    ("POST", "/me/export"),
+})
+INSURER_DENIED = "Insurance partner accounts can only use the partner portal."
+
+
+def _insurer_may_call(request: Request) -> bool:
+    """Exact method + route template (taken from the matched route, never from loose URL prefixes)."""
+    route = request.scope.get("route")
+    template = getattr(route, "path", None)
+    if not template:
+        return False                      # no matched route: refuse rather than guess
+    prefix = get_settings().api_prefix
+    relative = template[len(prefix):] if prefix and template.startswith(prefix) else template
+    return (request.method.upper(), relative) in INSURER_ROUTES
+
 # With EMAIL_VERIFICATION_REQUIRED=false, an unverified account may read these but never change anything under them.
 MONEY_PATHS = ("/banking", "/capital", "/marketplace", "/treasury", "/credit", "/verification", "/token",
                "/crypto-pools", "/circle", "/compliance", "/billing", "/pay-links", "/invoices", "/payouts", "/addons",
@@ -181,6 +214,9 @@ async def current_user(request: Request) -> dict:
         raise HTTPException(503, "Account service is temporarily unavailable.")
     if account is None or account.get("id") != claims["sub"] or account.get("session_version", 0) != claims.get("sv", 0):
         raise _unauthorized("Session ended — please sign in again.")
+    if account.get("role") == "insurer" and not _insurer_may_call(request):
+        # Deny by default, owners included: an owner address on an insurer account gets no extra reach.
+        raise HTTPException(403, INSURER_DENIED)
     if account.get("deletion_scheduled_for"):
         # Deletion is scheduled: the account is locked until the date; only cancelling, exporting and signing out work.
         prefix = get_settings().api_prefix

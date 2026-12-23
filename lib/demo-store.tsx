@@ -166,6 +166,7 @@ function selectByKey(state: DemoState, key: string): unknown {
 export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const role = user?.role ?? null;
   const [state, setState] = React.useState<DemoState>(() => initialState());
   const [hydrated, setHydrated] = React.useState(false);
   const [conflict, setConflict] = React.useState(false);
@@ -211,6 +212,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     setHydrated(false);
     setState(initialState());
     if (!userId) return;
+    // Insurance partners have no agency workspace or plan: the server refuses these routes for them, so never
+    // ask. The store is ready at once with its empty state and, as `loadedFor` stays unset, never saves either.
+    if (role === "insurer") {
+      setHydrated(true);
+      return;
+    }
     void Promise.all([
       apiGet<Workspace>("/api/state"),
       apiGet<Monetization>("/api/user-monetization"),
@@ -224,7 +231,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, mergeSaved]);
+  }, [userId, role, mergeSaved]);
 
   // Saves are debounced so rapid clicks batch into one write, and chained so
   // each one sends the version returned by the previous save.

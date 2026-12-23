@@ -20,6 +20,9 @@ export function defaultLayout(agents: FleetAgent[], current: Layout = {}): Layou
   return out;
 }
 
+/** Shown when the server refuses the request body as too large. A failed save never touches the local edits. */
+const TOO_LARGE = "This workflow is too large to save. Remove some items and try again. Your edits are still here.";
+
 const same = (a: Snap, b: Snap) => JSON.stringify(a) === JSON.stringify(b);
 
 export function useWorkflow(agents: FleetAgent[]) {
@@ -64,11 +67,13 @@ export function useWorkflow(agents: FleetAgent[]) {
     const res = await apiCall<WorkflowDoc & { detail?: string }>("/api/fleet/workflow", { expectVersion: doc.version, layout, edges: snap.edges, note }, "PUT");
     if (!res) return { ok: false, message: "Could not reach the server." };
     if (res.status === 409) { await load(); return { ok: false, message: "The workflow changed elsewhere. It was reloaded; redo your edit." }; }
+    if (res.status === 413) return { ok: false, message: TOO_LARGE };
     if (res.status >= 400) return { ok: false, message: typeof res.data?.detail === "string" ? res.data.detail : "The server rejected this workflow." };
     adopt(res.data); return { ok: true };
   };
   const post = async (path: string, body: unknown): Promise<{ ok: boolean; message?: string }> => {
     const res = await apiCall<WorkflowDoc & { detail?: string }>(path, body);
+    if (res?.status === 413) return { ok: false, message: TOO_LARGE };
     if (!res || res.status >= 400) return { ok: false, message: res?.data?.detail ?? "Could not reach the server." };
     adopt(res.data); return { ok: true };
   };
