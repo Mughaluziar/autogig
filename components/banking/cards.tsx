@@ -79,8 +79,8 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
   return (
     <div role={card ? "img" : undefined} aria-label={card ? `Virtual debit card ending ${card.last4}, ${card.status}` : undefined}
       aria-hidden={card ? undefined : true}
-      className={cn("relative aspect-[1.586] w-full max-w-xs overflow-hidden rounded-2xl p-4 text-white shadow-2xl ring-1 ring-white/10",
-        kind === "debit" ? "bg-cyan-400" : "bg-zinc-900",
+      className={cn("relative aspect-[1.586] min-h-44 w-full max-w-xs overflow-hidden rounded-2xl p-4 text-white shadow-2xl ring-1 ring-white/10",
+        kind === "debit" ? "bg-gradient-to-br from-teal-700 via-cyan-800 to-slate-950" : "bg-gradient-to-br from-indigo-700 via-violet-900 to-slate-950",
         off && "grayscale")}>
       <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
       <div className="relative flex h-full flex-col justify-between">
@@ -95,7 +95,7 @@ function CardArt({ kind, card }: { kind: "debit" | "credit"; card?: DebitCard | 
           {card?.status === "frozen" && <span className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold"><Snowflake className="size-3" /> Frozen</span>}
         </div>
         <div>
-          <p className="font-mono text-xs tracking-[0.2em] text-white/90">•••• •••• •••• {card?.last4 ?? "0000"}</p>
+          <p className="font-mono text-xs tracking-[0.2em] text-white/90">•••• •••• •••• {card?.last4 ?? "••••"}</p>
           {card && <p className="mt-1 flex justify-between font-mono text-[10px] text-white/80"><span className="truncate">{card.nameOnCard}</span><span>{card.expires}</span></p>}
         </div>
       </div>

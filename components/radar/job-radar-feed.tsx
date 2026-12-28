@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import {
   ArrowRight, Bookmark, BookmarkCheck, Briefcase, Building2, ExternalLink, Flame, Loader2, Radar,
   RotateCcw, Search, SlidersHorizontal, Sparkles, Star, X, Kanban,
@@ -207,7 +208,7 @@ export function JobRadarFeed() {
         <>
           {/* Quick filters + summary */}
           <div className="space-y-2">
-            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
               {quick.map((c) => (
                 <button key={c.label} onClick={c.toggle} aria-pressed={c.on}
                   className={cn("shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -429,10 +430,10 @@ function FilterDialog({ open, onOpenChange, filters, setFilters, sources, count 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogHeader>
-        <DialogTitle>Filter roles</DialogTitle>
+        <DialogTitle className="text-xl">Filter roles</DialogTitle>
         <DialogDescription>Workplace, type and level are read from each listing — roles that don&apos;t say are left out when you filter on them.</DialogDescription>
       </DialogHeader>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid max-h-[48dvh] grid-cols-1 gap-3 overflow-y-auto overscroll-contain p-1 min-[375px]:grid-cols-2">
         {field("f-src", "Source", (
           <Select id="f-src" value={filters.source} onChange={(e) => set("source", e.target.value)}>
             <option value="All">All sources</option>

@@ -50,6 +50,8 @@ export type ApplyJob = {
 
 /** A tracked application row (lib/demo-engine.ts radarTrackJob). */
 export type Application = {
+  sending?: boolean;
+  submission?: { automatic?: { via: string; live: boolean } | null; note: string };
   id: string;
   jobId: string;
   kind?: Kind;

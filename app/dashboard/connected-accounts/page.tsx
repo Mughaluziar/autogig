@@ -12,6 +12,7 @@ export default function ConnectedAccountsPage() {
   const [platforms, setPlatforms] = React.useState<Platform[]>([]);
   const [platform, setPlatform] = React.useState("");
   const [handle, setHandle] = React.useState("");
+  const [refreshing,setRefreshing] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const upload = async (account: Account, file?: File) => {
@@ -26,11 +27,12 @@ export default function ConnectedAccountsPage() {
     reader.readAsDataURL(file);
   };
   const reload = React.useCallback(async () => {
+    setRefreshing(true);
     try {
       const data = await apiGet<{ accounts: Account[]; platforms: Platform[] }>("/api/marketplace-accounts");
       if (!data) throw new Error("Marketplace accounts are unavailable.");
       setAccounts(data.accounts); setPlatforms(data.platforms); setPlatform((old) => old || data.platforms[0]?.id || ""); setError("");
-    } catch { setError("Marketplace accounts could not be loaded. Try again."); }
+    } catch { setError("Marketplace accounts could not be loaded. Try again."); } finally { setRefreshing(false); }
   }, []);
   React.useEffect(() => { void reload(); }, [reload]);
   const action = async (path: string, method: "POST" | "PATCH" | "PUT" | "DELETE" = "POST", body: object = {}) => {
@@ -38,20 +40,22 @@ export default function ConnectedAccountsPage() {
     try {
       const res = await apiCall<{ detail?: string }>(path, body, method);
       if (!res || res.status >= 400) throw new Error(res?.data?.detail || "The request could not be completed.");
+      if (path === "/api/marketplace-accounts") setHandle("");
       await reload();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "The request failed."); }
     finally { setBusy(false); }
   };
   return <main className="mx-auto max-w-5xl space-y-6 pb-12">
-    <header className="border-b pb-5"><h1 className="text-3xl font-semibold tracking-tight">Connected Accounts</h1>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Save and verify your marketplace profiles. A verified profile is not an API connection and does not authorize AutoGig to read private data or submit work.</p></header>
+    <header className="workspace-hero"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Accounts</p><h1>Connected Accounts</h1></div><Button variant="outline" disabled={busy || refreshing} onClick={()=>void reload()}>{refreshing?"Refreshing…":"Refresh"}</Button></div>
+      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Save and verify your marketplace profiles. A verified profile is not an API connection and does not authorize AutoGig to read private data or submit work.</p><div className="metric-row"><div>Profiles<strong>{accounts.length}</strong></div><div>Verified<strong>{accounts.filter(a=>a.level==="verified").length}</strong></div></div></header>
     {error && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
-    <form className="flex flex-wrap items-end gap-3 rounded-xl border p-4" onSubmit={(event) => { event.preventDefault(); void action("/api/marketplace-accounts", "POST", { platform, handle }).then(() => setHandle("")); }}>
+    <h2 className="text-xl font-semibold">Marketplace profiles</h2>
+    <form className="panel grid items-end gap-3 p-5 sm:grid-cols-[1fr_1.5fr_auto]" onSubmit={(event) => { event.preventDefault(); void action("/api/marketplace-accounts", "POST", { platform, handle: handle.trim() }); }}>
       <label className="grid gap-1 text-sm">Platform<select className="h-10 rounded-md border bg-background px-3" value={platform} onChange={(event) => setPlatform(event.target.value)}>{platforms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label className="grid min-w-[12rem] flex-1 gap-1 text-sm">Profile handle<Input value={handle} onChange={(event) => setHandle(event.target.value)} required maxLength={80} placeholder="Your public username" /></label>
-      <Button disabled={busy || !platform || !handle.trim()}>Add profile</Button>
+      <label className="grid min-w-0 flex-1 gap-1 text-sm">Profile handle<Input value={handle} onChange={(event) => setHandle(event.target.value)} required pattern=".*\S.*" maxLength={80} placeholder="Your public username" /></label>
+      <Button disabled={busy || refreshing || !platform || !handle.trim()}>Add profile</Button>
     </form>
-    <div className="divide-y rounded-xl border">{accounts.length === 0 && <p className="p-6 text-sm text-muted-foreground">No profiles saved yet.</p>}
+    <div className="divide-y rounded-2xl bg-card shadow-sm">{!refreshing && !error && accounts.length === 0 && <p className="p-6 text-sm text-muted-foreground">No profiles saved yet.</p>}
       {accounts.map((account) => <section key={account.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
         <div><h2 className="font-medium">{account.platformName} · @{account.handle}</h2><p className="text-xs text-muted-foreground">{account.connection ? `API connected: ${account.connection.label}` : account.level === "verified" ? "Profile ownership verified · API access unavailable" : "Self declared · ownership unverified"}</p>
           {account.code && <p className="mt-2 text-xs">Place <strong className="font-mono">{account.code.value}</strong> in {account.code.where}, then verify.</p>}</div>

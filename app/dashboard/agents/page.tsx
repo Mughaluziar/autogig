@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import {
   Bell, Check, ChevronRight, Copy, FlaskConical, Flame, Hand, History, LayoutTemplate, OctagonX, Pause, Play,
   Plus, Search, Settings2, Sparkles, Square, Trophy, X, Zap,
@@ -24,7 +25,7 @@ import { LiveMap } from "@/components/agents/live-map";
 import { CopilotPanel } from "@/components/agents/copilot";
 import { ApprovalCard } from "@/components/agents/approval-card";
 import {
-  AgentAvatar, AutonomyPicker, HealthPill, KindTag, RunRow, StatTile, StepList,
+  AgentAvatar, AutonomyPicker, HealthPill, RunRow, StatTile, StepList,
 } from "@/components/agents/agent-bits";
 
 const TAKE_OVER: Record<FleetAgent["kind"], { href: string; label: string }> = {
@@ -55,6 +56,8 @@ export default function AgentFleetPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [selectedId, setSelectedId] = React.useState<string | undefined>();
+  const [showMap, setShowMap] = React.useState(false);
+  React.useEffect(() => { setShowMap(window.location.hash === "#map"); }, []);
   const [search, setSearch] = React.useState("");
   const [tab, setTab] = React.useState("agents");
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -81,6 +84,7 @@ export default function AgentFleetPage() {
 
   const select = (id: string) => {
     setSelectedId(id);
+    setShowMap(false);
     setTab("agents");
     if (window.matchMedia("(max-width: 1023px)").matches) {
       requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -94,12 +98,15 @@ export default function AgentFleetPage() {
 
   return (
     <>
-      {/* Header */}
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
-          <h1 className="text-xl font-semibold tracking-tight">Agent Fleet</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Your control center for every agent: see them, steer them, stop them. Nothing reaches a client without your OK.</p>
+      <header className="workspace-hero mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="eyebrow">Mission control</p><h1>Agent Fleet</h1></div>
+          <Button variant="gradient" asChild><Link href="/dashboard/agents/new"><Plus /> Deploy agent</Link></Button>
+        </div>
+        <div className="metric-row !grid-cols-3">
+          <div>Enabled<strong>{runningCount} / {fleet.agents.length}</strong></div>
+          <Link href="/dashboard/agents/approvals">Approvals<strong>{pending.length}</strong></Link>
+          <Link href="/dashboard/agents/runs">Runs today<strong>{runsToday(fleet).length}</strong></Link>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
@@ -107,27 +114,21 @@ export default function AgentFleetPage() {
             <Input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search agents and runs" className="h-9 pl-9 pr-12" aria-label="Search agents and runs" />
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border bg-muted px-1.5 text-[10px] text-muted-foreground sm:block">⌘K</kbd>
           </div>
-          <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-success/30 bg-success/10 pl-3 pr-1 text-sm sm:flex-none">
+          <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2 rounded-full border border-success/30 bg-success/10 pl-3 pr-1 text-sm sm:flex-none">
             <span className={cn("size-2 rounded-full", runningCount && !fleet.guardrails.killSwitch ? "animate-pulse bg-success" : "bg-muted-foreground")} />
-            <span className="flex-1 truncate whitespace-nowrap font-medium">{plural(runningCount, "agent")} enabled</span>
+            <span className="font-medium">{working.size} working</span>
             {runningCount > 0 ? (
-              <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5" onClick={() => { setAgentState("all", "paused", "Paused by you."); toast({ title: "All agents paused" }); }}>Pause all</Button>
+              <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5" onClick={async () => { if (await setAgentState("all", "paused", "Paused by you.")) toast({ title: "All agents paused" }); }}>Pause all</Button>
             ) : (
-              <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5" disabled={!ready || fleet.guardrails.killSwitch} onClick={() => { setAgentState("all", "running"); toast({ title: "All agents resumed", description: `Scheduled runs happen ${RUNS_WHILE}.`, variant: "success" }); }}>Resume all</Button>
+              <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5" disabled={!ready || fleet.guardrails.killSwitch} onClick={async () => { if (await setAgentState("all", "running")) toast({ title: "All agents resumed", description: `Scheduled runs happen ${RUNS_WHILE}.`, variant: "success" }); }}>Resume all</Button>
             )}
           </div>
-          <Button variant="outline" size="icon" className="relative size-9" asChild>
-            <Link href="/dashboard/agents/approvals" aria-label={`${pending.length} approvals waiting`}>
-              <Bell />
-              {pending.length > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-bold text-warning-foreground">{pending.length}</span>}
-            </Link>
-          </Button>
-          <Button variant="gradient" size="sm" className="h-9" asChild>
-            <Link href="/dashboard/agents/new" aria-label="New agent"><Plus /><span className="hidden sm:inline">New</span></Link>
-          </Button>
+          <Button disabled={!ready} variant="outline" className="text-destructive" onClick={() => updateGuardrails({ killSwitch: !fleet.guardrails.killSwitch })}><OctagonX />{fleet.guardrails.killSwitch ? "Release stop" : "Emergency stop"}</Button>
         </div>
+      </header>
+      <div className="mb-4 flex gap-2">
+        {["Overview", "Map"].map((label,i) => <Button key={label} aria-pressed={showMap === !!i} variant={showMap === !!i ? "default" : "outline"} onClick={() => setShowMap(!!i)}>{label}</Button>)}
       </div>
-
       {!ready ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-busy="true">
           {Array.from({ length: 5 }).map((_, i) => <div key={i} className="panel h-24 animate-pulse" />)}
@@ -136,18 +137,19 @@ export default function AgentFleetPage() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-5">
-            <SetupChecklist fleet={fleet} accounts={demo?.state.accounts?.length ?? 0} onQuery={(query) => {
+            {!showMap && <><SetupChecklist fleet={fleet} accounts={demo?.state.accounts?.length ?? 0} onQuery={(query) => {
               const scout = fleet.agents.find((a) => a.kind === "scout");
               if (scout) updateAgent(scout.id, { query });
             }} onDismiss={() => update((f) => ({ ...f, setupDismissed: true }))} />
             <Digest fleet={fleet} prevVisitAt={prevVisitAt} name={user?.name ?? ""} />
             <Kpis fleet={fleet} bidCredits={demo?.state.monetization?.bidCredits ?? 0} pro={demo?.state.monetization?.plan === "pro"} />
-            <LiveMap fleet={fleet} working={working} applications={applications} onSelect={select} selectedId={selected?.id} />
+            </>}
+            {showMap && <LiveMap fleet={fleet} working={working} applications={applications} onSelect={select} selectedId={selected?.id} />}
 
             <section className="panel p-4">
               <Tabs value={tab} onValueChange={setTab}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <TabsList>
+                  <TabsList className="h-auto flex-wrap">
                     <TabsTrigger value="agents">Agents</TabsTrigger>
                     <TabsTrigger value="approvals">Waiting{pending.length > 0 && <span className="ml-1.5 rounded-full bg-warning/20 px-1.5 text-[10px] text-warning">{pending.length}</span>}</TabsTrigger>
                     <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -183,10 +185,9 @@ export default function AgentFleetPage() {
                             <AgentAvatar kind={a.kind} health={h} />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
-                                <span className="truncate font-medium">{a.name}</span>
-                                <KindTag kind={a.kind} />
+                                <span className="font-semibold">{a.name}</span>
                               </div>
-                              <p className="truncate text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground">
                                 {liveStep ?? (a.lastSummary ? `${a.lastSummary} · ${formatRelative(a.lastRunAt)}` : a.role)}
                               </p>
                             </div>
@@ -199,22 +200,22 @@ export default function AgentFleetPage() {
                     </div>
                   )}
                   {selected && (
-                    <div ref={panelRef} className="scroll-mt-4">
+                    <div ref={panelRef} className="scroll-mt-24">
                       <AgentPanel
                         agent={selected}
                         fleet={fleet}
                         liveSteps={live[selected.id]?.steps}
                         onRun={(dry) => run(selected, dry)}
                         onToggle={() => setAgentState([selected.id], selected.state === "running" ? "paused" : "running", "Paused by you.")}
-                        onStop={() => { setAgentState([selected.id], "stopped", "Stopped by you."); toast({ title: `${selected.name} stopped` }); }}
-                        onTakeOver={() => {
-                          updateAgent(selected.id, { autonomy: "manual" });
+                        onStop={async () => { if (await setAgentState([selected.id], "stopped", "Stopped by you.")) toast({ title: `${selected.name} stopped` }); }}
+                        onTakeOver={async () => {
+                          if (!await updateAgent(selected.id, { autonomy: "manual" })) return;
                           toast({ title: `You're in control`, description: `${selected.name} is on Manual until you change it back.` });
                           router.push(TAKE_OVER[selected.kind].href);
                         }}
                         onAutonomy={(autonomy) => updateAgent(selected.id, { autonomy })}
-                        onDuplicate={() => {
-                          const copy = duplicateAgent(selected.id);
+                        onDuplicate={async () => {
+                          const copy = await duplicateAgent(selected.id);
                           if (copy) { setSelectedId(copy.id); toast({ title: `Duplicated ${selected.name}`, description: "The copy starts paused.", variant: "success" }); }
                         }}
                       />
@@ -275,7 +276,7 @@ function Kpis({ fleet, bidCredits, pro }: { fleet: FleetState; bidCredits: numbe
   const pending = pendingApprovals(fleet).length;
   const delta = yesterday ? Math.round(((today.length - yesterday) / yesterday) * 100) : null;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+    <div className="hidden grid-cols-2 gap-3 sm:grid sm:grid-cols-3 xl:grid-cols-5">
       <StatTile label="Agents" value={fleet.agents.length} sub={`${healthy} running healthy`} tone="success" />
       <StatTile label="Runs today" value={today.length} sub={delta == null ? (today.length ? "first runs today" : "none yet") : `${delta >= 0 ? "+" : ""}${delta}% vs yesterday`} tone={delta != null && delta >= 0 ? "success" : "default"} />
       <StatTile label="Success rate" value={rate == null ? "—" : `${rate}%`} sub={failed ? `${failed} failed today` : "no failures today"} tone={failed ? "warning" : "success"} />

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/workspace-link";
 import {
   Bookmark, CircleDashed, ExternalLink, Ghost, MessageCircle, Minus, Plus, Send, Trash2, Trophy, FileX, ChevronDown,
 } from "lucide-react";

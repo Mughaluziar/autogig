@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, FlaskConical, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -46,14 +47,18 @@ function NewAgent() {
   };
   const patch = (p: Partial<FleetAgent>) => setAgent((a) => (a ? { ...a, ...p } : a));
 
-  const deploy = (dryRun: boolean) => {
-    if (!agent || !ready) return;
+  const [deploying,setDeploying] = React.useState(false);
+  const deploy = async (dryRun: boolean) => {
+    if (!agent || !ready || deploying) return;
     const name = agent.name.trim() || KIND_META[agent.kind].label;
-    const final: FleetAgent = { ...agent, name, state: startNow && !fleet.guardrails.killSwitch ? "running" : "paused", createdAt: new Date().toISOString() };
-    addAgent(final);
+    const final: FleetAgent = { ...agent, name, state: !dryRun && startNow && !fleet.guardrails.killSwitch ? "running" : "paused", createdAt: new Date().toISOString() };
+    setDeploying(true);
+    const created = await addAgent(final);
+    setDeploying(false);
+    if (!created) return;
     toast({ title: `${name} deployed`, description: final.state === "running" ? "It's live and on its schedule." : "It's paused until you start it.", variant: "success" });
-    if (dryRun) startRun(final.id, { dryRun: true });
-    router.push(`/dashboard/agents/${final.id}`);
+    if (dryRun) startRun(created.id, { dryRun: true });
+    router.push(`/dashboard/agents/${created.id}`);
   };
 
   return (
@@ -178,8 +183,8 @@ function NewAgent() {
           </dl>
           <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
             <Button variant="ghost" onClick={() => setStep(2)}><ArrowLeft /> Back</Button>
-            <Button variant="outline" className="ml-auto" onClick={() => deploy(true)} disabled={!ready}><FlaskConical /> Deploy and dry run</Button>
-            <Button variant="gradient" onClick={() => deploy(false)} disabled={!ready}><Rocket /> Deploy</Button>
+            <Button variant="outline" className="ml-auto" onClick={() => deploy(true)} disabled={!ready || deploying}><FlaskConical /> Deploy and dry run</Button>
+            <Button variant="gradient" onClick={() => deploy(false)} disabled={!ready || deploying}><Rocket /> Deploy</Button>
           </div>
         </section>
       )}

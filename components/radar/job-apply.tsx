@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import { ArrowLeft, CheckCircle2, Circle, ClipboardCopy, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

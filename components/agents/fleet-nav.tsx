@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/workspace-link";
 import { usePathname } from "next/navigation";
 import { Bell, History, LayoutTemplate, MoonStar, OctagonX, Plus, ShieldCheck, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,13 +17,13 @@ const LINKS = [
 ];
 
 export function FleetNav() {
-  const pathname = usePathname();
+  const pathname = usePathname().replace("/freelancer/", "/dashboard/");
   const { fleet, updateGuardrails, ready } = useFleet();
   const pending = pendingApprovals(fleet).length;
   const quiet = inQuietHours(fleet.guardrails);
   return (
     <div className="mb-5 space-y-3">
-      <nav aria-label="Agent Fleet" className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1">
+      <nav aria-label="Agent Fleet" className="flex flex-wrap items-center gap-1 rounded-2xl border bg-card p-2">
         {LINKS.map((l) => {
           const active = l.exact ? pathname === l.href : pathname.startsWith(l.href);
           return (
@@ -31,7 +31,7 @@ export function FleetNav() {
               key={l.href}
               href={l.href}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs md:px-3 md:text-sm font-medium transition-colors",
                 active ? "bg-primary/15 text-primary ring-1 ring-primary/30" : "text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
             >
@@ -43,7 +43,7 @@ export function FleetNav() {
             </Link>
           );
         })}
-        <Button size="sm" variant="gradient" className="ml-auto h-8 shrink-0 rounded-full" asChild>
+        <Button size="sm" variant="gradient" className="ml-auto hidden h-8 md:inline-flex shrink-0 rounded-full" asChild>
           <Link href="/dashboard/agents/new"><Plus /> Deploy agent</Link>
         </Button>
       </nav>

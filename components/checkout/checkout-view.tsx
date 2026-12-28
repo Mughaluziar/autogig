@@ -12,7 +12,8 @@ import { useDemoStore } from "@/lib/demo-store";
 import { cn } from "@/lib/utils";
 import { withNext } from "@/lib/safe-next";
 import { PACKS, PENDING_PLAN_KEY, PLANS, planPageFor, startCheckout, TRIAL_DAYS, useBillingConfig, type PackId, type PlanId } from "./billing";
-import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { QRCodeSVG } from "qrcode.react";
+import { apiCall, apiGet } from "@/lib/api";
 
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 const inDays = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toLocaleDateString("en", { month: "short", day: "numeric" }); };
@@ -38,7 +39,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
   const planPage = config?.planPage ?? planPageFor(user?.role);
   const freelancer = user?.role === "freelancer";
   const trialDays = config?.trialDays ?? TRIAL_DAYS;
-  const trial = SUBSCRIPTIONS_LIVE && !pack && (config?.trialAvailable ?? true) && trialDays > 0;
+  const trial = !pack && (config?.trialAvailable ?? true) && trialDays > 0;
   const currentPlan = config?.plan ?? demo?.state.monetization.plan ?? "free";
   const alreadyOnPlan = !pack && currentPlan === planId;
   const proHasEverything = !!pack && currentPlan === "pro";
@@ -51,7 +52,36 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
   const back = pack ? `/checkout?pack=${pack}` : `/checkout?plan=${planId}`;
   const rememberChoice = () => { try { if (!pack) sessionStorage.setItem(PENDING_PLAN_KEY, planId); } catch { /* storage blocked */ } };
 
+  const [qr,setQr] = React.useState<{url:string;sessionId:string;expiresAt:number;order:string}|null>(null);
+  const order = back + ":" + method;
+  const active = qr?.order === order ? qr : null;
+  React.useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    const poll = async () => {
+      const result = await apiGet<{fulfilled:boolean}>("/api/billing/checkout-status?session_id="+encodeURIComponent(active.sessionId));
+      if (cancelled) return;
+      if (result?.fulfilled) { window.location.assign(planPage); return; }
+      if (Date.now() >= active.expiresAt * 1000) {
+        setQr(null);
+        setError("QR expired. Check billing history before starting another payment.");
+      }
+    };
+    const id = window.setInterval(poll, 5000);
+    return () => { cancelled=true; clearInterval(id); };
+  }, [active, planPage]);
+  const showQr = async () => {
+    if (busy || active) return;
+    setBusy(true);
+    setError("");
+    const res = await apiCall<{url:string;sessionId:string;expiresAt:number}>("/api/billing/checkout", pack ? {pack, method:cryptoOk?method:"card"} : {plan:planId});
+    setBusy(false);
+    if (res?.status === 200 && res.data.sessionId && res.data.expiresAt && res.data.url?.startsWith("https://checkout.stripe.com/")) {
+      setQr({...res.data, order});
+    } else setError("QR checkout unavailable. Try the secure checkout button.");
+  };
   const pay = async () => {
+    if (active) { window.location.assign(active.url); return; }
     setBusy(true);
     setError("");
     const err = await startCheckout(pack ? { pack, method: cryptoOk ? method : "card" } : { plan: planId });
@@ -97,7 +127,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* What you're getting */}
         <div className="min-w-0 space-y-4">
-          <ol aria-label="Checkout steps" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <ol aria-label="Checkout steps" className="hidden md:flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <li className="flex items-center gap-1.5 text-primary"><span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">1</span>{pack ? "Top-up" : "Plan"}</li>
             <li aria-hidden className="h-px w-6 bg-border" />
             <li className="flex items-center gap-1.5"><span className="grid size-5 place-items-center rounded-full bg-muted text-[11px]">2</span>Payment</li>
@@ -105,7 +135,7 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
             <li className="flex items-center gap-1.5"><span className="grid size-5 place-items-center rounded-full bg-muted text-[11px]">3</span>Done</li>
           </ol>
 
-          {!pack && (
+          {!pack && !planParam && (
             <div role="tablist" aria-label="Choose a plan" className="inline-flex rounded-full border bg-muted/40 p-1 text-sm">
               {(["plus", "pro"] as const).map((id) => {
                 const p = plans.find((x) => x.id === id) ?? PLANS.find((x) => x.id === id)!;
@@ -205,8 +235,14 @@ export function CheckoutView({ plan: planParam, pack: packParam, cancelled }: { 
                   <>
                     {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />{error}</p>}
                     <Button variant="gradient" size="xl" className="mt-5 w-full" disabled={busy} onClick={pay}>
-                      {busy ? <><Loader2 className="size-4 animate-spin" /> Opening secure checkout…</> : <><Lock className="size-4" /> {trial ? "Start free trial" : `Pay ${usd(price)}`}</>}
+                      {busy ? <><Loader2 className="size-4 animate-spin" /> Opening secure checkout…</> : <><Lock className="size-4" /> {active ? "Open checkout" : trial ? "Start free trial" : `Pay ${usd(price)}`}</>}
                     </Button>
+                    {active ? <div className="mt-4 rounded-xl border p-3 text-center">
+                      <QRCodeSVG value={active.url} marginSize={4} size={256} className="mx-auto h-auto max-w-full" title="Scan to open Stripe checkout" />
+                      <p className="text-sm">Scan with your phone to pay for {title} on this account. Keep this code private.</p>
+                      <p role="status" className="mt-2 text-xs text-muted-foreground">Awaiting confirmation · expires {new Date(active.expiresAt*1000).toLocaleTimeString()}</p>
+                      <Link href={planPage} className="block py-3 text-sm text-primary">Return to billing</Link>
+                    </div> : <Button className="mt-2 w-full" variant="outline" disabled={busy} onClick={showQr}>Pay by QR code</Button>}
                   </>
                 ) : (
                   <div className="mt-5 space-y-3">
@@ -272,7 +308,7 @@ function MethodOption({ active, disabled, onClick, icon: Icon, title, hint, cryp
 export function Shell({ children, back }: { children: React.ReactNode; back?: string }) {
   return (
     <div className="relative min-h-screen bg-background">
-      <header className="relative mx-auto flex h-14 w-full min-w-0 max-w-5xl border-b border-border/60 pt-[env(safe-area-inset-top)] box-content items-center justify-between gap-3 px-4">
+      <header className="relative mx-auto flex h-14 w-full min-w-0 max-w-5xl border-b border-border/60 pt-[env(safe-area-inset-top)] items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2 font-bold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white"><Bot className="size-4" /></span>
           AutoGig

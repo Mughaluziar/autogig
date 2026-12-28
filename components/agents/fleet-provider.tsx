@@ -31,10 +31,10 @@ type FleetContextValue = {
   /** Start of the previous visit — what the digest covers. */
   prevVisitAt: string;
   startRun: (id: string, opts?: { trigger?: RunTrigger; dryRun?: boolean; query?: string }) => StartResult;
-  setAgentState: (ids: string[] | "all", state: AgentState, reason?: string) => void;
-  updateAgent: (id: string, patch: Partial<FleetAgent>) => void;
-  addAgent: (agent: FleetAgent) => void;
-  duplicateAgent: (id: string) => FleetAgent | null;
+  setAgentState: (ids: string[] | "all", state: AgentState, reason?: string) => Promise<boolean>;
+  updateAgent: (id: string, patch: Partial<FleetAgent>) => Promise<boolean>;
+  addAgent: (agent: FleetAgent) => Promise<FleetAgent | null>;
+  duplicateAgent: (id: string) => Promise<FleetAgent | null>;
   removeAgent: (id: string) => void;
   updateGuardrails: (patch: Partial<Guardrails>) => void;
   resolveApproval: (id: string, status: "approved" | "rejected", body?: string) => void;
@@ -226,7 +226,7 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
   const loaded = React.useRef(false);
   // Only while Agent Fleet is actually open. Recording a visit changes the saved workspace, so doing it on
   // every dashboard page load made each new tab invalidate the other tabs' copies of the workspace.
-  const onFleetPage = usePathname().startsWith("/dashboard/agents");
+  const onFleetPage = /^\/(dashboard|freelancer)\/agents/.test(usePathname());
   React.useEffect(() => {
     if (!ready || loaded.current || !onFleetPage) return;
     loaded.current = true;
@@ -261,24 +261,27 @@ function BrowserFleetProvider({ children }: { children: React.ReactNode }) {
   }, [ready]);
 
   // ---- agent + guardrail actions
-  const setAgentState = React.useCallback((ids: string[] | "all", state: AgentState, reason?: string) => {
+  const setAgentState = React.useCallback(async (ids: string[] | "all", state: AgentState, reason?: string) => {
     update((f) => ({
       ...f,
       agents: f.agents.map((a) => (ids === "all" || ids.includes(a.id)
         ? { ...a, state, stoppedReason: state === "running" ? undefined : reason, lastError: state === "running" ? undefined : a.lastError, lastStatus: state === "running" && a.lastStatus === "error" ? undefined : a.lastStatus }
         : a)),
     }));
+    return true;
   }, [update]);
 
-  const updateAgent = React.useCallback((id: string, patch: Partial<FleetAgent>) => {
+  const updateAgent = React.useCallback(async (id: string, patch: Partial<FleetAgent>) => {
     update((f) => ({ ...f, agents: f.agents.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
+    return true;
   }, [update]);
 
-  const addAgent = React.useCallback((agent: FleetAgent) => {
+  const addAgent = React.useCallback(async (agent: FleetAgent) => {
     update((f) => ({ ...f, agents: [...f.agents, agent] }));
+    return agent;
   }, [update]);
 
-  const duplicateAgent = React.useCallback((id: string) => {
+  const duplicateAgent = React.useCallback(async (id: string) => {
     const src = fleetRef.current.agents.find((a) => a.id === id);
     if (!src) return null;
     const copy: FleetAgent = {
@@ -478,6 +481,7 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
 
   const accept = React.useCallback((data: ServerFleetResponse) => {
     const next = normalizeFleet({ ...data.fleet, runs: data.runs, approvals: data.approvals });
+    fleetRef.current = next;
     setFleet(next);
     const active: Record<string, LiveRun> = {};
     for (const run of data.runs) if (run.status === "running") {
@@ -527,11 +531,11 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
   }, [ready, pathname]);
 
   const fail = React.useCallback((name: string, result: { status: number; data: { detail?: string } } | null) => {
-    toast({ title: `${name} failed`, description: result?.data?.detail ?? "Could not reach the server. Try again." });
+    toast({ title: `${name} failed`, description: typeof result?.data?.detail === "string" ? result.data.detail : "Check your inputs and connection, then try again." });
   }, [toast]);
 
   const change = React.useCallback(async (name: string, path: string, body: unknown, method: "POST" | "PATCH" | "DELETE" = "POST") => {
-    const result = await apiCall<{ detail?: string }>(path, body, method);
+    const result = await apiCall<{ detail?: string; agent?: FleetAgent }>(path, body, method);
     if (!result || result.status >= 400) fail(name, result);
     await refresh();
     return result;
@@ -551,18 +555,22 @@ function ServerFleetProvider({ children }: { children: React.ReactNode }) {
     return { runId: requestId };
   };
 
-  const setAgentState: FleetContextValue["setAgentState"] = (ids, state, reason) => {
-    void change("Agent state", "/api/fleet/agents/state", { ids, state, reason });
+  const setAgentState: FleetContextValue["setAgentState"] = async (ids, state, reason) => {
+    const res = await change("Agent state", "/api/fleet/agents/state", { ids, state, reason });
+    return !!res && res.status < 300;
   };
-  const updateAgent: FleetContextValue["updateAgent"] = (id, patch) => {
-    void change("Agent update", `/api/fleet/agents/${encodeURIComponent(id)}`, patch, "PATCH");
+  const updateAgent: FleetContextValue["updateAgent"] = async (id, patch) => {
+    const res = await change("Agent update", `/api/fleet/agents/${encodeURIComponent(id)}`, patch, "PATCH");
+    return !!res && res.status < 300;
   };
-  const addAgent: FleetContextValue["addAgent"] = (agent) => { void change("Deploy agent", "/api/fleet/agents", agent); };
-  const duplicateAgent: FleetContextValue["duplicateAgent"] = (id) => {
-    const agent = fleetRef.current.agents.find((a) => a.id === id);
-    if (!agent) return null;
-    void change("Duplicate agent", `/api/fleet/agents/${encodeURIComponent(id)}/duplicate`, {});
-    return { ...agent, id: newId("pending"), name: `${agent.name} copy`, state: "paused" };
+  const addAgent: FleetContextValue["addAgent"] = async (agent) => {
+    const {createdAt, lastStatus, lastRunAt, lastError, lastSummary, ...input} = agent;
+    const result = await change("Deploy agent", "/api/fleet/agents", input);
+    return result?.data?.agent ?? null;
+  };
+  const duplicateAgent: FleetContextValue["duplicateAgent"] = async (id) => {
+    const result = await change("Duplicate agent", "/api/fleet/agents/"+encodeURIComponent(id)+"/duplicate", {});
+    return result?.data?.agent ?? null;
   };
   const removeAgent: FleetContextValue["removeAgent"] = (id) => { void change("Remove agent", `/api/fleet/agents/${encodeURIComponent(id)}`, {}, "DELETE"); };
   const updateGuardrails: FleetContextValue["updateGuardrails"] = (patch) => { void change("Guardrails", "/api/fleet/guardrails", patch, "PATCH"); };

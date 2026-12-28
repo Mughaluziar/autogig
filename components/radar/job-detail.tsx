@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import {
   ArrowLeft, Bookmark, BookmarkCheck, ExternalLink, EyeOff, Globe, Info, Kanban, Radar, Sparkles,
 } from "lucide-react";
@@ -116,7 +117,7 @@ export function JobDetail({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <main className="space-y-5 lg:col-span-8">
           <section className="panel space-y-4 p-5 md:p-6">
             <h2 className="text-base font-semibold">About the role</h2>

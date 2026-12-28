@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import { History, Maximize2, Minimize2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatRelative } from "@/lib/utils";
@@ -79,6 +80,7 @@ export function LiveMap({
 }) {
   const reduced = useReducedMotion();
   const router = useRouter();
+  const [expanded, setExpanded] = React.useState(false);
   const [fit, setFit] = React.useState(false);
   const [replay, setReplay] = React.useState<{ agentId: string; caption: string } | null>(null);
   const replayTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,15 +132,16 @@ export function LiveMap({
   };
 
   return (
-    <section className="panel overflow-hidden">
+    <section className={expanded ? "fixed inset-0 z-[80] overflow-auto bg-card p-3" : "panel overflow-hidden"}>
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-3">
-        <h2 className="font-semibold">Live map</h2>
+        <h2 className="shrink-0 font-semibold">Live map</h2>
         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium", anyLive && !fleet.guardrails.killSwitch ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>
           <span className={cn("size-1.5 rounded-full", anyLive && !fleet.guardrails.killSwitch ? "animate-pulse bg-success" : "bg-muted-foreground")} />
           {fleet.guardrails.killSwitch ? "Kill switch on" : anyLive ? "Live" : "Idle"}
         </span>
         <span className="hidden text-xs text-muted-foreground md:inline">Moving lines show work in flight</span>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? "Close" : "Full screen"}</Button>
           <Button size="sm" variant="ghost" className="h-8 px-2.5" onClick={() => setFit((v) => !v)} aria-pressed={fit} title={fit ? "Actual size" : "Fit to width"}>
             {fit ? <Minimize2 /> : <Maximize2 />}<span className="hidden sm:inline">{fit ? "Actual size" : "Fit"}</span>
           </Button>

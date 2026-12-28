@@ -27,19 +27,19 @@ export function FinancingView({ base, accountsHref }: { base: string; accountsHr
   const refresh = () => { apps.refresh(); estimate.refresh(); };
   return (
     <Frame kind="banking" links={bankingLinks(base, { full: true })} title="Business financing"
-      description="Access up to $250,000 to hire, buy equipment or grow, sized to how your business actually performs.">
+      description="Review simulated eligibility and see how verified revenue affects your estimated range.">
       {!estimate.loaded || !apps.loaded ? <Loading /> : !estimate.data ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load your estimate. Refresh to try again.</p>
       ) : (
         <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-xl border border-primary/30 bg-card p-4">
+          <section className="workspace-hero relative">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">Your indicative range</p>
             {estimate.data.estimate ? (
               <p className="mt-2 text-xl font-semibold tabular-nums tracking-tight sm:text-4xl">
                 {usd(estimate.data.estimate.lowCents)} – {usd(estimate.data.estimate.highCents)}
               </p>
             ) : (
-              <p className="mt-2 text-xl font-bold">Not enough verified revenue for an estimate yet</p>
+              <p className="mt-2 text-xl font-bold">More revenue history needed</p>
             )}
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Based on {usd(estimate.data.verifiedTrailingYearCents)} of revenue the marketplaces&apos; APIs verified in the last 12 months.

@@ -1,7 +1,9 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useAuth } from "@/lib/auth";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import {
   Bookmark, Briefcase, Crown, Gavel, Loader2, Plus, RotateCcw, Search, Sparkles, Star, Store, Trophy, Wand2, Zap,
 } from "lucide-react";
@@ -15,7 +17,6 @@ import { BASE, ageMs } from "@/components/radar/radar-data";
 import { useCredits, usePipeline, useRadarFeed, useSaved } from "@/components/radar/use-radar";
 import { SaveSearchDialog } from "@/components/radar/save-search-dialog";
 import { GigCard, GigGridSkeleton } from "./gig-card";
-import { UpworkImportDialog } from "./upwork-import-dialog";
 
 const CATEGORIES = [
   { label: "Web apps", q: "react, next.js, javascript" },
@@ -42,16 +43,17 @@ export function GigsNav() {
   );
 }
 
-/** Bids this week, wins and credits — the seller's scoreboard. */
+/** Bids this month, wins and credits — the seller's scoreboard. */
 export function BidScoreboard({ compact = false }: { compact?: boolean }) {
   const pipe = usePipeline();
   const { isPro, bidCredits } = useCredits();
   const [paywall, setPaywall] = React.useState(false);
-  const sent = pipe.weekly("gig");
+  const month = new Date().toISOString().slice(0,7);
+  const sent = pipe.apps.filter(a => a.kind === "gig" && !["Saved","Drafted"].includes(a.stage) && (a.submittedAt || a.appliedAt)?.startsWith(month)).length;
   const won = pipe.apps.filter((a) => a.kind === "gig" && a.stage === "Won").length;
   return (
     <div className={cn("grid grid-cols-3 gap-2", compact && "text-sm")}>
-      <Stat icon={Gavel} label="Bids this week" value={sent} />
+      <Stat icon={Gavel} label="Bids this month" value={sent} />
       <Stat icon={Trophy} label="Won" value={won} tone="text-success" />
       <button onClick={() => !isPro && setPaywall(true)} className="text-left" disabled={isPro}>
         <Stat icon={isPro ? Crown : Zap} label={isPro ? "Pro plan" : "Bid credits"} value={isPro ? "∞" : bidCredits}
@@ -68,7 +70,7 @@ function Stat({ icon: Icon, label, value, tone = "text-foreground", hint }: {
   return (
     <div className="rounded-xl border border-border/60 bg-background/60 p-2.5 backdrop-blur">
       <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-        <Icon className="size-3" /> <span className="truncate">{label}</span>
+        <Icon className="size-3" /> <span>{label}</span>
       </p>
       <p className={cn("mt-0.5 text-xl font-bold tabular-nums", tone)}>{value}</p>
       {hint && <p className="text-[10px] font-medium text-primary">{hint} →</p>}
@@ -87,7 +89,6 @@ export function GigsMarket() {
   const [minBudget, setMinBudget] = React.useState(0);
   const [fresh, setFresh] = React.useState(false);
   const [saveOpen, setSaveOpen] = React.useState(false);
-  const [importOpen, setImportOpen] = React.useState(false);
 
   React.useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q");
@@ -123,7 +124,7 @@ export function GigsMarket() {
   return (
     <div className="space-y-5">
       {/* Marketplace hero */}
-      <section className="relative overflow-hidden rounded-xl border border-primary/20 bg-primary/15 p-5 md:p-7">
+      <section className="workspace-hero relative">
         <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">Freelance marketplace</p>
@@ -131,7 +132,7 @@ export function GigsMarket() {
             <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
               Paid projects from freelance marketplaces that allow it, matched to what you do. Bid with an AI-drafted proposal in minutes.
             </p>
-            <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void feed.scan(); }}>
+            <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void feed.scan(); }}>
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input value={feed.skills} onChange={(e) => feed.setSkills(e.target.value)} placeholder="What do you do? e.g. shopify, figma"
@@ -139,14 +140,14 @@ export function GigsMarket() {
               </div>
               <Button type="submit" variant="gradient" className="h-12 shrink-0 rounded-xl px-4 md:px-6" disabled={feed.loading}>
                 {feed.loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                <span className="hidden sm:inline">{feed.loading ? "Searching…" : "Find gigs"}</span>
+                <span>{feed.loading ? "Searching…" : "Find gigs"}</span>
               </Button>
               <Button type="button" variant="outline" className="hidden h-12 shrink-0 rounded-xl bg-background/60 px-3 sm:inline-flex"
                 title="Save this search" onClick={() => setSaveOpen(true)}>
                 <Star />
               </Button>
             </form>
-            <div className="-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
+            <div className="mt-3 flex flex-wrap gap-2">
               {chips.map((c) => (
                 <button key={c.label} onClick={() => void feed.scan(c.q)}
                   className={cn("flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-3 py-1.5 text-xs font-medium shadow-sm ring-1 ring-border backdrop-blur transition-colors hover:text-primary hover:ring-primary/50",
@@ -159,13 +160,10 @@ export function GigsMarket() {
           </div>
           <div className="space-y-3">
             <BidScoreboard />
-            <Button type="button" variant="outline" className="w-full bg-background/60" onClick={() => setImportOpen(true)}>
-              <Plus /> Add Upwork jobs from an alert email
-            </Button>
+
           </div>
         </div>
       </section>
-      <UpworkImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={() => void feed.scan()} />
 
       <GigsNav />
 
@@ -189,7 +187,7 @@ export function GigsMarket() {
                 {feed.fetchedAt && <> · updated {formatRelative(feed.fetchedAt)}</>}
               </p>
             </div>
-            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
               {feed.sources.length > 1 && (
                 <Select value={platform} onChange={(e) => setPlatform(e.target.value)} className="h-8 w-40 shrink-0 rounded-lg text-xs" aria-label="Platform">
                   <option value="All">All platforms</option>
@@ -270,6 +268,8 @@ function EmptyMarket({ onScan }: { onScan: (q: string) => void }) {
 
 /** Selling your own gig lives on the Accounts page; keep it one tap away. */
 function SellCard() {
+  const {user}=useAuth();
+  if(user?.role!=="admin") return null;
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-dashed p-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-3">

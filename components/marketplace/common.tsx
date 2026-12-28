@@ -15,13 +15,13 @@ export type NavLink = { href: string; label: string; exact?: boolean };
 export function SectionNav({ links }: { links: NavLink[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Section" className="-mx-4 mb-6 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <div className="inline-flex min-w-max gap-1 rounded-xl border bg-card/60 p-1 backdrop-blur">
+    <nav aria-label="Section" className="mb-5">
+      <div className="inline-flex flex-wrap gap-1 rounded-xl border bg-card/60 p-1 backdrop-blur">
         {links.map((l) => {
           const active = l.exact ? pathname === l.href : pathname === l.href || pathname.startsWith(`${l.href}/`);
           return (
             <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
-              className={cn("whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+              className={cn("inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                 active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
               {l.label}
             </Link>
@@ -79,6 +79,7 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 }
 
 /** Page frame: header + simulated note + section nav, or the no-backend state. */
+export const EmbeddedBanking = React.createContext(false);
 export function Frame({
   title, description, actions, links, kind, children,
 }: {
@@ -89,9 +90,11 @@ export function Frame({
   kind: "market" | "banking";
   children: React.ReactNode;
 }) {
+  const embedded = React.useContext(EmbeddedBanking);
+  if (embedded && kind==="banking") return <div className="min-w-0">{actions && <div className="mb-3">{actions}</div>}{children}</div>;
   return (
     <div className="min-w-0">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",kind==="banking" && "workspace-hero")}>
         <div className="min-w-0">
           <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">

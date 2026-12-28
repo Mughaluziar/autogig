@@ -265,7 +265,15 @@ async def start_checkout(body: CheckoutBody, user: dict = Depends(current_user))
             )
     except stripe_api.StripeError:
         raise HTTPException(502, "The payment provider didn't respond, so nothing was charged. Try again in a moment.")
-    return {"url": session["url"]}
+    return {"url": session["url"], "sessionId": session.get("id"),
+            "expiresAt": int(time.time()) + stripe_api.SESSION_TTL_SECONDS - 10}
+
+
+@router.get("/billing/checkout-status")
+async def checkout_status(session_id: str, user: dict = Depends(current_user)):
+    """Read only this account's fulfilled checkout. A scan is never proof of payment."""
+    subscription = await subscriptions.get(user["id"])
+    return {"fulfilled": bool(session_id) and subscription.get("last_fulfilled") == session_id}
 
 
 @router.post("/billing/portal")
@@ -496,6 +504,7 @@ async def _session_completed(session: dict) -> dict:
             user_id, _purchase(item, 0 if trial else plan["price"], "Trial" if trial else "Paid", recurring=True),
             plan=plan_id, add_credits=PLAN_GRANTS[plan_id]["start"] or None,
         )
+        await subscriptions.update(user_id, {"last_fulfilled": session_id})
         await repo.notify(user_id, f"Welcome to {plan['name']}",
                           f"Your {trial}-day free trial has started." if trial else f"Your {plan['name']} plan is active.")
         await repo.log_activity(user_id, "Billing", f"Started {plan['name']} ({'trial' if trial else 'paid'}) through Stripe")
@@ -515,6 +524,7 @@ async def _session_completed(session: dict) -> dict:
             return {"received": True, "duplicate": True}
         await subscriptions.record_pack_payment(user_id, str(session.get("payment_intent") or "")[:255], meta["pack"], amount)
         await repo.record_purchase(user_id, _purchase(pack["label"], amount / 100, "Paid"), add_credits={pack["field"]: pack["credits"]})
+        await subscriptions.update(user_id, {"last_fulfilled": session_id})
         await repo.notify(user_id, f"{pack['label']} added", f"Paid ${amount / 100:,.2f}. Your credits are ready to use.")
         await send_sale_alert(user_id, "purchase", pack["label"], amount / 100)
         return {"received": True, "pack": meta.get("pack")}

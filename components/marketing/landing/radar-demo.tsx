@@ -57,17 +57,11 @@ const VISIBLE = 4;
 
 export function RadarDemo() {
   const [skill, setSkill] = React.useState("React");
-  const [tick, setTick] = React.useState(VISIBLE);
-  const [still, setStill] = React.useState(false);
-
-  React.useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setStill(true); return; }
-    const t = setInterval(() => setTick((n) => n + 1), 1700);
-    return () => clearInterval(t);
-  }, []);
-
-  const pick = (s: string) => { setSkill(s); setTick(VISIBLE); };
-  const matches = Array.from({ length: VISIBLE }, (_, i) => makeMatch(skill, tick - 1 - i));
+  const [tick,setTick] = React.useState(VISIBLE);
+  const [draft,setDraft] = React.useState("");
+  const still = !!draft;
+  const pick = (s:string) => { setSkill(s); setTick(VISIBLE); };
+  const matches = Array.from({length:3},(_,i)=>makeMatch(skill,tick-1-i));
   const shown = skill.trim() || "React";
 
   return (
@@ -75,14 +69,14 @@ export function RadarDemo() {
       <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/30 via-fuchsia-400/15 to-cyan-400/20 blur-2xl" />
       <div className="panel overflow-hidden text-left">
         <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-          <p className="flex items-center gap-2 text-sm font-semibold"><Radar className="size-4 text-primary" /> Job Radar</p>
+          <p className="flex items-center gap-2 text-sm font-semibold"><Radar className="size-4 text-primary" /> Try AutoGig</p>
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
             <span className={cn("size-1.5 rounded-full bg-primary", !still && "animate-pulse")} /> Preview
           </span>
         </div>
 
-        <form className="border-b px-4 py-3" onSubmit={(e) => e.preventDefault()}>
-          <label htmlFor="radar-skill" className="text-xs font-medium text-muted-foreground">What do you do? Type it and watch.</label>
+        <form className="border-b px-4 py-3" onSubmit={(e) => {e.preventDefault(); setTick(n=>n+1);}}>
+          <label htmlFor="radar-skill" className="text-xs font-medium text-muted-foreground">Choose a skill to see example matches.</label>
           <div className="relative mt-1.5">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -105,9 +99,12 @@ export function RadarDemo() {
           </div>
         </form>
 
-        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
+        {draft ? <div className="space-y-3 p-4">
+          <label className="grid gap-2 text-sm font-semibold">Edit your example proposal<textarea className="min-h-48 rounded-xl border bg-background p-3 font-normal" value={draft} onChange={e=>setDraft(e.target.value)} /></label>
+          <Button variant="outline" onClick={()=>setDraft("")}>Back to matches</Button>
+        </div> : <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-[100px_minmax(0,1fr)] sm:items-center">
           {/* Scope */}
-          <div className="relative mx-auto aspect-square w-40 sm:w-full" aria-hidden>
+          <div className="relative mx-auto hidden aspect-square sm:block sm:w-full" aria-hidden>
             <div className="absolute inset-0 rounded-full border border-primary/30 bg-[radial-gradient(circle,hsl(var(--primary)/0.10),transparent_70%)]" />
             <div className="absolute inset-[18%] rounded-full border border-primary/20" />
             <div className="absolute inset-[36%] rounded-full border border-primary/15" />
@@ -129,21 +126,21 @@ export function RadarDemo() {
           {/* Feed */}
           <ul className="min-w-0 space-y-2" aria-live="polite">
             {matches.map((m, i) => (
-              <li key={m.id} className={cn("flex items-center gap-3 rounded-xl border bg-background/60 px-3 py-2", i === 0 && "animate-fade-in border-primary/40 bg-primary/[0.06]")}>
+              <li key={m.id}><button onClick={()=>setDraft("Hi, I saw your listing for "+m.title+". I would start by reviewing your goals and sharing a small "+shown+" sample for feedback. Which part should I prioritize first?")} className={cn("flex w-full items-center gap-3 text-left hover:border-primary rounded-xl border bg-background/60 px-3 py-2", i === 0 && "border-primary/40 bg-primary/[0.06]")}>
                 <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
                   style={{ background: `conic-gradient(hsl(var(--primary)) ${m.score * 3.6}deg, hsl(var(--muted)) 0deg)` }}>
                   <span className="flex size-7 items-center justify-center rounded-full bg-card">{m.score}</span>
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{m.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">{m.src} · {m.budget}</p>
+                  <p className="text-sm font-medium">{m.title}</p>
+                  <p className="text-xs text-muted-foreground">{m.src} · {m.budget}</p>
                 </div>
                 <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", m.kind === "Job" ? "bg-cyan-500/15 text-cyan-500" : "bg-fuchsia-500/15 text-fuchsia-500")}>{m.kind}</span>
-              </li>
+              </button></li>
             ))}
           </ul>
-        </div>
-
+        </div>}
+        {!draft && <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs"><span>Open a match to edit a sample pitch.</span><button className="font-bold text-primary" onClick={()=>setTick(n=>n+1)}>Scan again →</button></div>}
         <div className="flex flex-col gap-2 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Sparkles className="size-3.5 shrink-0 text-primary" /> Example matches for &ldquo;{shown}&rdquo;. Sign up to scan live feeds.</p>
           <Button size="sm" variant="gradient" className="shrink-0" asChild>

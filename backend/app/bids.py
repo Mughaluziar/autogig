@@ -273,6 +273,9 @@ def _lock_held(bid: dict) -> bool:
     lock = bid.get("sending")
     if not isinstance(lock, dict):
         return False
+    # A provider may have accepted a timed-out submission. Reconcile before retrying.
+    if lock.get("via") == "freelancer_api":
+        return True
     started = records.aware(lock.get("at"))
     return isinstance(started, datetime) and (records.now() - started).total_seconds() < SEND_LOCK_SECONDS
 
@@ -286,6 +289,8 @@ def check_draftable(bid: dict) -> None:
 
 
 def check_editable(bid: dict, changes: dict) -> None:
+    if _lock_held(bid) and "stage" in changes and changes["stage"] != bid["stage"]:
+        raise HTTPException(409, "Provider confirmation is pending. Check the original bid before updating.")
     if any(k in changes and changes[k] != bid.get(k) for k in SENT_FIELDS):
         check_draftable(bid)
     if bid.get("submitted_via") in AUTOGIG_VIA and changes.get("stage") in UNSENT:

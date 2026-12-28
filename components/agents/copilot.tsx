@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/workspace-link";
 import { Bot, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -188,7 +188,7 @@ export function CopilotLauncher({ hideOnDesktop, userName }: { hideOnDesktop?: b
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "glow-primary fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105",
+          "glow-primary mb-4 inline-flex lg:fixed lg:bottom-5 lg:right-5 lg:z-40 items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105",
           hideOnDesktop && "lg:hidden"
         )}
         aria-label="Open Copilot"

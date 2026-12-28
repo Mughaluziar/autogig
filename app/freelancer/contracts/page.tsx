@@ -3,10 +3,10 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, MessageSquare } from "lucide-react";
-import { PageHeader } from "@/components/shared/page-header";
+
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadState } from "@/components/shared/load-state";
-import { SummaryBar } from "@/components/shared/summary-bar";
+
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +28,12 @@ const demoRows = (demoContracts as any[]).map((c) => ({ id: c.id, title: c.title
 
 export default function FreelancerContractsPage() {
   const [tab, setTab] = React.useState("contracts");
-  React.useEffect(() => { setTab(new URLSearchParams(window.location.search).get("tab") ?? "contracts"); }, []);
+  React.useEffect(() => {
+    const sync = () => setTab(new URLSearchParams(window.location.search).get("tab") ?? "contracts");
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
   const { toast } = useToast();
   const router = useRouter();
   const pool = usePool<PoolContract[]>("/api/pool/my-contracts", demoRows);
@@ -50,25 +55,27 @@ export default function FreelancerContractsPage() {
   const active = contracts.filter((c) => c.status === "active");
   return (
     <>
+      <header className="workspace-hero mb-5">
+        <p className="eyebrow">Work · Freelancer</p><h1>My Contracts</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Find opportunities, track bids and deliver milestones for review.</p>
+        <div className="metric-row">
+          <Link href="/freelancer/earnings">Contract value<strong>{formatCurrency(contracts.reduce((s,c) => s+c.value,0))}</strong></Link>
+          <div>Active<strong>{active.length}</strong></div>
+          <div>Awaiting review<strong>{contracts.flatMap(c=>c.milestones).filter(m=>m.status==="delivered").length}</strong></div>
+          <div>To deliver<strong>{active.flatMap(c=>c.milestones).filter(m=>m.status==="pending").length}</strong></div>
+          <div>Approved<strong>{contracts.reduce((s,c)=>s+c.milestonesDone,0)}</strong></div>
+        </div>
+        <Button variant="gradient" onClick={()=>{setTab("specs"); router.push("/freelancer/contracts?tab=specs");}}>Browse opportunities</Button>
+      </header>
       <nav aria-label="Contracts sections" className="mb-5 flex flex-wrap gap-2 border-b pb-3 text-sm">
-        {([ ["contracts", "My Contracts"], ["specs", "Open Specs"], ["bids", "My Bids"] ] as const).map(([id, label]) =>
-          <Link key={id} href={id === "contracts" ? "/freelancer/contracts" : `/freelancer/contracts?tab=${id}`}
-            onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined}
-            className={`rounded-md px-3 py-2 ${tab === id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{label}</Link>)}
+        {["contracts","bids"].map(id => <Button key={id} variant={(tab==="specs"?"bids":tab)===id?"default":"outline"} onClick={()=>{setTab(id);router.push("/freelancer/contracts?tab="+id)}}>{id==="contracts"?"My Contracts":"My Bids"}</Button>)}
       </nav>
-      {tab === "specs" ? <OpenSpecsPage /> : tab === "bids" ? <MyBidsPage /> : <>
-      <PageHeader title="My Contracts" description="Contracts awarded to you through the blind-auction process. Deliver each milestone; your agency reviews it." />
-      <SummaryBar items={[
-        { label: "Contract value", value: formatCurrency(contracts.reduce((a, c) => a + (c.value || 0), 0)), hint: `${active.length} active`, href: "/freelancer/earnings" },
-        { label: "Awaiting review", value: String(contracts.reduce((a, c) => a + c.milestones.filter((m) => m.status === "delivered").length, 0)), hint: "milestones delivered" },
-        { label: "To deliver", value: String(contracts.reduce((a, c) => a + c.milestones.filter((m) => m.status === "pending").length, 0)), hint: "milestones open" },
-        { label: "Approved", value: String(contracts.reduce((a, c) => a + c.milestonesDone, 0)), hint: "milestones paid out", tone: "success" },
-      ]} />
+      {tab==="specs" ? <OpenSpecsPage/> : tab==="bids" ? <MyBidsPage/> : <>
       <div className="mt-5 space-y-4">
         <LoadState loading={pool.loading} error={pool.error} onRetry={pool.reload} />
         {!pool.loading && !pool.error && !contracts.length && (
           <EmptyState title="No contracts yet" description="When an agency awards one of your bids, the contract and its milestones appear here."
-            action={<Button asChild size="sm"><Link href="/freelancer/specs">Browse open specs</Link></Button>} />
+            action={<Button asChild size="sm"><Link href="/freelancer/contracts?tab=specs" onClick={()=>setTab("specs")}>Browse opportunities</Link></Button>} />
         )}
         {contracts.map((c) => (
           <Card key={c.id}>

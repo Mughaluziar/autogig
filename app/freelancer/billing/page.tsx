@@ -36,6 +36,11 @@ export default function FreelancerBillingPage() {
   const fromStore = useEntity<Monetization>("user-monetization", { plan: "free", bidCredits: 10, profileCredits: 2, purchases: [] });
   const server = usePool<Monetization>("/api/user-monetization", null);
   const credits = usePool<BidCredits>("/api/pool/bid-credits", null);
+  const [section,setSection] = React.useState("plans");
+  React.useEffect(()=>{
+    const tab = new URLSearchParams(window.location.search).get("tab") || window.location.hash.slice(1);
+    if (["usage","history"].includes(tab)) setSection(tab);
+  },[]);
   const [busy, setBusy] = React.useState<"portal" | "cancel" | null>(null);
   const [receiptFor, setReceiptFor] = React.useState<string | null>(null);
 
@@ -84,13 +89,13 @@ export default function FreelancerBillingPage() {
 
   return (
     <>
-      <PageHeader title="Billing & Plan" description="Your plan, your bid credits for the freelancer pool, and receipts for everything you've bought." />
+      <PageHeader title="Billing & Plan" description="Choose a plan or top up bid credits." />
       <LoadState loading={loading && !mon} error={error} onRetry={() => { server.reload(); credits.reload(); }} />
 
       {mon && (
         <div className="space-y-6">
           {/* Current plan */}
-          <section className={cn("relative overflow-hidden rounded-xl border p-4", paid ? "border-primary/40 bg-card" : "bg-card")} data-testid="current-plan">
+          <section className={cn("workspace-hero !p-4", paid ? "border-primary/40 bg-card" : "bg-card")} data-testid="current-plan">
             <div className="flex flex-col gap-4 md:flex-row md:items-center">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid && "text-warning")} /> Current plan</p>
@@ -103,6 +108,7 @@ export default function FreelancerBillingPage() {
                     <Link href="/checkout?plan=pro"><Rocket className="size-4" /> {trialAvailable && !paid ? `Try Pro free for ${trialDays} days` : "Upgrade to Pro"}</Link>
                   </Button>
                 )}
+                {!isPro && creditsOn && bidPack && <Button asChild variant="outline"><Link href="/checkout?pack=bids">Buy {bidPack.credits} credits · {money(bidPack.price)}</Link></Button>}
                 {sub?.canManage && (
                   <Button variant="outline" className="bg-background/60" disabled={busy === "portal"} onClick={portal}>
                     {busy === "portal" ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Manage billing
@@ -121,10 +127,10 @@ export default function FreelancerBillingPage() {
             <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />Couldn&apos;t load plan details. Your plan and credits shown here are still current.</p>
           )}
 
-          <Tabs defaultValue="usage">
+          <Tabs value={section} onValueChange={setSection}>
             <TabsList>
-              <TabsTrigger value="usage">Usage</TabsTrigger>
               <TabsTrigger value="plans">Plans</TabsTrigger>
+              <TabsTrigger value="usage">Usage</TabsTrigger>
               <TabsTrigger value="history">Billing history</TabsTrigger>
             </TabsList>
             <TabsContent value="usage">

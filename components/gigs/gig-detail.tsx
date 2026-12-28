@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import {
   ArrowLeft, BadgeCheck, Bookmark, BookmarkCheck, Clock, Crown, ExternalLink, EyeOff, Gavel, Users, Zap,
 } from "lucide-react";

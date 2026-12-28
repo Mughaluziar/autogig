@@ -220,3 +220,31 @@
   }
 }
 
+
+/* Workspace summaries share a responsive grid with the account and finance screens. */
+.workspace-hero {
+  @apply min-w-0 rounded-3xl border bg-card p-5 shadow-sm md:p-7;
+  background-image: radial-gradient(ellipse at 0 0,hsl(var(--primary)/.12),transparent 70%);
+  overflow-wrap:anywhere;
+}
+.workspace-hero h1 { @apply text-2xl font-bold tracking-tight sm:text-3xl; }
+.eyebrow { @apply mb-2 text-xs font-bold uppercase tracking-widest text-primary; }
+.metric-row { @apply mt-5 grid gap-4 border-t pt-4 text-xs font-medium text-muted-foreground; grid-template-columns:repeat(auto-fit,minmax(min(100%,5.75rem),1fr)); }
+.metric-row strong { @apply mt-1 block text-xl font-semibold tabular-nums text-foreground; }
+.workspace-hero .metric-row:not(:last-child) { @apply mb-5; }
+main, .panel, [role=dialog] { min-width:0; overflow-wrap:anywhere; }
+:where(main, [role=dialog]) :where(input, textarea, select) { max-width:100%; min-width:0; }
+@media(max-width:1023px){
+  .assistant-anchor:not([data-open=true]), .assistant-anchor > :not([role=dialog]) { display:none; }
+  .assistant-anchor[data-open=true] { z-index:55; }
+  .assistant-anchor > [role=dialog] { bottom:0; }
+  .fixed.inset-x-0.bottom-0.z-20 { padding-bottom:max(.75rem,env(safe-area-inset-bottom)); }
+  body:has(textarea:focus, input:focus) .fixed.inset-x-0.bottom-0.z-20 {display:none}
+  main :is(input:not([type=checkbox],[type=radio]),textarea,select),[role=dialog] :is(select,input,textarea) {font-size:16px}
+  main :is(button,a[role=tab]):not([role=switch]), [role=dialog] button {min-height:44px;white-space:normal}
+  main [role=tablist] {display:flex;flex-wrap:wrap;height:auto;max-width:100%}
+  main [role=tab] {flex:1 0 auto;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important }
+}

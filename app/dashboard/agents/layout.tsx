@@ -14,7 +14,7 @@ export default function AgentsLayout({ children }: { children: React.ReactNode }
       <FleetNav />
       {children}
       {/* The control center shows Copilot inline on desktop. */}
-      <CopilotLauncher hideOnDesktop={pathname === "/dashboard/agents"} userName={user?.name} />
+      <CopilotLauncher hideOnDesktop={pathname.endsWith("/agents")} userName={user?.name} />
     </>
   );
 }

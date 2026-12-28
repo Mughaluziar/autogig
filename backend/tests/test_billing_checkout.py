@@ -340,3 +340,15 @@ def test_stripe_subscription_helper_builds_the_request(client, monkeypatch):
     assert d["line_items[0][price_data][recurring][interval]"] == "month"
     assert d["subscription_data[trial_period_days]"] == "3"
     assert d["subscription_data[metadata][plan]"] == "plus" and d["customer_email"] == "a@b.co"
+
+
+def test_qr_confirmation_requires_account_and_fulfillment(client, user, stripe):
+    checkout = client.post("/api/billing/checkout", json={"plan": "pro"}, headers=user["headers"]).json()
+    assert checkout["sessionId"] == "cs_sub_1"
+    assert checkout["expiresAt"] > 0
+    path = "/api/billing/checkout-status?session_id=cs_sub_1"
+    assert client.get(path, headers=user["headers"]).json() == {"fulfilled": False}
+    assert post_event(client, plan_completed(user["id"])).json()["plan"] == "pro"
+    assert client.get(path, headers=user["headers"]).json() == {"fulfilled": True}
+    other = signup(client, email="other@example.com", role="freelancer", name="Other User")
+    assert client.get(path, headers=bearer(other["token"])).json() == {"fulfilled": False}

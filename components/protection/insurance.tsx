@@ -18,6 +18,7 @@ import { ProductCatalog, QuoteCard, limitLabel } from "./insurance-catalog";
 
 export function InsuranceSection() {
   const { version } = useCenter();
+  const [category, setCategory] = React.useState("");
   const products = useProtectionGet<ProductsResponse>(`${BASE}/insurance/products`, version);
   const records = useProtectionGet<InsuranceRecords>(`${BASE}/insurance/records`, version);
   return (
@@ -38,7 +39,13 @@ export function InsuranceSection() {
       </Loadable>
       {products.data && (
         <Panel title="Compare plans" description="From licensed partners. AutoGig is not an insurer: the insurer quotes, issues the policy and decides claims.">
-          <ProductCatalog data={products.data} idPrefix="ins" />
+          <label className="mb-4 grid gap-2 text-sm font-medium">Filter coverage
+            <Select value={category} onChange={event=>setCategory(event.target.value)}>
+              <option value="">All categories</option>
+              {products.data.categories.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
+            </Select>
+          </label>
+          <ProductCatalog key={category} data={products.data} only={category?[category]:undefined} idPrefix="ins" />
         </Panel>
       )}
       {records.data && <ClaimsPanel records={records.data} />}

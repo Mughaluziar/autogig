@@ -97,7 +97,7 @@ export function MessagesPopup({ role }: { role: string }) {
       )}
       <button type="button" data-testid="messages-popup-button" onClick={() => { setOpen((v) => !v); setActive(null); }}
         aria-expanded={open} aria-label={unread ? `Messages, ${unread} unread` : "Messages"}
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex size-12 items-center justify-center rounded-full border bg-card text-primary shadow-lg hover:border-primary/50 lg:left-[84px]">
+        className="assistant-anchor fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex size-12 items-center justify-center rounded-full border bg-card text-primary shadow-lg hover:border-primary/50 lg:left-[84px]">
         <MessagesSquare className="size-5" />
         {unread > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{unread}</span>}
       </button>

@@ -197,8 +197,8 @@ async def bid_prepare(body: BidPrepareBody, user: dict = Depends(current_user)):
 
 class BidPlaceBody(BaseModel):
     projectId: str
-    amount: float
-    periodDays: int = 7
+    amount: float = Field(gt=0, le=10_000_000)
+    periodDays: int = Field(default=7, ge=1, le=365)
     proposal: str
     approved: bool = False   # must be explicitly true — human-in-the-loop gate
     matchScore: int = 0
@@ -246,11 +246,17 @@ async def update_bid_status(bid_id: str, body: BidStatusBody, user: dict = Depen
     return bid
 
 
+@router.get("/freelancer/bid/capability")
+def bid_capability(user: dict = Depends(current_user)):
+    route, note = bids.freelancer_route(user)
+    return {"allowed": bool(route and route["live"]), "note": note}
+
+
 @router.post("/freelancer/bid/place")
 async def bid_place(body: BidPlaceBody, user: dict = Depends(current_user)):
     if not body.approved:
         raise HTTPException(422, "Bid not approved — human approval required before placing.")
-    if not body.proposal or len(body.proposal) < 30:
+    if not body.proposal or len(body.proposal.strip()) < 30:
         raise HTTPException(422, "Proposal too short.")
     bid = await bids.get(user["id"], body.bidId) if body.bidId else None
     if bid:
@@ -268,8 +274,15 @@ async def bid_place(body: BidPlaceBody, user: dict = Depends(current_user)):
     if token and project is None:
         raise HTTPException(422, "This isn't a Freelancer.com project.")
     if bid:
-        await bids.claim_send(user, bid["id"], "freelancer_api")
+        claimed = await bids.claim_send(user, bid["id"], "freelancer_api")
+        if (claimed.get("proposal") not in (None, "", body.proposal)
+                or claimed.get("bid_amount") not in (None, body.amount)
+                or claimed.get("delivery_days") not in (None, body.periodDays)
+                or claimed.get("milestones") or claimed.get("rate_type") == "hourly"):
+            await bids.release_send(user["id"], bid["id"])
+            raise HTTPException(409, "Check your saved fixed-price proposal and delivery before sending.")
     sent = None
+    uncertain = False
     try:
         today = await bids.reserve_daily_slot(user["id"])
         if not token:
@@ -285,6 +298,7 @@ async def bid_place(body: BidPlaceBody, user: dict = Depends(current_user)):
         if await repo.spend_credit(user["id"], "bid") is None:
             await bids.release_daily_slot(user["id"], today)
             raise HTTPException(402, "No bid credits left — top up to place this bid.")
+        uncertain = True
         try:
             async with httpx.AsyncClient(timeout=15) as client:
                 r = await client.post(
@@ -300,13 +314,16 @@ async def bid_place(body: BidPlaceBody, user: dict = Depends(current_user)):
                 )
                 data = r.json()
         except Exception as exc:
-            await repo.refund_credit(user["id"], "bid")
-            await bids.release_daily_slot(user["id"], today)
-            log.warning("Freelancer.com bid place failed: %s", exc)
-            await repo.log_activity(user["id"], "Freelancer Connector", f"Bid on {body.projectId} failed — nothing was placed", "error")
-            raise HTTPException(502, f"Freelancer API error: {exc}")
-        ok = r.status_code < 300 and data.get("status") != "error"
+            log.warning("Freelancer bid outcome unavailable: %s", type(exc).__name__)
+            raise HTTPException(502, "Provider confirmation pending. Check your Freelancer.com bids before taking any action.")
+        external = data.get("result") if isinstance(data, dict) else None
+        external = external.get("id") if isinstance(external, dict) else None
+        ok = r.is_success and data.get("status") == "success" and bool(external) if isinstance(data, dict) else False
         if not ok:
+            if (r.status_code >= 500 or r.status_code == 408 or not isinstance(data, dict)
+                    or data.get("status") != "error"):
+                raise HTTPException(502, "No confirmation received. Check your Freelancer.com bids before taking any action.")
+            uncertain = False
             await repo.refund_credit(user["id"], "bid")
             await bids.release_daily_slot(user["id"], today)
         await repo.log_activity(user["id"], "Freelancer Connector",
@@ -319,10 +336,9 @@ async def bid_place(body: BidPlaceBody, user: dict = Depends(current_user)):
                 await repo.update("proposals", user["id"], body.proposalId,
                                   {"status": "submitted", "amount": body.amount})
             if bid:
-                external = ((data.get("result") or {}).get("id") if isinstance(data, dict) else None)
                 sent = await bids.mark_sent(user["id"], bid["id"], "freelancer_api",
                                             external_id=str(external) if external is not None else None)
         return {"ok": ok, "live": True, "response": data, "bid": bids.bid_out(sent, user) if sent else None}
     finally:
-        if bid and sent is None:
+        if bid and sent is None and not uncertain:
             await bids.release_send(user["id"], bid["id"])
