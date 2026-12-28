@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { apiCall, apiFetch, apiGet } from "@/lib/api";
+import { loadWorkspace } from "@/lib/workspace-loader";
 import { DEMO_MODE, useAuth } from "@/lib/auth";
 import {
   DemoState, CycleResult, Row, ConnectResult, GigDraftInput, GigDraftResult, Monetization,
@@ -86,6 +87,13 @@ type DemoStoreValue = {
    * overwritten) and nothing is silently discarded: the shell asks the user to reload.
    */
   conflict: boolean;
+  /**
+   * True when the workspace could not be loaded even after retrying for about a minute. The store then holds nothing
+   * of the user's (never an empty workspace that could be saved over the real one) and saves nothing until a load
+   * succeeds; the shell shows an error with a Retry button that calls `retryLoad`.
+   */
+  loadFailed: boolean;
+  retryLoad: () => void;
   updateLedger: (fn: (ledger: Row | undefined) => Row) => void;
   updateCalendarEvents: (fn: (events: Row[]) => Row[]) => void;
   /** Replace one feature-owned slice of the workspace (see useWorkspaceSlice). */
@@ -169,6 +177,9 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const role = user?.role ?? null;
   const [state, setState] = React.useState<DemoState>(() => initialState());
   const [hydrated, setHydrated] = React.useState(false);
+  const [loadFailed, setLoadFailed] = React.useState(false);
+  const [loadRound, setLoadRound] = React.useState(0);   // bumped by Retry to start a fresh load
+  const retryLoad = React.useCallback(() => setLoadRound((n) => n + 1), []);
   const [conflict, setConflict] = React.useState(false);
   const conflictRef = React.useRef(false);
 
@@ -218,20 +229,32 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       setHydrated(true);
       return;
     }
-    void Promise.all([
-      apiGet<Workspace>("/api/state"),
-      apiGet<Monetization>("/api/user-monetization"),
-    ]).then(([ws, mon]) => {
-      if (cancelled || !ws) return;
-      version.current = ws.version;
-      setState(mergeSaved({ ...ws.state, ...(mon ? { monetization: mon, billingHistory: mon.purchases } : {}) }));
-      loadedFor.current = userId;
-      setHydrated(true);
+    setLoadFailed(false);
+    // Waits out a cold start (retries for about 70 s), then reports "failed". A failed load is never an empty
+    // workspace: `loadedFor` stays unset, so nothing is saved until a load has succeeded. Sign-out, another user or
+    // a role switch cancels this effect, which stops the retries and drops any late answer.
+    void loadWorkspace<Workspace, Monetization>({
+      fetchState: () => apiFetch("/api/state"),
+      fetchMonetization: () => apiFetch("/api/user-monetization"),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      isCancelled: () => cancelled,
+    }).then((result) => {
+      if (cancelled) return;
+      if (result.status === "ok") {
+        const { workspace: ws, monetization: mon } = result;
+        version.current = ws.version;
+        setState(mergeSaved({ ...ws.state, ...(mon ? { monetization: mon, billingHistory: mon.purchases } : {}) }));
+        loadedFor.current = userId;
+        setHydrated(true);
+      } else if (result.status === "failed") {
+        setLoadFailed(true);
+      }
+      // "unauthorized": the api client has already told AuthProvider, which signs the user out.
     });
     return () => {
       cancelled = true;
     };
-  }, [userId, role, mergeSaved]);
+  }, [userId, role, loadRound, mergeSaved]);
 
   // Saves are debounced so rapid clicks batch into one write, and chained so
   // each one sends the version returned by the previous save.
@@ -487,7 +510,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     radarPatchApp: radarPatchAppCb, radarRemoveApp: radarRemoveAppCb,
     radarToggleSaved: radarToggleSavedCb, radarDismiss: radarDismissCb,
     radarSetGoal: radarSetGoalCb,
-    hydrated, conflict, updateLedger, updateCalendarEvents, updateSlice, clearMigrated,
+    hydrated, conflict, loadFailed, retryLoad, updateLedger, updateCalendarEvents, updateSlice, clearMigrated,
     reset,
   };
   return <DemoStoreContext.Provider value={value}>{children}</DemoStoreContext.Provider>;
