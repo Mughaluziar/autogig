@@ -6,7 +6,6 @@ const columns = [
     links: [
       { href: "/#workforce", label: "AI workforce" },
       { href: "/#radar", label: "Job Radar and Gig Radar" },
-      { href: "/#how-it-works", label: "How it works" },
       { href: "/services", label: "Toolkit" },
       { href: "/pricing", label: "Pricing" },
     ],
