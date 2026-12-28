@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/workspace-link";
 import {
   AlertTriangle, CheckCircle2, Info, ListChecks, Loader2, MessagesSquare, PenLine, Radar, ShieldCheck, XCircle,
 } from "lucide-react";

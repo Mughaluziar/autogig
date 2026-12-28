@@ -223,6 +223,7 @@ async def create_subscription_session(
     enabled on the account. Returns {"id", "url"}."""
     form = {
         "mode": "subscription",
+        "expires_at": str(int(time.time()) + SESSION_TTL_SECONDS),
         "line_items[0][quantity]": "1",
         "line_items[0][price_data][currency]": "usd",
         "line_items[0][price_data][unit_amount]": str(amount_cents),

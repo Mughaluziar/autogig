@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/workspace-link";
 import { usePathname } from "next/navigation";
 import { cn, initials } from "@/lib/utils";
 import { hueOf } from "./radar-data";
@@ -68,16 +68,16 @@ export function SubNav({ items, className }: {
   items: { href: string; label: string; icon: React.ElementType; count?: number; exact?: boolean }[];
   className?: string;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname().replace("/freelancer/gig-radar", "/dashboard/gigs").replace("/freelancer/job-radar", "/dashboard/job-radar");
   return (
-    <nav className={cn("-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0", className)} aria-label="Section">
-      <div className="flex w-max min-w-full gap-1 border-b">
+    <nav className={cn("max-w-full", className)} aria-label="Section">
+      <div className="flex flex-wrap gap-1 border-b">
         {items.map((it) => {
           const active = it.exact ? pathname === it.href : pathname === it.href || pathname.startsWith(`${it.href}/`);
           return (
             <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-1.5 whitespace-nowrap px-3 pb-2.5 pt-1 text-sm font-medium transition-colors",
+                "relative flex items-center gap-1.5 min-h-11 whitespace-nowrap px-2 text-xs sm:px-3 sm:text-sm font-medium transition-colors",
                 active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               )}>
               <it.icon className="size-4" />
@@ -112,9 +112,14 @@ export function GoalRing({ value, goal, size = 28 }: { value: number; goal: numb
 /** Long single-line feed text, broken into readable paragraphs at bullets/sentences. */
 export function Prose({ text, className }: { text: string; className?: string }) {
   const parts = React.useMemo(() => {
-    const bulleted = text.split(/\s(?=[•●▪◦]\s)|\s(?=-\s[A-Z])/g);
+    // Repair only valid UTF-8 byte sequences accidentally decoded as Latin-1.
+    const clean = text.replace(/[\xc2-\xf4][\x80-\xbf]{1,3}/g, bytes => {
+      try { return new TextDecoder("utf-8", {fatal:true}).decode(Uint8Array.from(bytes, c => c.charCodeAt(0))); }
+      catch { return bytes; }
+    });
+    const bulleted = clean.split(/\s(?=[•●▪◦]\s)|\s(?=-\s[A-Z])/g);
     if (bulleted.length > 2) return bulleted.map((p) => p.replace(/^[•●▪◦-]\s*/, "• "));
-    const sentences = text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) ?? [text];
+    const sentences = clean.split(/(?<=[.!?])(?=\s)/);
     const out: string[] = [];
     let cur = "";
     for (const s of sentences) {
@@ -125,7 +130,7 @@ export function Prose({ text, className }: { text: string; className?: string })
     return out;
   }, [text]);
   return (
-    <div className={cn("space-y-3 text-sm leading-relaxed text-muted-foreground", className)}>
+    <div className={cn("min-w-0 space-y-3 [overflow-wrap:anywhere] text-sm leading-relaxed text-muted-foreground", className)}>
       {parts.map((p, i) => <p key={i} className="break-words">{p}</p>)}
     </div>
   );

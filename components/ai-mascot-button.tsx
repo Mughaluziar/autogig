@@ -414,14 +414,25 @@ export function AiMascotButton() {
     }
   };
 
-  if (!mounted || HIDDEN_ON.test(pathname)) return null;
+  React.useEffect(() => {
+    setPanelOpen(false);
+    const open = () => {
+      setOffset({ x: 0, y: 0 });
+      setMinimized(false);
+      setPanelOpen(true);
+    };
+    window.addEventListener("autogig:help", open);
+    return () => window.removeEventListener("autogig:help", open);
+  }, [pathname]);
+
+  if (!mounted || HIDDEN_ON.test(pathname) || /\/(agents|checkout)(\/|$)/.test(pathname)) return null;
 
   const alignLeft = typeof window !== "undefined" && Math.abs(offset.x) > window.innerWidth / 2;
 
   if (minimized) {
     return (
       <div
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
+        className="assistant-anchor fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
         style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
       >
         <button
@@ -454,7 +465,8 @@ export function AiMascotButton() {
 
   return (
     <div
-      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 select-none sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
+      data-open={panelOpen}
+      className="assistant-anchor fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 select-none sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))]"
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
     >
       {/* Interactive AI Chat + Onboarding Panel */}

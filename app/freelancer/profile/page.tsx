@@ -33,7 +33,11 @@ export default function FreelancerProfilePage() {
     setExperience(q.experience ?? ""); setAvailability(q.availability ?? ""); setBio(q.bio ?? "");
   }, [user?.profile]);
 
+  const dirty = country!==(p.country??"") || rate!==(p.hourlyRate ? String(p.hourlyRate):"") || skills!==(p.skills??[]).join(", ") || experience!==(p.experience??"") || availability!==(p.availability??"") || bio!==(p.bio??"");
   async function save() {
+    if (rate && (!Number.isFinite(Number(rate)) || Number(rate)<0 || Number(rate)>10000)) {
+      setMsg({ok:false,text:"Enter an hourly rate between 0 and 10,000 USD."}); return;
+    }
     if (!user) return;
     setSaving(true); setMsg(null);
     const profile = {
@@ -78,7 +82,8 @@ export default function FreelancerProfilePage() {
             <div className="space-y-1.5"><Label htmlFor="pf-skills">Skills (comma separated)</Label><Input id="pf-skills" value={skills} onChange={(e) => setSkills(e.target.value)} />
               <div className="flex flex-wrap gap-1.5 pt-1">{skills.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 30).map((s) => <Badge key={s} variant="secondary">{s}</Badge>)}</div></div>
             <div className="space-y-1.5"><Label htmlFor="pf-bio">Short bio</Label><Textarea id="pf-bio" rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} /></div>
-            <Button onClick={save} disabled={saving || demoMode} data-testid="profile-save">Save profile</Button>
+            <p role="status" className="text-xs text-muted-foreground">{demoMode?"Editing is unavailable in demo mode.":dirty?"Unsaved changes":""}</p>
+            <Button onClick={save} disabled={saving || demoMode || !dirty} data-testid="profile-save">{saving?"Saving…":"Save profile"}</Button>
             {msg && <p className={msg.ok ? "text-muted-foreground" : "text-destructive"} role="status" data-testid="profile-message">{msg.text}</p>}
           </CardContent>
         </Card>

@@ -129,7 +129,7 @@ export function DashboardShell({
 
   const SidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2 border-b px-5">
+      <div className="flex h-16 shrink-0 items-center gap-2 border-b px-5">
         <Link href="/" className="flex items-center gap-2 font-bold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white">
             <Bot className="size-4" />
@@ -137,7 +137,7 @@ export function DashboardShell({
           AutoGig
         </Link>
       </div>
-      <nav className="flex-1 space-y-5 overflow-y-auto p-4">
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
         {navWithBadges.map((section: any) => (
           <NavGroup
             key={section.title}
@@ -202,7 +202,7 @@ export function DashboardShell({
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="animate-fade-in absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="animate-drawer-in absolute left-0 top-0 h-full w-64 bg-card shadow-xl">
+          <aside className="animate-drawer-in absolute left-0 top-0 h-dvh w-[min(86vw,20rem)] pt-[env(safe-area-inset-top)] bg-card shadow-xl">
             <button aria-label="Close navigation" className="absolute right-3 top-4 z-10 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setOpen(false)}>
               <X className="size-5" />
             </button>
@@ -273,6 +273,10 @@ export function DashboardShell({
               </Link>
             )}
 
+            {!pathname.includes("/agents") && (
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open AutoBot help"
+                onClick={() => window.dispatchEvent(new Event("autogig:help"))}><Bot className="size-5" /></Button>
+            )}
             <ThemeToggle />
 
             {/* Notifications */}

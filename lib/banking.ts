@@ -148,11 +148,11 @@ export function validRouting(routing: string): boolean {
 
 export const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-export function statementCsv(s: Statement): string {
+export function statementCsv(s: Statement, includeClosing=true): string {
   const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
   const lines = [["Date", "Description", "USD", "USDC"].join(",")];
   for (const r of s.rows) lines.push([r.at, esc(r.memo), (r.usdCents / 100).toFixed(2), (r.usdcCents / 100).toFixed(2)].join(","));
-  lines.push(["", "Closing balance", (s.closingCents.usd / 100).toFixed(2), (s.closingCents.usdc / 100).toFixed(2)].join(","));
+  if (includeClosing) lines.push(["", "Closing balance", (s.closingCents.usd / 100).toFixed(2), (s.closingCents.usdc / 100).toFixed(2)].join(","));
   return lines.join("\n");
 }
 

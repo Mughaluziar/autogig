@@ -506,14 +506,15 @@ export function useListing(id: string) {
   const { user } = useAuth();
   const demo = useDemoStore();
   const apps = (demo?.state.radar?.applications ?? []) as Application[];
-  const cached = detailCache.get(id);
+  const cacheKey = JSON.stringify([user?.id, id]);
+  const cached = detailCache.get(cacheKey);
   const [state, setState] = React.useState<{ listing: Listing | null; similar: Listing[]; loading: boolean; partial: boolean }>(
     () => cached ? { ...cached, loading: false, partial: false } : { listing: null, similar: [], loading: true, partial: false }
   );
 
   React.useEffect(() => {
     let alive = true;
-    const hit = detailCache.get(id);
+    const hit = detailCache.get(cacheKey);
     if (hit) {
       setState({ ...hit, loading: false, partial: false });
       return;
@@ -530,14 +531,14 @@ export function useListing(id: string) {
       if (!alive) return;
       if (res?.job) {
         const entry = { listing: res.job, similar: res.similar?.length ? res.similar : local ? similarFrom(res.job, local.pool) : [] };
-        detailCache.set(id, entry);
+        detailCache.set(cacheKey, entry);
         setState({ ...entry, loading: false, partial: false });
       } else {
         setState((s) => ({ ...s, loading: false }));
       }
     });
     return () => { alive = false; };
-  }, [id, user?.id]);
+  }, [id, user?.id, cacheKey]);
 
   // Last resort: the copy kept on the pipeline row.
   const app = apps.find((a) => a.jobId === id);
@@ -564,7 +565,7 @@ export function useProposal(listing: Listing | null, skills: string) {
     if (!listing || !hydrated || loadedFor.current === listing.id) return;
     loadedFor.current = listing.id;
     const fromApp = tracked(listing.id)?.proposal ?? "";
-    if (fromApp) setText(fromApp);
+    if (fromApp) setText(current => current || fromApp);
     if (!API_URL) return;
     apiGet<ProposalRecord[]>("/api/radar/proposals").then((items) => {
       const draft = items?.find((p) => p.jobId === listing.id && p.status === "draft");
@@ -599,10 +600,21 @@ export function useProposal(listing: Listing | null, skills: string) {
     if (!listing || !text.trim()) return;
     setSaving(true);
     const app = tracked(listing.id);
-    track(listing, app && app.stage !== "Saved" ? app.stage : "Drafted", text);
+    const stage = app && app.stage !== "Saved" ? app.stage : "Drafted";
+    if (API_URL) {
+      const result = await apiCall("/api/bids", {
+        listingId: listing.id, listing: {...listing, kind:kindOf(listing), description:(listing.description || "").slice(0,4000)},
+        stage, proposal:text,
+      });
+      if (!result || result.status >= 400) {
+        setSaving(false);
+        toast({title:"Draft not saved",description:detailOf(result?.data,"Your edits are still here. Please retry.")});
+        return;
+      }
+    } else track(listing, stage, text);
     if (API_URL && proposalId) {
       const res = await apiCall(`/api/radar/proposals/${encodeURIComponent(proposalId)}`, { body: text }, "PUT");
-      if (!res || res.status >= 400) toast({ title: "Saved here, not on the server", description: detailOf(res?.data, "Check your connection.") });
+      if (!res || res.status >= 400) toast({ title: "Bid saved, but proposal history could not sync", description: detailOf(res?.data, "Check your connection.") });
       else toast({ title: "Draft saved", variant: "success" });
     } else {
       toast({ title: "Draft saved", variant: "success" });
@@ -627,7 +639,7 @@ const simSteps = (approved: boolean) => AUTO_STEPS.map((s, i) =>
  */
 export function useAutoApply(listing: Listing | null, payload: () => { instructions: string; fields: Record<string, unknown> }) {
   const { toast } = useToast();
-  const { demoMode } = useAuth();
+  const { demoMode, user } = useAuth();
   const { track } = usePipeline();
   const [job, setJob] = React.useState<ApplyJob | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -635,14 +647,14 @@ export function useAutoApply(listing: Listing | null, payload: () => { instructi
 
   // Restore a job already prepared for this listing.
   React.useEffect(() => {
-    if (!listing || !API_URL || isUpwork(listing)) return;
+    if (!listing || !API_URL || isUpwork(listing) || user?.role !== "admin") return;
     let alive = true;
     apiGet<(ApplyJob & { url?: string; kind?: string; createdAt?: string })[]>("/api/automation/jobs").then((jobs) => {
       const mine = jobs?.find((j) => j.kind === "auto_apply" && j.url === listing.url && j.status !== "cancelled");
       if (alive && mine) setJob(mine);
     });
     return () => { alive = false; };
-  }, [listing]);
+  }, [listing, user?.role]);
 
   const offline = () => toast({ title: "Can't reach the server", description: "Nothing was changed — try again." });
 

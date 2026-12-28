@@ -14,6 +14,9 @@ TEST_DB = "autopilot_test"
 
 os.environ.update({
     "ENVIRONMENT": "test",
+    # TestClient connects directly. Edge-specific tests supply their own settings.
+    "REQUIRE_EDGE_PROOF": "false",
+    "EDGE_SHARED_SECRET": "",
     "SECRET_KEY": "test-secret-key-that-is-at-least-32-characters",
     "OWNER_EMAILS": "owner@example.com",
     "MONGODB_URI": TEST_MONGODB_URI,
@@ -33,6 +36,7 @@ os.environ.update({
     "STRIPE_WEBHOOK_SECRET": "",
     "STRIPE_CONNECT_WEBHOOK_SECRET": "",
     "PAYMENTS_CRYPTO_ENABLED": "false",
+    "POOL_BID_CREDITS": "true",
     # Most tests sign up and use the session straight away; the email
     # verification tests switch it on.
     "EMAIL_VERIFICATION": "false",

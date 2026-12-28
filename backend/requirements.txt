@@ -17,3 +17,5 @@ arq==0.28.0
 sentry-sdk[fastapi]==2.75.0
 eth-account==0.14.0
 cryptography==50.0.2
+# ZoneInfo fallback for Windows and minimal containers.
+tzdata==2025.3

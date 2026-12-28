@@ -1,6 +1,6 @@
 "use client";
-import { BankingOverviewView } from "@/components/banking/overview";
+import { BankingHub } from "@/components/banking/hub";
 
 export default function BankingPage() {
-  return <BankingOverviewView base="/investor/banking" marketBase="/investor/marketplace" full={false} />;
+  return <BankingHub base="/investor/banking" marketBase="/investor/marketplace" full={false} />;
 }

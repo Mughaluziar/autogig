@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/workspace-link";
+import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
+
 import {
   AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, ClipboardCopy, Crown, ExternalLink, Gavel, Plus, Send, Trash2, Zap,
 } from "lucide-react";
@@ -11,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { PaywallDialog } from "@/components/dashboard/paywall";
+import { API_URL, apiCall, apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { gigBudget, hostOf, money } from "@/components/radar/radar-data";
 import { useRadarLinks } from "@/components/radar/radar-links";
@@ -44,6 +46,17 @@ export function GigApply({ id }: { id: string }) {
   const [delivery, setDelivery] = React.useState(7);
   const [opened, setOpened] = React.useState(false);
   const app = listing ? pipe.tracked(listing.id) : undefined;
+  const [capability, setCapability] = React.useState<{allowed:boolean;note:string} | null>(null);
+  const [sending, setSending] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const submitting = React.useRef(false);
+  const official = !!listing && /^flx-\d+$/.test(listing.id) && !isUpwork(listing) && /^https:\/\/(?:[\w-]+\.)*freelancer\.com\//i.test(listing.url);
+  React.useEffect(() => {
+    if (!API_URL || !official) return;
+    let alive = true;
+    apiGet<{allowed:boolean;note:string}>("/api/freelancer/bid/capability").then(data => { if (alive) setCapability(data); });
+    return () => { alive = false; };
+  }, [official]);
   const msRows = () => (useMilestones ? milestones.map((m) => ({ title: m.title.trim(), amount: Number(m.amount) || 0 })) : []);
 
   // Start from the saved bid, else from the client's budget.
@@ -83,6 +96,44 @@ export function GigApply({ id }: { id: string }) {
   const host = hostOf(listing.url) || listing.source;
   const sent = app && !["Saved", "Drafted"].includes(app.stage);
 
+  const blocked = sending || pending || app?.sending || sent;
+  const direct = official && capability?.allowed && rateType === "fixed" && !useMilestones;
+  const saveRemote = async (stage:"Applied"|"Drafted") => {
+    const res = await apiCall<{id:string;submission?:{automatic?:{via:string;live:boolean}}}>("/api/bids", {
+      listingId: listing.id, listing: {...listing, kind:"gig", description:(listing.description || "").slice(0,4000)},
+      stage, proposal: proposal.text, bidAmount:bid, rateType, deliveryDays:delivery, milestones:msRows()
+    });
+    if (res && res.status < 300 && res.data.id) return res.data;
+    toast({title:"Bid not saved",description:"Check your connection and bid details. Your text is still here."});
+    return null;
+  };
+  const sendBid = async () => {
+    if (!direct || blocked || submitting.current || bid <= 0 || proposal.text.trim().length < 30) return;
+    if (!window.confirm("Send this proposal to Freelancer.com for " + money(bid,cur) + " with delivery in " + delivery + " days? This uses a bid credit unless your plan includes unlimited bids.\n\n" + proposal.text)) return;
+    submitting.current = true;
+    setSending(true);
+    try {
+      const draft = await saveRemote("Drafted");
+      if (!draft) return;
+      const offer = draft.submission?.automatic;
+      if (offer?.via !== "freelancer_api" || !offer.live) return toast({title:"Direct submission unavailable",description:"Check your account authorization."});
+      const response = await apiCall<{ok?:boolean;live?:boolean;bid?:{externalBidId?:string};detail?:string}>("/api/freelancer/bid/place", {
+        bidId: draft.id, projectId: listing.id, proposal: proposal.text, amount: bid, periodDays: delivery, approved:true
+      });
+      if (response?.status === 200 && response.data.ok && response.data.live && response.data.bid?.externalBidId) {
+        setPending(true);
+        toast({title:"Freelancer.com confirmed your bid", variant:"success"});
+        router.push(BASE.gig+"/bids");
+      } else if (!response || response.status >= 500 || response.status===409 || response.data.ok) {
+        setPending(true);
+      } else if (response.status === 402) setPaywall(true);
+      else toast({title:"Bid not sent",description:typeof response.data.detail==="string"?response.data.detail:"Review your proposal and connection."});
+    } finally {
+      submitting.current = false;
+      setSending(false);
+    }
+  };
+
   const budgetNote = (() => {
     if (!bid || !listing.budget) return null;
     if (listing.rateType && listing.rateType !== rateType) return { tone: "warn", text: `The client posted this as ${listing.rateType === "hourly" ? "an hourly" : "a fixed-price"} job.` };
@@ -118,17 +169,24 @@ export function GigApply({ id }: { id: string }) {
 
   const copyAndOpen = async () => {
     saveBid("Drafted");
-    const ok = await copyText(summary());
+    const copied = copyText(summary());
     window.open(listing.url, "_blank", "noopener");
+    const ok = await copied;
     setOpened(true);
     toast(ok ? { title: "Proposal copied", description: `Paste it into the bid form on ${host}.` }
       : { title: `Opened ${host}`, description: "Your browser blocked the clipboard — copy the proposal text yourself." });
   };
 
-  const markSent = () => {
+  const markSent = async () => {
+    if (blocked || submitting.current) return;
     if (!bid) return toast({ title: "Add your price first" });
     if (!msOk) return toast({ title: "Milestones don't add up", description: `They total ${money(msTotal, cur)}; your bid is ${money(bid, cur)}.` });
-    saveBid("Applied");
+    if (API_URL) {
+      submitting.current = true;
+      setSending(true);
+      try { if (!await saveRemote("Applied")) return; }
+      finally { submitting.current=false; setSending(false); }
+    } else saveBid("Applied");
     toast({ title: "Bid tracked", description: "It's on your board under Bid sent.", variant: "success" });
     router.push(`${BASE.gig}/bids`);
   };
@@ -161,13 +219,19 @@ export function GigApply({ id }: { id: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0 space-y-5">
-          {manualOnly && <ManualSubmitNotice url={listing.url} />}
+
           <section className="panel space-y-4 p-5">
-            <StepHeading n={1} title="Proposal" sub="Lead with the client's problem, show you've done it before, end with a question." />
+            <StepHeading n={1} title="Proposal" sub="Address the brief, give a relevant example and propose a first step." />
+            <aside className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+              <p className="eyebrow">Client brief</p>
+              <p className="font-semibold">{listing.company} · {listing.title}</p>
+              <p className="my-2 line-clamp-4 text-sm text-muted-foreground">{listing.description}</p>
+              <div className="flex flex-wrap gap-2">{listing.tags.slice(0,6).map(tag => <span className="rounded-md bg-card px-2 py-1 text-xs" key={tag}>{tag}</span>)}</div>
+            </aside>
             <Composer listing={listing} label="Proposal" text={proposal.text} setText={proposal.setText}
               generate={(tone) => void proposal.generate(tone)} generating={proposal.generating}
               save={() => { saveBid("Drafted"); void proposal.save(); }} saving={proposal.saving}
-              placeholder="Hi — I've built exactly this kind of …" />
+              placeholder="Hi, my first step for this project would be …" />
           </section>
 
           <section className="panel space-y-4 p-5">
@@ -261,10 +325,12 @@ export function GigApply({ id }: { id: string }) {
                 <Row k="Proposal" v={proposal.text.trim() ? `${proposal.text.trim().split(/\s+/).length} words` : "not written"} />
               </dl>
               <div className="space-y-2">
-                <Button variant="gradient" className="w-full" onClick={() => void copyAndOpen()} disabled={!proposal.text.trim() || !bid}>
+                {(pending || app?.sending) && <p role="status" className="text-sm">Provider confirmation pending. Check your bids on Freelancer.com before taking any further action.</p>}
+                {direct && !sent && <Button variant="gradient" className="w-full" onClick={sendBid} disabled={!!blocked || bid<=0 || proposal.text.trim().length<30 || delivery<1}><Send/> {sending ? "Checking…" : "Send"}</Button>}
+                <Button variant={direct?"outline":"gradient"} className="w-full" onClick={() => void copyAndOpen()} disabled={!!blocked || !proposal.text.trim() || !bid}>
                   <ClipboardCopy /> Copy &amp; open {host}
                 </Button>
-                <Button variant={opened ? "default" : "outline"} className="w-full" onClick={markSent}>
+                <Button variant={opened ? "default" : "outline"} className="w-full" disabled={!!blocked} onClick={markSent}>
                   <Send /> {manualOnly ? "I've submitted it on Upwork — track it" : "I\u2019ve sent it — track my bid"}
                 </Button>
               </div>
@@ -276,12 +342,12 @@ export function GigApply({ id }: { id: string }) {
               </button>
               <p className="text-[11px] text-muted-foreground">{manualOnly
                 ? "Sending it yourself is always free and uses no AutoGig credit. Upwork Connects are spent on Upwork."
-                : "You submit on the source yourself. Existing legacy tasks can still be reviewed below."}</p>
+                : direct ? "Review your fixed-price proposal before sending. Minimum 30 characters." : "Manual tracking uses no AutoGig credit."}</p>
             </section>
 
-            {manualOnly || !auto.job ? (
+            {manualOnly ? (
               <ManualSubmitNotice url={listing.url} />
-            ) : (
+            ) : direct || blocked ? null : !auto.job ? <p className="rounded-xl border p-4 text-sm">{official && capability?.allowed ? "Hourly and milestone bids require manual submission." : capability?.note || ("Direct sending is unavailable for "+listing.source+".")} Copy your proposal and submit it on {host}, then confirm here to track it.</p> : (
               <AutoApplyPanel job={auto.job} busy={auto.busy} onPrepare={prepareAuto} onApprove={() => void auto.approve()}
                 onCancel={() => void auto.cancel()} disabled={!proposal.text.trim()}
                 note="This is a legacy task. New scheduled work is managed in Agent Fleet." />
@@ -297,7 +363,7 @@ export function GigApply({ id }: { id: string }) {
             <p className="text-[11px] text-muted-foreground">Your bid</p>
             <p className="truncate font-bold">{bid ? `${money(bid, cur)}${rateType === "hourly" ? "/hr" : ""}` : "Set a price"}</p>
           </div>
-          <Button variant="gradient" onClick={() => (opened ? markSent() : void copyAndOpen())} disabled={!proposal.text.trim() || !bid}>
+          <Button variant="gradient" onClick={() => (opened ? markSent() : void copyAndOpen())} disabled={!!blocked || !proposal.text.trim() || !bid}>
             {opened ? <><Gavel /> Track bid</> : <><ExternalLink /> Copy &amp; open</>}
           </Button>
         </div>

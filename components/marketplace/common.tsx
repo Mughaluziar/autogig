@@ -80,6 +80,7 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 }
 
 /** Page frame: header + simulated note + section nav, or the no-backend state. */
+export const EmbeddedBanking = React.createContext(false);
 export function Frame({
   title, description, actions, links, kind, children,
 }: {
@@ -90,6 +91,10 @@ export function Frame({
   kind: "market" | "banking";
   children: React.ReactNode;
 }) {
+  const embedded = React.useContext(EmbeddedBanking);
+  if (embedded && kind === "banking") {
+    return <div className="min-w-0">{actions && <div className="mb-3">{actions}</div>}{children}</div>;
+  }
   return (
     <div className="min-w-0">
       <SectionHero

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/workspace-link";
 import { Bookmark, BookmarkCheck, BadgeCheck, Users, Gavel } from "lucide-react";
 import { cn, formatRelative } from "@/lib/utils";
 import { gigBudget } from "@/components/radar/radar-data";

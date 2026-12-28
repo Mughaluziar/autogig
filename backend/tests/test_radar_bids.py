@@ -415,3 +415,31 @@ def test_bids_are_exported_and_deleted_with_the_account(client, feed, people):
     assert run(client, datarights.plan_deletion, doc)["willDelete"]["radar_bids"] == 1
     run(client, datarights.execute_deletion, doc)
     assert run(client, bids.bids.count, {"user_id": doc["id"]}) == 0
+
+
+@pytest.mark.parametrize("outcome", ["timeout", "missing_id", "rejected"])
+def test_official_bid_requires_confirmation(client, feed, people, freelancer_api, monkeypatch, outcome):
+    owner = people["owner"]
+    scan(client, owner)
+    assert client.get("/api/freelancer/bid/capability", headers=owner).json()["allowed"]
+    bid = track(client, owner, "flx-555", stage="Drafted", proposal=PROPOSAL).json()
+
+    async def send(self, request, **kwargs):
+        freelancer_api.append(request)
+        if outcome == "timeout":
+            raise httpx.ReadTimeout("unknown")
+        if outcome == "rejected":
+            return httpx.Response(422, json={"status": "error"}, request=request)
+        return httpx.Response(200, json={"status": "success"}, request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    res = place(client, owner, "flx-555", bid["id"])
+    current = client.get("/api/bids/" + bid["id"], headers=owner).json()
+    assert current["stage"] == "Drafted"
+    if outcome == "rejected":
+        assert res.json()["ok"] is False and not current["sending"]
+        assert credits(client, owner) == 10
+    else:
+        assert res.status_code == 502 and current["sending"]
+        assert place(client, owner, "flx-555", bid["id"]).status_code == 409
+        assert len(freelancer_api) == 1 and credits(client, owner) == 9

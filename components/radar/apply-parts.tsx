@@ -29,6 +29,7 @@ export function Composer({ listing, label, text, setText, generate, generating, 
   listing: Listing; label: string; text: string; setText: (v: string) => void;
   generate: (tone: string) => void; generating: boolean; save: () => void; saving: boolean; placeholder: string;
 }) {
+  const [preview,setPreview] = React.useState(false);
   const [tone, setTone] = React.useState("professional");
   const { words, checks } = proposalChecks(text, listing);
   const passed = checks.filter((c) => c.ok).length;
@@ -41,15 +42,16 @@ export function Composer({ listing, label, text, setText, generate, generating, 
           <option value="concise and direct">Concise</option>
           <option value="confident and persuasive">Persuasive</option>
         </Select>
-        <Button size="sm" variant="gradient" onClick={() => generate(tone)} disabled={generating}>
+        <Button size="sm" variant="gradient" onClick={() => { if (!text.trim() || window.confirm("Replace your current draft?")) {setPreview(false); generate(tone);} }} disabled={generating}>
           {generating ? <Loader2 className="animate-spin" /> : <Sparkles />} {text ? "Rewrite with AI" : "Write with AI"}
         </Button>
         <Button size="sm" variant="ghost" className="ml-auto" onClick={save} disabled={saving || !text.trim()}>
           {saving ? <Loader2 className="animate-spin" /> : <Save />} Save draft
         </Button>
       </div>
-      <Textarea rows={11} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}
-        aria-label={label} className="text-sm leading-relaxed" />
+      <button type="button" className="text-sm font-medium text-primary" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? "Back to editor" : "Preview proposal"}</button>
+      {preview ? <div className="min-h-44 whitespace-pre-wrap rounded-xl border p-4 text-sm leading-relaxed">{text || "Your proposal will appear here."}</div> : <Textarea readOnly={generating} rows={11} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}
+        aria-label={label} className="text-sm leading-relaxed" />}
       <div className="rounded-xl bg-muted/40 p-3">
         <p className="mb-2 flex items-center justify-between text-xs font-semibold">
           Quality check <span className="font-normal tabular-nums text-muted-foreground">{words} words · {passed}/{checks.length}</span>

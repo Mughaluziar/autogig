@@ -19,6 +19,8 @@ export function AccountSettings({ base }: { base: string }) {
   const [secret, setSecret] = React.useState("");
   const [recovery, setRecovery] = React.useState<string[]>([]);
   const [error, setError] = React.useState("");
+  const [saved, setSaved] = React.useState<Preferences|null>(null);
+  const dirty = saved && (saved.currency !== preferences?.currency || saved.timeZone !== preferences.timeZone);
   const [busy, setBusy] = React.useState(false);
   const load = React.useCallback(async () => {
     const [s, t, m, p] = await Promise.all([
@@ -28,7 +30,7 @@ export function AccountSettings({ base }: { base: string }) {
       apiGet<Preferences>("/api/me/preferences"),
     ]);
     if (!s || !t || !m || !p) { setError("Account settings could not be loaded. Retry."); return; }
-    setSessions(s.sessions); setTwoStep(t); setMethods(m.providers); setPreferences(p); setError("");
+    setSessions(s.sessions); setTwoStep(t); setMethods(m.providers); setSaved(p); setPreferences(p); setError("");
   }, []);
   React.useEffect(() => { void load(); }, [load]);
   const action = async <T,>(path: string, body: object = {}, method: "POST" | "PATCH" | "DELETE" = "POST") => {
@@ -39,11 +41,11 @@ export function AccountSettings({ base }: { base: string }) {
     await load(); return res.data;
   };
   return <main className="mx-auto max-w-4xl space-y-7 pb-12">
-    <header className="border-b pb-5"><h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
+    <header className="workspace-hero"><p className="eyebrow">Security &amp; preferences</p><h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
       <p className="mt-2 text-sm text-muted-foreground">Manage your sessions, sign-in security and display preferences.</p></header>
-    {error && <p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
+    {error && <p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error} <Button variant="outline" onClick={()=>void load()}>Retry</Button></p>}
     <section className="space-y-4 rounded-xl border p-5"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold">Where you&apos;re signed in</h2><p className="text-sm text-muted-foreground">End a session you no longer recognize.</p></div>
-      <Button variant="outline" disabled={busy || sessions.length <= 1} onClick={() => void action("/api/me/sessions/sign-out-others")}>Sign out everywhere else</Button></div>
+      <Button variant="outline" disabled={busy || sessions.length <= 1} onClick={() => { if(window.confirm("End all other sessions?")) void action("/api/me/sessions/sign-out-others"); }}>Sign out everywhere else</Button></div>
       <div className="divide-y">{sessions.map((session) => <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
         <div><p className="font-medium">{session.device || "Unknown device"} {session.current && <span className="text-primary">· This device</span>}</p>
           <p className="text-xs text-muted-foreground">{session.methodLabel || "Sign-in"} · {session.ipHint || "IP unavailable"} · Seen {session.lastSeenAt ? new Date(session.lastSeenAt).toLocaleString() : "recently"}</p></div>
@@ -77,7 +79,8 @@ export function AccountSettings({ base }: { base: string }) {
         <label className="grid gap-1 text-sm">Display currency<select className="h-10 rounded-md border bg-background px-3" value={preferences.currency} onChange={(e) => setPreferences({ ...preferences, currency: e.target.value })}>
           {preferences.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select></label></div>
       <p className="text-xs text-muted-foreground">Display currency does not convert or settle money. Settlement currency: {preferences.settlementCurrency}.</p>
-      <Button disabled={busy} onClick={() => void action("/api/me/preferences", { timeZone: preferences.timeZone, currency: preferences.currency }, "PATCH")}>Save preferences</Button>
+      <p role="status" className="text-sm text-primary">{dirty ? "Unsaved changes" : "Preferences up to date"}</p>
+      <Button disabled={busy || !dirty} onClick={() => void action("/api/me/preferences", { timeZone: preferences.timeZone, currency: preferences.currency }, "PATCH")}>Save preferences</Button>
     </section>}
   </main>;
 }

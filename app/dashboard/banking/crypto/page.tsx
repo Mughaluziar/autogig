@@ -1,6 +1,1 @@
-"use client";
-import { CryptoView } from "@/components/banking/crypto";
-
-export default function CryptoWalletPage() {
-  return <CryptoView base="/dashboard/banking" full={true} />;
-}
+export { default } from "../page";
