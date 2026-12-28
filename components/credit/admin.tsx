@@ -14,8 +14,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { apiCall } from "@/lib/api";
 import { pct, toCents, usd } from "@/lib/capital";
-import { AGREEMENT_LABELS, APP_LABELS, WITHDRAWAL_LABELS, documentUrl, useCredit, type CreditApplication, type Withdrawal } from "@/lib/credit";
-import { apiUrl } from "@/lib/api";
+import { AGREEMENT_LABELS, APP_LABELS, DRAFT_WORDING, WITHDRAWAL_LABELS, documentUrl, useCredit, type CreditApplication, type CreditLimit, type ReasonCode, type Withdrawal } from "@/lib/credit";
+import { apiGet, apiUrl } from "@/lib/api";
+import { SummaryBar } from "@/components/shared/summary-bar";
+import { LimitBreakdown } from "@/components/credit/limit";
 import { Gate, SimNotice, Stat, dateOnly } from "@/components/credit/common";
 
 type Detail = { detail?: string };
@@ -174,25 +176,54 @@ function WithdrawalQueue({ rows, available, onDone }: { rows: Withdrawal[]; avai
   );
 }
 
+const MAX_CODES = 4;
+
+/**
+ * Owner review: the applicant's limit and how it was worked out (GET /admin/limits/{userId}), then an offer within the
+ * request, the free pool cash and the applicant's available limit, or a decline with up to four reason codes (the
+ * applicant's decline notice is built from them) and a note, required when no code is chosen or "other" is.
+ */
 function ReviewDialog({ app, available, onClose, onDone }: { app: CreditApplication; available: number; onClose: () => void; onDone: () => void }) {
   const { toast } = useToast();
+  const [limit, setLimit] = React.useState<CreditLimit | null>(null);
+  const [catalog, setCatalog] = React.useState<{ reasonCodes: ReasonCode[]; wordingStatus?: string } | null>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    void apiGet<{ reasonCodes: ReasonCode[]; wordingStatus?: string }>("/api/credit/admin/reason-codes").then((c) => { if (!cancelled) setCatalog(c); });
+    if (app.applicantId) void apiGet<CreditLimit>(`/api/credit/admin/limits/${encodeURIComponent(app.applicantId)}`).then((l) => { if (!cancelled) setLimit(l); });
+    return () => { cancelled = true; };
+  }, [app.applicantId]);
+  const cap = Math.min(app.requestedCents, available, limit?.availableCents ?? Number.POSITIVE_INFINITY);
+  const [mode, setMode] = React.useState<"offer" | "decline">("offer");
   const [grade, setGrade] = React.useState("B");
   const [fee, setFee] = React.useState("10");
   const [installments, setInstallments] = React.useState(String(app.preferredInstallments));
   const [amount, setAmount] = React.useState((Math.min(app.requestedCents, available) / 100).toFixed(2));
+  const [codes, setCodes] = React.useState<string[]>([]);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  // Once the limit is known, start the offer at the most that can actually be offered.
+  const seeded = React.useRef(false);
+  React.useEffect(() => {
+    if (!limit || seeded.current) return;
+    seeded.current = true;
+    setAmount((Math.max(0, cap) / 100).toFixed(2));
+  }, [limit, cap]);
   const cents = toCents(amount);
   const feePct = Number(fee);
   const feeBps = Math.round(feePct * 100);
-  const valid = cents != null && cents <= Math.min(app.requestedCents, available) && Number.isFinite(feePct) && feeBps >= 100 && feeBps <= 2000;
+  const valid = cents != null && cents <= cap && Number.isFinite(feePct) && feeBps >= 100 && feeBps <= 2000;
+  const needsNote = codes.length === 0 || codes.includes("other");
+  const declineOk = !needsNote || note.trim().length > 0;
+  const toggle = (code: string, on: boolean) => setCodes((c) => (on ? (c.length < MAX_CODES && !c.includes(code) ? [...c, code] : c) : c.filter((x) => x !== code)));
   const decide = async (approve: boolean) => {
     setBusy(true);
     const res = await apiCall<Detail>(`/api/credit/admin/applications/${encodeURIComponent(app.id)}/decision`,
-      approve ? { approve, grade, feeBps, installments: Number(installments), principalCents: cents, note } : { approve, note });
+      approve ? { approve, grade, feeBps, installments: Number(installments), principalCents: cents, note }
+        : { approve, reasonCodes: codes, note: note.trim() });
     setBusy(false);
     if (!res || res.status >= 400) return toast({ title: "Decision not saved", description: res?.data?.detail ?? "Can't reach the server." });
-    toast({ title: approve ? "Offer sent (simulated)" : "Application declined", variant: "success" });
+    toast({ title: approve ? "Offer sent (simulated)" : "Application declined", description: approve ? undefined : "The applicant can read the decline notice and ask for reconsideration.", variant: "success" });
     onDone();
   };
   return (
@@ -201,8 +232,8 @@ function ReviewDialog({ app, available, onClose, onDone }: { app: CreditApplicat
         <DialogTitle>Review application</DialogTitle>
         <DialogDescription>{app.title} · requested {usd(app.requestedCents)} · {usd(available)} available in the demo pool</DialogDescription>
       </DialogHeader>
-      <div className="max-h-[50vh] space-y-3 overflow-y-auto text-sm">
-        <p className="whitespace-pre-wrap rounded-lg border bg-muted/40 p-3">{app.description}</p>
+      <div className="space-y-4 text-sm">
+        <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-3">{app.description}</p>
         {app.documents.length > 0 && (
           <div>
             <p className="mb-1 font-medium">Private documents</p>
@@ -214,19 +245,78 @@ function ReviewDialog({ app, available, onClose, onDone }: { app: CreditApplicat
         <p className="text-muted-foreground">
           Verification: {app.signals?.kycStatus} · repaid before: {app.signals?.agreementsRepaid} · defaulted before: {app.signals?.agreementsDefaulted} · open now: {app.signals?.agreementsOpen}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label htmlFor="rv-amount">Offer amount (USD)</Label><Input id="rv-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="rv-fee">Flat fee (%)</Label><Input id="rv-fee" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
-            {cents != null && valid && <p className="text-xs text-muted-foreground">Fee {usd(Math.floor(cents * feeBps / 10000))} ({pct(feeBps)})</p>}</div>
-          <div className="space-y-1.5"><Label htmlFor="rv-grade">Risk grade</Label><Select id="rv-grade" value={grade} onChange={(e) => setGrade(e.target.value)}>{"ABCDE".split("").map((g) => <option key={g}>{g}</option>)}</Select></div>
-          <div className="space-y-1.5"><Label htmlFor="rv-inst">Installments</Label><Select id="rv-inst" value={installments} onChange={(e) => setInstallments(e.target.value)}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</Select></div>
+
+        <section aria-labelledby="rv-limit" className="space-y-2">
+          <h3 id="rv-limit" className="font-semibold">Applicant&apos;s credit limit</h3>
+          {!limit ? <p className="text-muted-foreground">{app.applicantId ? "Loading…" : "Not available for this application."}</p> : (
+            <>
+              <SummaryBar items={[
+                { label: "Available", value: usd(limit.availableCents), tone: limit.availableCents >= app.requestedCents ? "success" : "warning",
+                  hint: limit.availableCents < app.requestedCents ? "Below the request" : "Covers the request" },
+                { label: "Limit", value: usd(limit.limitCents), hint: `Level ${limit.level}${limit.band ? ` · ${limit.band}` : ""}` },
+                { label: "In use", value: usd(limit.inUseCents) },
+              ]} />
+              <LimitBreakdown limit={limit} />
+            </>
+          )}
+        </section>
+
+        <div role="tablist" aria-label="Decision" className="inline-flex rounded-lg border p-0.5">
+          {(["offer", "decline"] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              {m === "offer" ? "Make an offer" : "Decline"}
+            </button>
+          ))}
         </div>
-        <div className="space-y-1.5"><Label htmlFor="rv-note">Note (kept in the record)</Label><Textarea id="rv-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+
+        {mode === "offer" ? (
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label htmlFor="rv-amount">Offer amount (USD)</Label><Input id="rv-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={cents != null && cents > cap} />
+                <p className="text-xs text-muted-foreground">Up to {usd(Math.max(0, cap))}: the request, free pool cash{limit ? " and the applicant's available limit" : ""}.</p></div>
+              <div className="space-y-1.5"><Label htmlFor="rv-fee">Flat fee (%)</Label><Input id="rv-fee" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+                {cents != null && valid && <p className="text-xs text-muted-foreground">Fee {usd(Math.floor(cents * feeBps / 10000))} ({pct(feeBps)})</p>}</div>
+              <div className="space-y-1.5"><Label htmlFor="rv-grade">Risk grade</Label><Select id="rv-grade" value={grade} onChange={(e) => setGrade(e.target.value)}>{"ABCDE".split("").map((g) => <option key={g}>{g}</option>)}</Select></div>
+              <div className="space-y-1.5"><Label htmlFor="rv-inst">Installments</Label><Select id="rv-inst" value={installments} onChange={(e) => setInstallments(e.target.value)}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</Select></div>
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="rv-note">Note (kept in the record)</Label><Textarea id="rv-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <fieldset>
+              <legend className="mb-1.5 font-medium">Principal reasons <span className="font-normal text-muted-foreground">(up to {MAX_CODES}; the applicant sees them)</span></legend>
+              {!catalog ? <p className="text-muted-foreground">Loading reasons…</p> : (
+                <ul className="divide-y rounded-xl border">
+                  {catalog.reasonCodes.map((r) => {
+                    const checked = codes.includes(r.code);
+                    return (
+                      <li key={r.code}>
+                        <label className="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-accent/40">
+                          <input type="checkbox" checked={checked} onChange={(e) => toggle(r.code, e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary"
+                            disabled={!checked && codes.length >= MAX_CODES} />
+                          <span className="min-w-0"><span className="block font-medium capitalize">{r.code.replace(/_/g, " ")}</span><span className="block text-xs text-muted-foreground">{r.text}</span></span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {catalog?.wordingStatus === DRAFT_WORDING && <p className="mt-1.5 text-xs text-muted-foreground">Notice wording is a draft pending legal review.</p>}
+            </fieldset>
+            <div className="space-y-1.5">
+              <Label htmlFor="rv-decline-note">Note to the applicant{needsNote ? " (required)" : " (optional)"}</Label>
+              <Textarea id="rv-decline-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={needsNote && !note.trim()} aria-describedby="rv-decline-hint" />
+              <p id="rv-decline-hint" className="text-xs text-muted-foreground">{needsNote ? "Choose a reason above, or explain the decline here." : "Shown on the applicant's decline notice."}</p>
+            </div>
+          </div>
+        )}
       </div>
-      <DialogFooter>
+      <DialogFooter className="flex-wrap">
         <Button variant="ghost" onClick={onClose}>Close</Button>
-        <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Decline</Button>
-        <Button disabled={busy || !valid} onClick={() => void decide(true)}>{busy && <Loader2 className="animate-spin" />} Send offer</Button>
+        {mode === "offer"
+          ? <Button disabled={busy || !valid} onClick={() => void decide(true)}>{busy && <Loader2 className="animate-spin" />} Send offer</Button>
+          : <Button variant="destructive" disabled={busy || !declineOk} onClick={() => void decide(false)}>{busy && <Loader2 className="animate-spin" />} Decline with notice</Button>}
       </DialogFooter>
     </Dialog>
   );

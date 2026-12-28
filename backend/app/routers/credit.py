@@ -9,9 +9,14 @@ GET  /api/credit/withdrawals                       POST {amountCents, idempotenc
 Freelancer / agency (identity-verified in the capital module):
 POST /api/credit/applications                      GET /api/credit/applications
 POST /api/credit/applications/{id}/accept|reject|withdraw
-GET  /api/credit/agreements                        POST /api/credit/agreements/{id}/repay  {amountCents, idempotencyKey}
+GET  /api/credit/status                            can I apply, `verification` requirements, my limit and its factors
+GET  /api/credit/agreements                        POST /api/credit/agreements/{id}/repay  {amountCents, idempotencyKey,
+                                                                                             source: wallet|external}
+GET  /api/credit/agreements/{id}/statement?month=YYYY-MM     monthly borrower statement (JSON); .../statement.csv
+GET  /api/credit/applications/{id}/notice          decline notice (draft wording); POST .../reconsideration {note}
 Platform owners:
-GET  /api/credit/admin/applications                POST /api/credit/admin/applications/{id}/decision
+GET  /api/credit/admin/applications                POST /api/credit/admin/applications/{id}/decision {..., reasonCodes}
+GET  /api/credit/admin/reason-codes                GET  /api/credit/admin/limits/{userId}
 GET  /api/credit/admin/treasury                    GET  /api/credit/admin/audit
 POST /api/credit/admin/run-jobs                    GET  /api/credit/admin/agreements
 GET  /api/credit/admin/withdrawals                 POST /api/credit/admin/withdrawals/{id} {approve, note}
@@ -43,10 +48,23 @@ def _deep(value):
     return value
 
 
+def _json_safe(value):
+    """Dates as ISO strings, everywhere inside (limit factors, notices)."""
+    from datetime import datetime
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(v) for v in value]
+    return _iso(value) if isinstance(value, datetime) else value
+
+
 async def _app_out(a: dict, *, admin: bool = False) -> dict:
     out = _out(a, drop=("version", "open", "user_id") if admin else ("version", "open", "user_id", "applicant_email"))
     out["settlement"] = "simulated"
     out["offer"] = _deep(out.get("offer"))
+    out["decision"] = _json_safe(_deep(a.get("decision")))
+    out["adverseActionNotice"] = _json_safe(a.get("adverse_action_notice"))
+    out["reconsideration"] = _json_safe(_deep(a.get("reconsideration")))
     out["documents"] = [{"id": d["id"], "label": d["label"], "mime": d["mime"], "size": d["size"], "ext": d["ext"], "slot": d["slot"]}
                         for d in await service.documents_for(a["id"])]
     if admin:
@@ -68,7 +86,7 @@ async def _call(coro):
     try:
         return await coro
     except service.CreditError as exc:
-        return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+        return JSONResponse(status_code=exc.status, content=_json_safe({"detail": str(exc), **exc.extra}))
     except LedgerRejected as exc:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
     except store.Conflict as exc:
@@ -84,7 +102,14 @@ async def overview(user: dict = Depends(current_user)):
                        "minRequestCents": service.MIN_REQUEST, "maxRequestCents": service.MAX_REQUEST,
                        "maxInstallments": service.MAX_INSTALLMENTS, "installmentDays": service.INSTALLMENT_DAYS,
                        "offerValidDays": service.OFFER_VALID_DAYS, "defaultAfterDays": service.DEFAULT_AFTER_DAYS},
-            "eligibility": {"reasons": await service.eligibility(user)}}
+            "eligibility": _json_safe(await service.eligibility_detail(user))}
+
+
+@router.get("/status")
+async def status(user: dict = Depends(current_user)):
+    """Whether I can apply, what to verify first (same shape as a refusal's extras), and my limit with its factors."""
+    detail = await service.eligibility_detail(user)
+    return _json_safe({"settlement": "simulated", "notice": NOTE, **detail})
 
 
 @router.get("/pool/allocations")
@@ -215,12 +240,49 @@ async def my_agreements(user: dict = Depends(current_user)):
 class RepayBody(BaseModel):
     amount_cents: int = Field(alias="amountCents", gt=0)
     idempotency_key: str = Field(alias="idempotencyKey", min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    source: str = Field(default="wallet", max_length=10)
 
 
 @router.post("/agreements/{agreement_id}/repay")
 async def repay(agreement_id: str, body: RepayBody, user: dict = Depends(current_user)):
-    result = await _call(service.repay(user, agreement_id, body.amount_cents, body.idempotency_key))
+    result = await _call(service.repay(user, agreement_id, body.amount_cents, body.idempotency_key, body.source))
     return result if isinstance(result, JSONResponse) else _agr_out(result)
+
+
+@router.get("/applications/{app_id}/notice")
+async def decline_notice(app_id: str, user: dict = Depends(current_user)):
+    app = await store.get("credit_applications", app_id[:64], user_id=user["id"])
+    if not app or not app.get("adverse_action_notice"):
+        return JSONResponse(status_code=404, content={"detail": "No decline notice for this application."})
+    return _json_safe({**app["adverse_action_notice"], "reconsiderationRequest": _deep(app.get("reconsideration"))})
+
+
+class ReconsiderationBody(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/applications/{app_id}/reconsideration")
+async def reconsideration(app_id: str, body: ReconsiderationBody, user: dict = Depends(current_user)):
+    from ..credit import notices
+    result = await _call(notices.request_reconsideration(user, app_id[:64], body.note))
+    return result if isinstance(result, JSONResponse) else await _app_out(result)
+
+
+@router.get("/agreements/{agreement_id}/statement")
+async def agreement_statement(agreement_id: str, month: str | None = None, user: dict = Depends(current_user)):
+    from ..credit import statements
+    result = await _call(statements.monthly(user["id"], agreement_id[:64], month))
+    return result if isinstance(result, JSONResponse) else _json_safe(result)
+
+
+@router.get("/agreements/{agreement_id}/statement.csv")
+async def agreement_statement_csv(agreement_id: str, month: str | None = None, user: dict = Depends(current_user)):
+    from ..credit import statements
+    result = await _call(statements.monthly(user["id"], agreement_id[:64], month))
+    if isinstance(result, JSONResponse):
+        return result
+    return Response(statements.to_csv(result), media_type="text/csv", headers={
+        "Content-Disposition": f'attachment; filename="credit-statement-{result["agreement"]["reference"]}-{result["month"]}.csv"'})
 
 
 # --------------------------------------------------------------------------------------------------- platform owners
@@ -242,12 +304,27 @@ class DecisionBody(BaseModel):
     installments: int = Field(default=0, ge=0, le=service.MAX_INSTALLMENTS)
     principal_cents: int = Field(default=0, alias="principalCents", ge=0)
     note: str = Field(default="", max_length=500)
+    reason_codes: list[str] = Field(default_factory=list, alias="reasonCodes", max_length=4)
+
+
+@router.get("/admin/reason-codes")
+async def admin_reason_codes(owner: dict = Depends(require_owner)):
+    from ..credit import notices
+    return {"reasonCodes": [{"code": c, "text": t} for c, t in notices.REASON_CODES.items()],
+            "wordingStatus": notices.WORDING_STATUS}
+
+
+@router.get("/admin/limits/{user_id}")
+async def admin_limit(user_id: str, owner: dict = Depends(require_owner)):
+    from ..credit import limits
+    return _json_safe(await limits.refresh(user_id[:64], trigger="owner_view"))
 
 
 @router.post("/admin/applications/{app_id}/decision")
 async def admin_decide(app_id: str, body: DecisionBody, owner: dict = Depends(require_owner)):
     result = await _call(service.decide(owner, app_id, approve=body.approve, grade=body.grade, fee_bps=body.fee_bps,
-                                        installments=body.installments, principal_cents=body.principal_cents, note=body.note))
+                                        installments=body.installments, principal_cents=body.principal_cents, note=body.note,
+                                        reason_codes=body.reason_codes))
     return result if isinstance(result, JSONResponse) else await _app_out(result, admin=True)
 
 

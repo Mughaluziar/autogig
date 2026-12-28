@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { useToast } from "@/components/ui/toast";
+import { useVerificationGate } from "@/components/verification/verification-gate";
 import { apiCall } from "@/lib/api";
 import { useBankingOverview } from "@/lib/banking";
 import { newIdempotencyKey, pct, toCents, usd, type InvestorPosition, type PoolSummary } from "@/lib/capital";
@@ -45,6 +46,7 @@ export function InvestPanel({
   onChanged: () => void;
 }) {
   const { toast } = useToast();
+  const gate = useVerificationGate();
   const banking = useBankingOverview();
   const [deposit, setDeposit] = React.useState("");
   const [withdraw, setWithdraw] = React.useState("");
@@ -58,7 +60,7 @@ export function InvestPanel({
   const walletCents = banking.data?.balances.usdCents ?? null;
   const viaWallet = route === "wallet";
 
-  const act = async (kind: "deposit" | "withdraw" | "all") => {
+  const act = async (kind: "deposit" | "withdraw" | "all"): Promise<void> => {
     const amount = toCents(kind === "deposit" ? deposit : withdraw);
     if (kind !== "all" && amount == null) {
       toast({ title: "Enter an amount in dollars" });
@@ -71,6 +73,8 @@ export function InvestPanel({
         ? { all: true, idempotencyKey: newIdempotencyKey(), destination: route }
         : { amountCents: amount, idempotencyKey: withdrawKey, destination: route });
     setBusy(null);
+    // Withdrawals need verified identity: verify in place, then the same withdrawal is sent again.
+    if (gate.intercept(res, () => void act(kind))) return;
     if (!res || res.status >= 400) {
       toast({ title: kind === "deposit" ? "Deposit not recorded" : "Withdrawal not recorded",
         description: [res?.data?.detail, ...(res?.data?.reasons ?? [])].filter(Boolean).join(" ") || "Can't reach the server." });

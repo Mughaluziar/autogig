@@ -107,7 +107,7 @@ const inputCls = "h-11 w-full min-w-0 rounded-lg border border-input bg-backgrou
 /* ------------------------------------------------------------------ */
 const PAYOUTS = ["Upwork", "Fiverr", "Freelancer.com", "Direct clients", "Crypto"];
 
-function DebitSignup() {
+export function DebitSignup() {
   const [email, setEmail] = React.useState("");
   const [payout, setPayout] = React.useState<string[]>([]);
   const [state, setState] = React.useState<"idle" | "busy" | "done">("idle");
@@ -163,7 +163,7 @@ const STEPS = [
   { key: "rewards", q: "How would you like your rewards?", multi: false },
 ] as const;
 
-function CreditFlow({ onExit }: { onExit: () => void }) {
+export function CreditFlow({ onExit }: { onExit: () => void }) {
   const [step, setStep] = React.useState(0);
   const [a, setA] = React.useState<QuizAnswers>(EMPTY);
   const [name, setName] = React.useState("");

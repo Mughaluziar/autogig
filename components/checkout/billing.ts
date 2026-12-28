@@ -23,9 +23,9 @@ export type BillingConfig = {
 /** Same catalog the server serves (backend/app/seed.py SUBSCRIPTION_PLANS, priced in backend/app/pricing.py);
  *  used by the frontend-only demo and while the server answers. Prices come from lib/pricing.ts. */
 export const PLANS: Plan[] = [
-  { id: "free", name: "Basic", price: PLAN_PRICE.free, priceCents: PLAN_PRICE_CENTS.free, audience: "Try the platform", features: ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"] },
-  { id: "plus", name: "Plus", price: PLAN_PRICE.plus, priceCents: PLAN_PRICE_CENTS.plus, audience: "Freelancers getting started", features: ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"] },
-  { id: "pro", name: "Pro", price: PLAN_PRICE.pro, priceCents: PLAN_PRICE_CENTS.pro, audience: "Serious freelancers & agencies", features: ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"], highlight: true },
+  { id: "free", name: "Basic", price: PLAN_PRICE.free, priceCents: PLAN_PRICE_CENTS.free, audience: "Try the platform", features: ["10 job bids included", "2 platform profile slots", "Job Radar and Gig Radar", "Invoices with shareable pay links"] },
+  { id: "plus", name: "Plus", price: PLAN_PRICE.plus, priceCents: PLAN_PRICE_CENTS.plus, audience: "Freelancers getting started", features: ["50 job bids a month", "5 platform profiles", "AI Gig Builder"] },
+  { id: "pro", name: "Pro", price: PLAN_PRICE.pro, priceCents: PLAN_PRICE_CENTS.pro, audience: "Serious freelancers & agencies", features: ["Unlimited job bids", "Unlimited platform profiles", "Everything in Plus"], highlight: true },
 ];
 export const PACKS: Pack[] = [
   { id: "bids", label: "10 Job Bids", price: PACK_PRICE.bids, priceCents: PACK_PRICE_CENTS.bids, credits: 10 },
@@ -72,6 +72,15 @@ export async function openBillingPortal(): Promise<string | null> {
     return null;
   }
   return typeof res?.data?.detail === "string" ? (res.data.detail as string) : "The billing page couldn't be opened.";
+}
+
+/** Move a paid subscription to another plan in place. Stripe prorates the difference on the next invoice. */
+export async function changePlan(plan: string): Promise<string | null> {
+  const res = await apiCall<{ detail?: unknown }>("/api/billing/subscription/change", { plan });
+  if (!res) return "Couldn't reach the server. Nothing changed.";
+  if (res.status === 200) return null;
+  const detail = res.data?.detail;
+  return typeof detail === "string" ? detail : "The plan couldn't be changed. Nothing was charged.";
 }
 
 export const planName = (id: string) => PLANS.find((p) => p.id === id)?.name ?? "Basic";

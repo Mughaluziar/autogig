@@ -250,6 +250,15 @@ def email_change_notice_email(name: str, new_email: str, changed: bool) -> tuple
                             button=("Secure your account", f"{get_settings().site_url}/forgot-password"))
 
 
+def pay_link_reminder_email(name: str, title: str, body: str) -> tuple[str, str]:
+    """To the owner of a pay link. `title` and `body` are plain text (the body holds the client name they typed)."""
+    return (
+        f"AutoGig: {title}",
+        _layout(f"{escape(title)}, {_first(name)}", f"<p>{escape(body)}</p>", preheader=escape(title),
+                button=("Open your invoices", f"{get_settings().site_url}/dashboard/money/invoices")),
+    )
+
+
 def reset_email(name: str, link: str, minutes: int) -> tuple[str, str]:
     return (
         "Reset your AutoGig password",

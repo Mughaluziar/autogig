@@ -7,8 +7,8 @@ received. A single "total" would mix things that are legally and financially dif
 from .. import records
 from ..capital import store as capital_store
 from ..credit import service as credit
-from . import (assistance, career, catalog, consents, cyber, entitlements, funding, insurance, ledger, legal,
-               savings, score, sponsored, store)
+from . import (assistance, career, catalog, consents, cyber, entitlements, fieldcrypt, funding, insurance, ledger,
+               legal, savings, score, sponsored, store)
 
 
 async def dashboard(user: dict) -> dict:
@@ -89,7 +89,7 @@ async def export(user_id: str) -> dict:
             "quotes": _strip(await store.quotes.find({"user_id": user_id}, limit=500)),
             "enrollments": _strip(await store.enrollments.find({"user_id": user_id}, limit=500)),
             "premiums": _strip(await store.premiums.find({"user_id": user_id}, limit=2000)),
-            "claims": _strip(await store.claims.find({"user_id": user_id}, limit=500)),
+            "claims": _strip(fieldcrypt.open_rows(await store.claims.find({"user_id": user_id}, limit=500), "description")),
             "documents": _strip(await store.documents.find({"user_id": user_id}, limit=500), "body"),
         },
         "assistance": {"applications": _strip(await store.assistance_applications.find({"user_id": user_id}, limit=200)),

@@ -134,7 +134,7 @@ export default function ConversationsPage() {
         {inboundAddress.address && <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(inboundAddress.address!).then(() => toast({ title: "Address copied" })).catch(() => toast({ title: "Copy blocked by browser" }))}><Copy className="size-3.5" /> Copy</Button>}
       </CardContent></Card>}
 
-      {outlookSync && <Card><CardContent className="flex flex-wrap items-center gap-3 p-4">
+      {outlookSync?.configured && <Card><CardContent className="flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Microsoft Outlook mailbox</p>
           <p className="text-xs text-muted-foreground">{outlookSync.reason}{outlookSync.lastSyncAt ? ` Last synced ${formatRelative(outlookSync.lastSyncAt)}.` : ""}</p>
@@ -275,6 +275,7 @@ export default function ConversationsPage() {
                   <Copy className="size-4" /> Copy reply
                 </Button>
               </div>
+              <p className="mt-2 text-xs text-muted-foreground">AI drafts send the subject and message to Groq, with contact details removed where detected.</p>
               {aiDraft && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="ai-disclosure-line">
                   Added when you copy: <em>{disclosure}</em> You can reword it in Settings (it must still say AI was used).

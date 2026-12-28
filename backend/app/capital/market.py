@@ -33,7 +33,7 @@ from ..orders import store as order_store
 from . import ledger, store
 from .ledger import LedgerRejected, line
 from .policy import POOL_CURRENCY, bps_of
-from .service import CapitalError, _iso, _notify_operators, get_profile, investor_check, to_cents
+from .service import CapitalError, _iso, _notify_operators, get_profile, investor_check, to_cents, require_verified
 
 log = logging.getLogger("autopilot.capital.market")
 
@@ -237,6 +237,7 @@ async def publish_listing(user_id: str, listing_id: str) -> dict:
         raise CapitalError(f"This raise is {listing['status']}.", 409)
     record = await track_record(user_id)
     reasons = await _publish_reasons(user_id, record)
+    await require_verified(user_id, "raise", reasons)
     if reasons:
         raise CapitalError("This raise can't be published yet.", 422, reasons)
     others = [x for x in await store.find("market_listings", {"user_id": user_id}, limit=100)
@@ -294,6 +295,7 @@ def _owner_estimate(listing: dict) -> dict | None:
 async def invest(user_id: str, listing_id: str, amount_cents: int, idem: str, *, via: str = "direct",
                  min_override: int | None = None) -> dict:
     reasons = investor_check(await get_profile(user_id))
+    await require_verified(user_id, "invest", reasons)
     if reasons:
         raise CapitalError("You can't invest yet.", 403, reasons)
     existing = await store.find("market_investments", {"user_id": user_id, "idem": idem}, limit=1)
@@ -365,6 +367,7 @@ async def index_summary(exclude_user: str | None = None) -> dict:
 async def invest_index(user_id: str, amount_cents: int, idem: str) -> dict:
     """Spread one investment evenly across open A/B raises."""
     reasons = investor_check(await get_profile(user_id))
+    await require_verified(user_id, "invest", reasons)
     if reasons:
         raise CapitalError("You can't invest yet.", 403, reasons)
     summary = await index_summary(exclude_user=user_id)

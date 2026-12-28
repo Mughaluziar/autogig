@@ -12,7 +12,7 @@ from . import earnings
 LINKS = {
     "freelancer": {"specs": "/freelancer/specs", "profile": "/freelancer/profile", "clients": "/freelancer/messages",
                    "radar": None},
-    "agency": {"specs": "/dashboard/pool", "profile": "/dashboard/profile", "clients": "/dashboard/clients",
+    "agency": {"specs": "/dashboard/pool", "profile": "/dashboard/profile", "clients": "/dashboard/conversations",
                "radar": "/dashboard/job-radar"},
 }
 

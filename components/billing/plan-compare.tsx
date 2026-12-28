@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,10 @@ export type ComparePlan = { id: string; name: string; audience?: string; price: 
  * marked in place; the recommended one gets a quiet tint. Shared by the freelancer and agency billing pages.
  */
 export function PlanCompare({ plans, plan, paid, canManage, busy, trialAvailable, onSwitch }: {
-  plans: ComparePlan[]; plan: string; paid: boolean; canManage: boolean; busy: boolean; trialAvailable: boolean; onSwitch: () => void;
+  plans: ComparePlan[]; plan: string; paid: boolean; canManage: boolean; busy: boolean; trialAvailable: boolean; onSwitch: (planId: string) => void;
 }) {
+  // Switching moves money (a prorated charge or credit), so it takes a second, explicit click.
+  const [confirming, setConfirming] = React.useState<string | null>(null);
   return (
     <div className="grid divide-y overflow-hidden rounded-xl border bg-card md:grid-cols-3 md:divide-x md:divide-y-0" data-testid="plan-compare">
       {plans.map((p) => {
@@ -33,7 +36,15 @@ export function PlanCompare({ plans, plan, paid, canManage, busy, trialAvailable
             <div className="mt-4 min-h-9">
               {isCurrent ? <Button variant="secondary" size="sm" className="w-full" disabled>Current plan</Button>
                 : p.id === "free" ? (paid ? <p className="text-xs text-muted-foreground">Yours again if you cancel</p> : null)
-                  : otherPaid ? <Button variant="outline" size="sm" className="w-full" disabled={!canManage || busy} onClick={onSwitch}>Switch in billing</Button>
+                  : otherPaid ? (confirming === p.id ? (
+                    <div className="space-y-1.5">
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1" disabled={busy} onClick={() => { setConfirming(null); onSwitch(p.id); }}>Confirm switch</Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(null)}>Cancel</Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">The price difference for the rest of this month is prorated on your next invoice.</p>
+                    </div>
+                  ) : <Button variant="outline" size="sm" className="w-full" disabled={!canManage || busy} onClick={() => setConfirming(p.id)}>Switch to {p.name}</Button>)
                     : <Button variant={p.highlight ? "gradient" : "outline"} size="sm" className="w-full" asChild><Link href={`/checkout?plan=${p.id}`}>{trialAvailable ? "Start free trial" : `Choose ${p.name}`}</Link></Button>}
             </div>
           </div>

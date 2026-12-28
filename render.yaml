@@ -97,6 +97,12 @@ services:
       - key: MONGODB_DB
         value: autopilot
       # Groq — set in the Render dashboard (never commit the key).
+      # AutoBot chat: "openai" (with OPENAI_API_KEY) or "groq" (uses GROQ_API_KEY; name Groq in the Privacy Policy first).
+      - key: ASSISTANT_PROVIDER
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      # Leave JOBS_DISABLED unset to hold capital_jobs, order_sync and radar_scan on the first deploy.
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
@@ -235,11 +241,13 @@ services:
 
   # ---------------------------------------------------------------------------
   # Paid add-ons — disabled for the free demo deployment.
-  # Render has no free background workers, so the scheduled job scans (and the
-  # Redis they use) are off; manual "Scan now" in Job Radar still works.
-  # To enable for production: switch autopilot-api to plan 0.5c-512mb, uncomment
-  # its REDIS_URL above, remove one leading "# " from each line below, and sync
-  # the Blueprint. The browser worker is optional either way.
+  # The scheduled jobs (Radar alerts, mailbox and order sync, capital and token
+  # jobs) run inside autopilot-api (JOBS_RUNNER, docs/background-jobs.md), so
+  # this worker and its Redis are optional. If you enable the arq worker below,
+  # set JOBS_RUNNER=false on autopilot-api so each job runs once per interval:
+  # switch autopilot-api to plan 0.5c-512mb, uncomment its REDIS_URL above,
+  # remove one leading "# " from each line below, and sync the Blueprint. The
+  # browser worker is optional either way.
   # ---------------------------------------------------------------------------
   # # Arq scheduler and background queue. Private to the Render service network.
   # - type: worker

@@ -179,3 +179,29 @@ def test_pending_contribution_is_reconciled_once(client, owner):
     response = client.post("/api/credit/contributions", headers=headers, json=body)
     assert response.status_code == 200 and response.json()["contribution"]["id"] == intent["id"]
     assert treasury(client, owner)["contributionsCents"] == 20_000
+
+
+def test_a_repayment_that_was_never_collected_does_not_leave_the_credit_repaid(client, owner, monkeypatch):
+    """The process dies after `repaid` is recorded but before the wallet is debited, and the money is then spent."""
+    pool(client, owner)
+    fl = freelancer(client, owner)
+    funded(client, owner, fl)
+    agr = run(client, cstore.find, "credit_agreements", {})[0]
+    owed = sum(i["principal_cents"] + i["fee_cents"] for i in agr["schedule"])
+    repayment = {"id": "crash-1", "idem": "crash-1", "amount_cents": owed, "principal_cents": 0, "fee_cents": 0,
+                 "at": cstore.now(), "posted": False, "source": "wallet",
+                 "schedule_before": agr["schedule"], "status_before": agr["status"]}
+    repayment["principal_cents"] = sum(i["principal_cents"] for i in agr["schedule"])
+    repayment["fee_cents"] = owed - repayment["principal_cents"]
+
+    async def refused(*args, **kwargs):
+        raise service.LedgerRejected("balance spent")
+
+    run(client, lambda: cstore.update("credit_agreements", agr["id"], {"repayments": [repayment], "status": "repaid",
+                                                                        "ledger_reconciled": False},
+                                      expect_version=agr["version"]))
+    with monkeypatch.context() as m:
+        m.setattr(service.ledger, "post", refused)
+        run(client, service.run_jobs)
+    after = run(client, cstore.get, "credit_agreements", agr["id"])
+    assert after["status"] == agr["status"] and after["repayments"] == []

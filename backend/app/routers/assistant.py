@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import assistant
-from ..auth import current_user
+from ..auth import current_user, is_unproven
 
 log = logging.getLogger("autopilot.assistant")
 router = APIRouter(tags=["assistant"])
@@ -36,7 +36,7 @@ async def chat(body: ChatBody, request: Request, user: dict = Depends(current_us
     if assistant.configuration() is None:
         raise HTTPException(503, "AutoBot chat isn't switched on yet.")
     try:
-        refusal = await assistant.reserve(user["id"])
+        refusal = await assistant.reserve(user["id"], is_unproven(request.state.account))
     except Exception:
         log.exception("Assistant usage store unavailable")
         raise HTTPException(503, "AutoBot is unavailable right now.")

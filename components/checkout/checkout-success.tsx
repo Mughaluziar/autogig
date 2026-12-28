@@ -12,7 +12,7 @@ type Monetization = { plan: string; purchases?: { item?: string; status?: string
 
 /** Back from Stripe. The plan or credits change when Stripe's webhook lands,
  *  usually within seconds, so poll until the server shows it. */
-export function CheckoutSuccess({ plan, pack }: { plan?: string; pack?: string }) {
+export function CheckoutSuccess({ plan, pack, sessionId }: { plan?: string; pack?: string; sessionId?: string }) {
   const { user, restored } = useAuth();
   const [state, setState] = React.useState<"checking" | "confirmed" | "slow">("checking");
   const [trialEnd, setTrialEnd] = React.useState<string | null>(null);
@@ -25,6 +25,11 @@ export function CheckoutSuccess({ plan, pack }: { plan?: string; pack?: string }
     let stop = false;
     const check = async () => {
       n += 1;
+      // Ask Stripe about this session directly: the server applies a paid session the webhook hasn't delivered yet.
+      if (sessionId && /^cs_[A-Za-z0-9_]+$/.test(sessionId)) {
+        const st = await apiGet<{ status?: string }>(`/api/billing/checkout/${encodeURIComponent(sessionId)}/status`);
+        if (st?.status === "expired") { setState("slow"); return true; }
+      }
       if (packInfo) {
         const mon = await apiGet<Monetization>("/api/user-monetization");
         const recent = mon?.purchases?.find((p) => p.item === packInfo.label && p.status === "Paid" && p.date && Date.parse(p.date) > started.current - 15 * 60_000);
@@ -39,7 +44,7 @@ export function CheckoutSuccess({ plan, pack }: { plan?: string; pack?: string }
     const loop = async () => { while (!stop && !(await check())) await new Promise((r) => setTimeout(r, 2000)); };
     void loop();
     return () => { stop = true; };
-  }, [restored, user, plan, packInfo]);
+  }, [restored, user, plan, packInfo, sessionId]);
 
   const what = packInfo ? packInfo.label : `${planName(plan ?? "pro")} plan`;
 

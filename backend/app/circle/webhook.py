@@ -3,8 +3,9 @@
 Circle signs each notification: `X-Circle-Signature` is a base64 ECDSA (SHA-256, DER) signature over the raw body and
 `X-Circle-Key-Id` names the public key, fetched from Circle (`/v2/notifications/publicKey/{id}`) and cached. Anything
 that doesn't verify is refused with 401 before the body is parsed. Each notificationId is stored once; a repeat is
-answered 200 `duplicate` and never processed twice. Confirmed testnet transactions are recorded in
-`circle_transactions` (one row per Circle transaction id) as evidence; they move no balance in the pool ledger.
+answered 200 `duplicate` and never processed twice. Confirmed, failed, denied and cancelled testnet transactions are
+recorded in `circle_transactions` (one row per Circle transaction id, state kept current) as evidence; transfers we
+started (`circle_transfers`, circle/store.py) follow every state. Nothing moves a balance in the pool ledger.
 """
 import base64
 import json
@@ -20,6 +21,8 @@ from . import client
 
 MAX_BODY = 64 * 1024
 CONFIRMED = ("CONFIRMED", "COMPLETE")
+FAILED = ("FAILED", "DENIED", "CANCELLED")
+RECORDED = CONFIRMED + FAILED
 _KEY_ID = re.compile(r"^[0-9a-fA-F-]{8,64}$")
 _keys: dict[str, object] = {}
 
@@ -82,13 +85,32 @@ async def receive(signature: str | None, key_id: str | None, body: bytes) -> dic
         await events.insert({"notification_id": nid, "type": kind})
     except records.Conflict:
         return {"status": "duplicate"}
-    if kind.startswith("transactions.") and str(note.get("state")) in CONFIRMED and note.get("id"):
-        try:
-            await transactions.insert({"circle_tx_id": str(note["id"])[:64], "state": str(note["state"]), "direction": kind.split(".", 1)[1][:20],
-                                       "tx_hash": str(note.get("txHash") or "")[:80], "blockchain": str(note.get("blockchain") or "")[:20],
-                                       "amounts": [str(a)[:30] for a in (note.get("amounts") or [])][:5], "wallet_id": str(note.get("walletId") or "")[:64],
-                                       "destination": str(note.get("destinationAddress") or "")[:64]})
-        except records.Conflict:
-            pass
-        return {"status": "processed", "recorded": True}
+    state = str(note.get("state") or "")[:30]
+    if kind.startswith("transactions.") and note.get("id") and state:
+        from . import store
+        tx_id = str(note["id"])[:64]
+        await store.update_state(tx_id, state, tx_hash=str(note.get("txHash") or ""),
+                                 error_reason=str(note.get("errorReason") or "") or None)
+        if state in RECORDED:
+            await _record_transaction(tx_id, state, kind, note)
+            return {"status": "processed", "recorded": True, "state": state}
     return {"status": "processed", "recorded": False}
+
+
+async def _record_transaction(tx_id: str, state: str, kind: str, note: dict) -> None:
+    fields = {"state": state, "tx_hash": str(note.get("txHash") or "")[:80],
+              "error_reason": str(note.get("errorReason") or "")[:200] or None}
+    try:
+        await transactions.insert({"circle_tx_id": tx_id, **fields, "direction": kind.split(".", 1)[1][:20],
+                                   "blockchain": str(note.get("blockchain") or "")[:20],
+                                   "amounts": [str(a)[:30] for a in (note.get("amounts") or [])][:5],
+                                   "wallet_id": str(note.get("walletId") or "")[:64],
+                                   "destination": str(note.get("destinationAddress") or "")[:64]})
+        return
+    except records.Conflict:
+        pass
+    row = await transactions.find_one({"circle_tx_id": tx_id})
+    # CONFIRMED -> COMPLETE moves forward; a late CONFIRMED after COMPLETE (or a failure) doesn't move it back.
+    if row and row.get("state") != state and row.get("state") not in ("COMPLETE", *FAILED):
+        await transactions.update(row["id"], {**fields, "tx_hash": fields["tx_hash"] or row.get("tx_hash", "")},
+                                  expect_version=row["version"])

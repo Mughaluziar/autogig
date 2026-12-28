@@ -12,7 +12,7 @@ from app import db
 from app.capital import ledger, store as cstore, treasury
 from app.capital.ledger import line
 from test_capital import freelancer, investor, key, make_order, owner, uid  # noqa: F401  (owner is a fixture)
-from test_marketplace import fund_wallet
+from test_marketplace import fund_wallet, verify_identity
 
 ROUTES = ("/api/treasury/overview", "/api/treasury/report?start=2026-01-01&end=2026-01-31",
           "/api/treasury/journal.csv?start=2026-01-01&end=2026-01-31")
@@ -162,6 +162,7 @@ def test_report_opening_plus_flows_equals_closing(client, owner):
     inv = investor(client, owner, deposit_cents=1_000_00)
     fl = bearer(signup(client, email="bank@example.com")["token"])
     acct = fund_wallet(client, fl, 400_00)
+    verify_identity(client, fl)
     early = list(range(1, run(client, ledger._head)["seq"] + 1))
     run(client, _set_at, set(early), cstore.now() - timedelta(days=10))
     res = client.post("/api/credit/contributions", headers=inv, json={"amountCents": 300_00, "idempotencyKey": key(), "acceptRisk": True})
@@ -171,7 +172,8 @@ def test_report_opening_plus_flows_equals_closing(client, owner):
 
     day, back = today(), today() - timedelta(days=10)
     recent = report(client, owner, day - timedelta(days=5), day)
-    assert recent["entries"] == 3 and recent["start"] == str(day - timedelta(days=5)) and recent["end"] == str(day)
+    # A bank withdrawal is two entries: the hold on the balance, then the settlement when the rail confirms it.
+    assert recent["entries"] == 4 and recent["start"] == str(day - timedelta(days=5)) and recent["end"] == str(day)
     for g in recent["groups"]:
         assert g["opening"] + g["netFlow"] == g["closing"], g
     by_key = {(g["key"], g["unit"]): g for g in recent["groups"]}
@@ -181,7 +183,7 @@ def test_report_opening_plus_flows_equals_closing(client, owner):
     assert by_key[("usdc", "USD")]["netFlow"] == 100_00 and by_key[("credit", "USD")]["netFlow"] == 0
     flows = {f["kind"]: f for f in recent["flows"]}
     assert flows["credit_contribution"] == {"kind": "credit_contribution", "count": 1, "grossCents": 300_00}
-    assert set(flows) == {"credit_contribution", "bank_to_usdc", "bank_withdraw"}
+    assert set(flows) == {"credit_contribution", "bank_to_usdc", "bank_withdraw_hold", "bank_withdraw"}
     assert recent["external"] == [{"account": "external:bank", "inCents": 0, "outCents": 50_00, "netInCents": -50_00}]
     # Closing balances at today's end are today's balances.
     now = {(g["key"], g["unit"]): g["total"] for g in overview(client, owner)["groups"]}

@@ -1,12 +1,15 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
 import Nango from "@nangohq/frontend";
 import {
-  Plug, Plus, Trash2, Pause, Play, Link2, Unlink, Briefcase, Gavel,
-  Megaphone, Globe, Zap, CheckCircle2, Store, Sparkles, Copy, Loader2,
+  Plug, Plus, Trash2, Pause, Play, Unlink, Briefcase, Gavel,
+  Megaphone, Globe, CheckCircle2, Sparkles, Copy, Loader2,
 } from "lucide-react";
-import { PageHeader } from "@/components/shared/page-header";
+import { SectionHero } from "@/components/shared/section-hero";
+import { SummaryBar } from "@/components/shared/summary-bar";
+import { AccountsNav } from "@/components/dashboard/accounts-nav";
+import { DisconnectNangoDialog } from "@/components/dashboard/connection-health";
+import { useProfileImport } from "@/lib/profile-import";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -90,6 +93,9 @@ export default function AccountsPage() {
   const [nangoIntegrations, setNangoIntegrations] = React.useState<string[]>([]);
   const [nangoConnections, setNangoConnections] = React.useState<Record<string, { connectionId: string; connectedAt?: string }>>({});
   const [nangoLoading, setNangoLoading] = React.useState<string | null>(null);
+  const [nangoDisconnect, setNangoDisconnect] = React.useState<string | null>(null);
+  // Marketplace profiles kept in this browser move to the server once (docs/marketplace-accounts.md).
+  useProfileImport();
 
   React.useEffect(() => {
     let active = true;
@@ -325,12 +331,14 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageHeader
+      <SectionHero
+        eyebrow="Connected accounts"
+        icon={Plug}
         title="Accounts & Platforms"
         description="Manage account setup and gig drafts. Secure OAuth connect options appear only for integrations enabled by the server."
         actions={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => { setBuilderOpen(true); setGenerated(null); }}>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="bg-background/60" onClick={() => { setBuilderOpen(true); setGenerated(null); }}>
               <Sparkles className="size-4" /> AI Gig Builder
             </Button>
             <Button variant="gradient" onClick={() => setGigOpen(true)}>
@@ -340,81 +348,99 @@ export default function AccountsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MiniStat label="Profile entries" value={String(accounts.length)} icon={<Link2 className="size-4" />} hint="Details only; not OAuth connections" />
-        <MiniStat label="Gig drafts" value={String(gigs.filter((g: any) => g.status === "Draft").length)} icon={<Store className="size-4" />} />
-        <MiniStat label="Applications sent" value={String(applications)} icon={<Zap className="size-4" />} href="/dashboard/gigs" />
-        <MiniStat label="Bid credits" value={isPro ? "Unlimited" : String(monetization.bidCredits)} icon={<Gavel className="size-4" />} href="/dashboard/money" />
-      </div>
+      <AccountsNav className="mt-5" />
+
+      <SummaryBar className="mt-5" items={[
+        { label: "Profile entries", value: String(accounts.length), hint: "Details only; not OAuth connections" },
+        { label: "Gig drafts", value: String(gigs.filter((g: any) => g.status === "Draft").length) },
+        { label: "Applications sent", value: String(applications), href: "/dashboard/gigs" },
+        { label: "Bid credits", value: isPro ? "Unlimited" : String(monetization.bidCredits), href: "/dashboard/money" },
+      ]} />
 
 
-      {nangoIntegrations.length > 0 && <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="text-base">Secure account connections</CardTitle>
-          <CardDescription>Nango manages OAuth credentials and refresh. Only integrations explicitly enabled by the service are shown; marketplace approval is still required.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {nangoIntegrations.map((integrationId) => <div key={integrationId} className="flex items-center gap-2 rounded-md border px-2 py-1">
-            <span className="text-sm">{integrationId}</span>
-            {nangoConnections[integrationId] && <Badge variant="success">Connected</Badge>}
-            <Button size="sm" variant="outline" disabled={!!nangoLoading} onClick={() => void startNangoConnect(integrationId)}>
-              {nangoLoading === integrationId ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />}
-              {nangoConnections[integrationId] ? "Reconnect" : "Connect"}
-            </Button>
-          </div>)}
-        </CardContent>
-      </Card>}
+      {nangoIntegrations.length > 0 && <section className="mt-6 space-y-2" data-testid="nango-connections">
+        <div>
+          <h2 className="text-base font-semibold">Secure account connections</h2>
+          <p className="text-sm text-muted-foreground">Nango manages OAuth credentials and refresh. Only integrations explicitly enabled by the service are shown; marketplace approval is still required.</p>
+        </div>
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Secure account connections">
+          {nangoIntegrations.map((integrationId) => {
+            const conn = nangoConnections[integrationId];
+            return (
+              <li key={integrationId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{integrationId}</p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className={`size-2 rounded-full ${conn ? "bg-success" : "bg-muted-foreground/50"}`} aria-hidden />
+                    {conn ? `Connected${conn.connectedAt ? ` ${formatRelative(conn.connectedAt)}` : ""}` : "Not connected"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={!!nangoLoading} onClick={() => void startNangoConnect(integrationId)}>
+                    {nangoLoading === integrationId ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />}
+                    {conn ? "Reconnect" : "Connect"}
+                  </Button>
+                  {conn && (
+                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={!!nangoLoading} onClick={() => setNangoDisconnect(integrationId)}>
+                      <Unlink className="size-4" /> Disconnect
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>}
+      <DisconnectNangoDialog integrationId={nangoDisconnect} onClose={() => setNangoDisconnect(null)}
+        onDone={(result) => {
+          setNangoDisconnect(null);
+          setNangoConnections((current) => { const next = { ...current }; delete next[result.integrationId]; return next; });
+        }} />
 
-      {/* Platform connectors */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {/* Profile details only: AutoGig never signs in to a marketplace on your behalf. */}
-        {PLATFORMS_CONNECTABLE.map((p: any) => {
-          const acc = connected(p.name);
-          return (
-            <Card key={p.id} className={acc ? "border-primary/40 bg-primary/[0.03]" : ""}>
-              <CardHeader className="flex-row items-center justify-between pb-2">
-                <div className="flex items-center gap-2">
-                  <div className={`flex size-9 items-center justify-center rounded-lg ${acc ? "bg-success/15 text-success" : "bg-primary/10 text-primary"}`}>
+      {/* Platform connectors: profile details only. AutoGig never signs in to a marketplace on your behalf. */}
+      <section className="mt-6">
+        <h2 className="mb-2 text-base font-semibold">Marketplace profiles</h2>
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Marketplace profiles">
+          {PLATFORMS_CONNECTABLE.map((p: any) => {
+            const acc = connected(p.name);
+            return (
+              <li key={p.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${acc ? "bg-success/15 text-success" : "bg-primary/10 text-primary"}`}>
                     {acc ? <CheckCircle2 className="size-4" /> : <Globe className="size-4" />}
                   </div>
-                  <CardTitle className="text-base">{p.name}</CardTitle>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{p.name} <StatusBadge status={acc ? "Profile details only" : "Not connected"} /></p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {acc ? <>{acc.handle} · added {formatRelative(acc.connectedAt)}</> : demoMode ? p.desc : "Account authorization is not connected yet. Use guided setup to open the official site."}
+                    </p>
+                  </div>
                 </div>
-                <StatusBadge status={acc ? "Profile details only" : "Not connected"} />
-              </CardHeader>
-              <CardContent>
-                    <CardDescription className="mb-3">{demoMode ? p.desc : "Account authorization is not connected yet. Use guided setup to open the official site."}</CardDescription>
-                {acc ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-sm">
-                      <span className="font-medium">{acc.handle}</span>
-                      <span className="text-xs text-muted-foreground">Profile details · added {formatRelative(acc.connectedAt)}</span>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" className="flex-1" onClick={() => { setGig({ ...gig, platforms: [p.name] }); setGigOpen(true); }}>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {acc ? (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => { setGig({ ...gig, platforms: [p.name] }); setGigOpen(true); }}>
                         <Plus className="size-4" /> New gig
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => { demo?.disconnectAccount(acc.id); toast({ title: `${p.name} profile details removed` }); }}>
                         <Unlink className="size-4" /> Remove details
                       </Button>
-                    </div>
-                  </div>
-                ) : (
-                  demoMode ? <Button
-                    size="sm"
-                    variant="default"
-                    className="w-full"
-                    onClick={() => { setConnectOpen(p.id); setHandle(""); }}
-                  >
-                    <Plug className="size-4" /> Add demo profile
-                  </Button> : <Button size="sm" variant="outline" className="w-full" disabled>
-                    <Plug className="size-4" /> OAuth connection unavailable
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                    </>
+                  ) : demoMode ? (
+                    <Button size="sm" variant="default" onClick={() => { setConnectOpen(p.id); setHandle(""); }}>
+                      <Plug className="size-4" /> Add demo profile
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" disabled>
+                      <Plug className="size-4" /> OAuth connection unavailable
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       <Card className="mt-6">
         <CardHeader>
@@ -429,21 +455,25 @@ export default function AccountsPage() {
             ))}
           </div>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent>
+          <ul className="divide-y overflow-hidden rounded-xl border" aria-label="Guided account setup">
           {setupPlatforms.map(({ name, signupUrl: href }) => {
             const done = setupProgress[name] ?? [];
             const tasks = ["Marketplace account created", "Profile completed", "Platform-required verification completed"];
             const completed = tasks.filter((task) => done.includes(task)).length;
-            return <div key={name} className="space-y-2 rounded-lg border p-3">
-              <div className="flex items-center justify-between gap-2">
+            return <li key={name} className="flex flex-col gap-2 p-3 lg:flex-row lg:items-center lg:gap-4">
+              <div className="flex items-center justify-between gap-2 lg:w-56 lg:shrink-0">
                 <a href={href} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">Create {name} account ↗</a>
                 <Badge variant={completed === tasks.length ? "success" : "secondary"}>{completed}/{tasks.length}</Badge>
               </div>
-              {tasks.map((item) => <div key={item} className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={done.includes(item)} onCheckedChange={() => toggleSetup(name, item)} />{item}</div>)}
-            </div>;
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {tasks.map((item) => <label key={item} className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={done.includes(item)} onCheckedChange={() => toggleSetup(name, item)} />{item}</label>)}
+              </div>
+            </li>;
           })}
+          </ul>
           {setupMatches.length > SETUP_PREVIEW && (
-            <Button variant="ghost" size="sm" className="sm:col-span-2 lg:col-span-4" onClick={() => setSetupExpanded((v) => !v)}>
+            <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setSetupExpanded((v) => !v)}>
               {setupExpanded ? "Show fewer" : `Show all ${setupMatches.length} platforms`}
             </Button>
           )}
@@ -706,18 +736,4 @@ export default function AccountsPage() {
       <PaywallDialog open={paywall === "bids"} onOpenChange={(v) => !v && setPaywall(null)} kind="bids" />
     </>
   );
-}
-
-function MiniStat({ icon, label, value, hint, href }: { icon: React.ReactNode; label: string; value: string; hint?: string; href?: string }) {
-  const body = (
-    <div className={`rounded-xl border bg-card p-4 ${href ? "transition-all hover:border-primary/60 hover:shadow-sm" : ""}`}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <div className="rounded-lg bg-primary/10 p-1.5 text-primary">{icon}</div>
-      </div>
-      <p className="mt-2 text-xl font-bold tracking-tight">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-  return href ? <Link href={href}>{body}</Link> : body;
 }

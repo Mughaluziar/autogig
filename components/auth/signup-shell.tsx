@@ -98,7 +98,7 @@ export function SignupShell({
       </div>
 
       <form
-        className="space-y-3.5 [&_input]:h-11 [&_input]:rounded-xl [&_input]:border-transparent [&_input]:bg-[#EAECEF] [&_input:focus-visible]:border-blue-500/40 [&_input:focus-visible]:bg-white [&_input:focus-visible]:ring-0 dark:[&_input]:bg-muted/70 dark:[&_input:focus-visible]:bg-card [&_label]:text-xs [&_label]:font-medium [&_label]:text-muted-foreground [&_select]:h-11 [&_select]:rounded-xl [&_select]:border-transparent [&_select]:bg-[#EAECEF] dark:[&_select]:bg-muted/70 [&_textarea]:rounded-xl [&_textarea]:border-transparent [&_textarea]:bg-[#EAECEF] dark:[&_textarea]:bg-muted/70"
+        className="space-y-3.5 [&_input]:h-11 [&_input]:rounded-xl [&_input]:border-transparent [&_input]:bg-[#EAECEF] [&_input:focus-visible]:border-violet-500/40 [&_input:focus-visible]:bg-white [&_input:focus-visible]:ring-0 dark:[&_input]:bg-muted/70 dark:[&_input:focus-visible]:bg-card [&_label]:text-xs [&_label]:font-medium [&_label]:text-muted-foreground [&_select]:h-11 [&_select]:rounded-xl [&_select]:border-transparent [&_select]:bg-[#EAECEF] dark:[&_select]:bg-muted/70 [&_textarea]:rounded-xl [&_textarea]:border-transparent [&_textarea]:bg-[#EAECEF] dark:[&_textarea]:bg-muted/70"
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;

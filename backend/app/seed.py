@@ -277,9 +277,9 @@ AFFILIATE_EVENTS = [
 ]
 
 SUBSCRIPTION_PLANS = [
-    {"id": "free", "name": "Basic", "price": plan_price("free"), "priceCents": plan_price_cents("free"), "audience": "Try the platform", "features": ["10 job bids included", "2 platform profile slots", "Job Radar scans", "Community support"], "highlight": False},
-    {"id": "plus", "name": "Plus", "price": plan_price("plus"), "priceCents": plan_price_cents("plus"), "audience": "Freelancers getting started", "features": ["50 job bids / month", "5 platform profiles", "AI Gig Builder", "Agency outreach tools", "Email support"], "highlight": False},
-    {"id": "pro", "name": "Pro", "price": plan_price("pro"), "priceCents": plan_price_cents("pro"), "audience": "Serious freelancers & agencies", "features": ["Unlimited bids & profiles", "Priority job matching", "Full outreach + campaign suite", "Pay links & invoice reminders", "Priority support"], "highlight": True},
+    {"id": "free", "name": "Basic", "price": plan_price("free"), "priceCents": plan_price_cents("free"), "audience": "Try the platform", "features": ["10 job bids included", "2 platform profile slots", "Job Radar and Gig Radar", "Invoices with shareable pay links"], "highlight": False},
+    {"id": "plus", "name": "Plus", "price": plan_price("plus"), "priceCents": plan_price_cents("plus"), "audience": "Freelancers getting started", "features": ["50 job bids a month", "5 platform profiles", "AI Gig Builder"], "highlight": False},
+    {"id": "pro", "name": "Pro", "price": plan_price("pro"), "priceCents": plan_price_cents("pro"), "audience": "Serious freelancers & agencies", "features": ["Unlimited job bids", "Unlimited platform profiles", "Everything in Plus"], "highlight": True},
 ]
 
 REVENUE_STREAMS = [

@@ -56,7 +56,8 @@ def _platform(acc: dict) -> Platform:
 # Reading
 # --------------------------------------------------------------------------- #
 async def api_connections(user_id: str) -> dict[tuple[str, str], dict]:
-    """Orders accounts connected through a platform API, by (platform id, handle in lower case)."""
+    """Orders accounts connected through a platform API, by (platform id, handle in lower case). Includes connections
+    that need reconnecting (see `level`), so the page can say so."""
     out = {}
     for row in await order_store.list_accounts(user_id):
         kind = (row.get("connection") or {}).get("kind", "email")
@@ -67,7 +68,8 @@ async def api_connections(user_id: str) -> dict[tuple[str, str], dict]:
 
 
 def level(acc: dict, connection: dict | None) -> str:
-    if connection:
+    # A connection the platform stopped accepting proves nothing until the user reconnects it.
+    if connection and order_store.connection_health(connection)["status"] != "needs_reauth":
         return "connected"
     return "verified" if acc.get("verification") else "self_declared"
 
@@ -84,7 +86,8 @@ def account_out(acc: dict, connections: dict[tuple[str, str], dict]) -> dict:
         "level": level(acc, connection), "verification": acc.get("verification") or None,
         "code": {**code, "where": platform.code_where} if code else None,
         "connection": {"kind": "api", "ordersAccountId": connection["id"],
-                       "label": connection.get("label") or platform.name} if connection else None,
+                       "label": connection.get("label") or platform.name,
+                       "health": order_store.connection_health(connection)} if connection else None,
         "methods": {"profileCode": platform.profile_code is not None, "platformEmail": True},
         "createdAt": _iso(acc.get("created_at")), "updatedAt": _iso(acc.get("updated_at")),
     }
@@ -107,10 +110,18 @@ async def _own(user_id: str, account_id: str) -> dict:
 
 
 async def keeper_view(user_id: str) -> list[dict]:
-    """What the Agent Fleet's Account Keeper reads."""
-    return [{"platform": a["platformName"], "handle": a["handle"], "level": a["level"],
-             "status": "Unverified" if a["level"] == "self_declared" else a["level"].capitalize()}
-            for a in await list_out(user_id)]
+    """What the Agent Fleet's Account Keeper reads: each marketplace profile (kind "profile"), then each API order
+    connection (kind "connection") with its health, so a connection that needs reconnecting or keeps failing counts
+    as an issue whether or not it is linked to a profile."""
+    profiles = [{"kind": "profile", "platform": a["platformName"], "handle": a["handle"], "level": a["level"],
+                 "status": "Unverified" if a["level"] == "self_declared" else a["level"].capitalize()}
+                for a in await list_out(user_id)]
+    connections = [{"kind": "connection", "platform": row.get("platform"), "label": row.get("label") or row.get("platform"),
+                    "health": order_store.connection_health(row)}
+                   for row in await order_store.list_accounts(user_id)
+                   if (row.get("connection") or {}).get("kind", "email") in order_store.API_CONNECTION_KINDS
+                   and row.get("status") != "disabled"]
+    return profiles + connections
 
 
 # --------------------------------------------------------------------------- #

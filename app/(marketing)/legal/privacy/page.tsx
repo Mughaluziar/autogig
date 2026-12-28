@@ -4,7 +4,7 @@ import { LegalPage } from "@/components/marketing/legal-page";
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 13, 2026">
+    <LegalPage title="Privacy Policy" updated="December 20, 2026">
       <p>
         This Privacy Policy describes what AutoGig stores about you and what you can do with it. It is a draft
         that has not been reviewed by a lawyer; the descriptions below match how the product works today.
@@ -20,19 +20,58 @@ export default function PrivacyPage() {
       <h2>2. How we use it</h2>
       <p>
         To run your account, match and draft proposals, coordinate freelancers and agencies, and keep the service
-        secure. Proposal drafts are produced by sending the job text and the profile details you saved to an AI
-        provider with a prompt; nothing is sent to a marketplace for you. Every draft is reviewed and submitted by
-        you.
+        secure. Some drafts are written by an AI provider (section 3). Nothing is sent to a marketplace or client for
+        you: every draft is reviewed and sent by you.
       </p>
       <h2>3. Who else receives data</h2>
       <p>
         Service providers process data for us: the database host (MongoDB Atlas), the API and web hosts (Render,
-        Vercel), AI providers (Groq for drafting; OpenAI or Google for the AutoBot help chat, when it is switched on), an email provider for account emails, and, only if the
+        Vercel), AI providers (Groq for drafting; Groq, OpenAI or Google for the AutoBot help chat, when it is switched on), an email provider for account emails, and, only if the
         operator turns it on, Stripe for card payments, Sentry for error reports and an inbound email provider.
         Some of these are in other countries. Other users see only what the product shows them, for example a
         freelancer&apos;s name on a contract with an agency.
       </p>
       <PrivacyVersionNotice />
+      <h3>What is sent to Groq for AI drafting</h3>
+      <ul>
+        <li>
+          <strong>Inbox replies:</strong> the platform name, the message subject and up to 2,500 characters of the
+          message, and the tone. Not the sender&apos;s name or address, and not your name. This happens when you ask for a
+          draft, or on a schedule if you have set the Closer agent in Agent Fleet running (it is paused until you do;
+          &quot;Resume all&quot; starts it too).
+        </li>
+        <li>
+          <strong>Proposals and bids</strong> (when you ask, or when your running Writer agent drafts them): the job
+          title, description and platform, your skills and tone, and, for Job Radar drafts, the experience,
+          availability, hourly rate, country and &quot;about&quot; text from your profile. Not your name. Rules you write
+          for the Writer agent are sent as you wrote them.
+        </li>
+        <li>
+          <strong>Agent Fleet Copilot:</strong> when the app cannot act on a typed instruction itself, the instruction and
+          your agents&apos; names, settings and last status lines.
+        </li>
+        <li>
+          <strong>Safety Net advances:</strong> when you apply, your ranking, its reasons (including average verified
+          income and repayment record), review flags and limit, to write a short explanation for the reviewer. No name,
+          email or account ID. The explanation does not decide the outcome.
+        </li>
+        <li>
+          <strong>Agency account tools</strong> (gig listings, outreach and lead ideas, sample data): the service, skills,
+          business names and notes typed into them.
+        </li>
+      </ul>
+      <p>
+        Before sending message, job, profile and Copilot instruction text we automatically remove names we can
+        recognise and things that look like email addresses, phone, card and account numbers, ID and order numbers, links, street addresses,
+        wallet addresses, keys and passwords. Prices, dates and the rest of the wording are kept so the draft makes sense.
+        Automatic removal is not perfect: a name or identifying detail can get through.
+      </p>
+      <p>
+        Groq&apos;s published terms, as we read them on December 20, 2026, say it does not use inputs or outputs to train
+        models without permission, and does not keep request data by default, except that it may log it for reliability
+        and abuse monitoring for up to 30 days, or longer if the law requires. See{" "}
+        <a href="https://console.groq.com/docs/your-data">Groq&apos;s data page</a>.
+      </p>
       <h2>4. AutoBot, the help assistant</h2>
       <p>
         Visitors who are not signed in only see a scripted tour: nothing they click is sent to an AI provider.
@@ -40,6 +79,9 @@ export default function PrivacyPage() {
         forwards to the AI provider only our instructions, the name of the section you are in (for example
         &quot;Job Radar&quot;) and your last few messages from that conversation. We do not send your name, email,
         account ID, page address or records from your account.
+      </p>
+      <p>
+        The provider may be Groq, OpenAI or Google, depending on which the operator switches on.
       </p>
       <p>
         Before forwarding, we automatically remove your own name and company, and things that look like other names,
@@ -51,7 +93,7 @@ export default function PrivacyPage() {
         We do not save your chat text on our servers; we keep a count of requests to enforce usage limits, which
         expires within two days. The provider processes the text under its own API terms and may keep it for a
         limited period for abuse monitoring (OpenAI states up to 30 days and that API data is not used for training
-        by default).
+        by default; Groq&apos;s terms are summarised in section 3).
       </p>
 
       <h2>5. Security</h2>

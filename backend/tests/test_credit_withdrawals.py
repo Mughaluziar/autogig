@@ -7,7 +7,7 @@ import pytest
 from conftest import bearer, run, signup
 from app.capital import ledger, store as cstore
 from app.credit import service
-from test_credit import APP, contribute, freelancer, funded_agreement, key, offer, treasury
+from test_credit import APP, contribute, freelancer, funded_agreement, key, offer, top_up, treasury, uid
 
 
 @pytest.fixture
@@ -74,6 +74,7 @@ def test_withdrawals_are_limited_to_own_net_contributions_and_free_cash(client, 
     blocked = review(client, owner, req["id"])
     assert blocked.status_code == 409 and "cash" in blocked.json()["detail"]
     assert client.get("/api/credit/withdrawals", headers=inv).json()["withdrawals"][0]["status"] == "requested"
+    top_up(client, uid(client, "fl@example.com"), 10_000)
     client.post(f"/api/credit/agreements/{agr['id']}/repay", headers=fl, json={"amountCents": 110_000, "idempotencyKey": key()})
     assert review(client, owner, req["id"]).json()["status"] == "paid"
     assert treasury(client, owner)["ledgerCheck"]
@@ -175,5 +176,6 @@ def test_a_full_repayment_says_so(client, owner):
     investor(client)
     fl = freelancer(client, owner)
     agr = funded_agreement(client, owner, fl)
+    top_up(client, uid(client, "fl@example.com"), agr["feeTotalCents"])
     client.post(f"/api/credit/agreements/{agr['id']}/repay", headers=fl, json={"amountCents": agr["openCents"], "idempotencyKey": key()})
     assert "Credit repaid in full" in titles(client, fl)

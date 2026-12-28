@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { pendingApprovals, type ApprovalKind } from "@/lib/fleet";
 import { useFleet } from "@/components/agents/fleet-provider";
+import { useFleetRoutes } from "@/components/agents/fleet-routes";
+import { SectionHero } from "@/components/shared/section-hero";
 import { ApprovalCard } from "@/components/agents/approval-card";
 
 const KINDS: { id: "all" | ApprovalKind; label: string }[] = [
@@ -17,6 +19,7 @@ const KINDS: { id: "all" | ApprovalKind; label: string }[] = [
 
 export default function ApprovalsPage() {
   const { fleet, ready, resolveApproval } = useFleet();
+  const routes = useFleetRoutes();
   const [view, setView] = React.useState<"pending" | "history">("pending");
   const [kind, setKind] = React.useState<(typeof KINDS)[number]["id"]>("all");
   const [sort, setSort] = React.useState<"best" | "newest">("best");
@@ -36,18 +39,13 @@ export default function ApprovalsPage() {
 
   return (
     <>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-1.5 h-1 w-10 rounded-full bg-primary" />
-          <h1 className="text-xl font-semibold tracking-tight">Approvals</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
-            Everything your agents drafted for clients. Approving copies the text and opens the listing or thread, so you send it yourself.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CheckCheck className="size-4 text-success" /> {approvedWeek} approved this week
-        </div>
-      </div>
+      <SectionHero
+        className="mb-5"
+        eyebrow="Agent Fleet"
+        title="Approvals"
+        description="Everything your agents drafted for clients. Approving copies the text and opens the listing or thread, so you send it yourself."
+        actions={<span className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCheck className="size-4 text-success" /> {approvedWeek} approved this week</span>}
+      />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg bg-muted p-1">
@@ -85,7 +83,7 @@ export default function ApprovalsPage() {
           <p className="max-w-sm text-sm text-muted-foreground">
             {view === "pending" ? "When Writer, Closer or Applier draft something, it waits here for you." : "Approved and rejected drafts show up here."}
           </p>
-          {view === "pending" && <Button variant="outline" asChild><Link href="/dashboard/agents">Back to the fleet</Link></Button>}
+          {view === "pending" && <Button variant="outline" asChild><Link href={routes.base}>Back to the fleet</Link></Button>}
         </div>
       ) : (
         <div className="grid gap-3 xl:grid-cols-2">

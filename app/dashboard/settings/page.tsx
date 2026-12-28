@@ -124,7 +124,6 @@ export default function SettingsPage() {
             <CardContent className="space-y-3">
               {[
                 { label: "Auto-draft qualifying jobs", desc: "Prepare a personalized proposal for review; submission still needs explicit approval", v: autoBid, set: setAutoBid },
-                { label: "Self-healing scrapers", desc: "Auto-patch selectors on DOM drift", v: selfHeal, set: setSelfHeal },
               ].map((f: any) => (
                 <div key={f.label} className="flex items-center justify-between rounded-lg border p-4">
                   <div><p className="font-medium">{f.label}</p><p className="text-xs text-muted-foreground">{f.desc}</p></div>

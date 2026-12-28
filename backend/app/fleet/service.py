@@ -11,6 +11,7 @@ Scheduler
   due agent that its guardrails allow. scheduler_loop() runs it every minute (FLEET_RUNNER).
 """
 import asyncio
+import contextvars
 import logging
 import time
 from datetime import datetime, timedelta
@@ -20,7 +21,7 @@ from fastapi import HTTPException
 from .. import bids, db, repo, seed, terms
 from ..auth import is_owner
 from ..config import get_settings
-from . import drafts, engine, model, store
+from . import drafts, engine, model, store, workflow
 
 log = logging.getLogger("autopilot.fleet")
 
@@ -59,7 +60,7 @@ class ServerDeps:
             res = await drafts.write_proposal(
                 self.user, job_id=job["id"], title=job["title"][:300], description=job.get("description", "")[:4000],
                 url=job.get("url", "")[:1000], platform=job.get("source", "")[:100],
-                match_score=int(job.get("matchScore") or 0), skills=skills[:1000], user_name=self.user_name[:160],
+                match_score=int(job.get("matchScore") or 0), skills=skills[:1000],
                 tone=str(agent.get("tone") or "professional")[:40], instructions=str(agent.get("instructions") or "")[:1500])
         except Exception:
             log.warning("fleet draft failed for user %s", self.user["id"], exc_info=True)
@@ -154,8 +155,14 @@ async def track_listing(user_id: str, job: dict, stage: str, proposal: str, *, p
 # --------------------------------------------------------------------------- #
 async def _account(user_id: str) -> dict | None:
     """The user a background run acts for, or None when the account can't use the fleet now."""
-    doc = await db.find_user_by_id(user_id)
-    if not doc or doc.get("deletion_scheduled_for") or terms.needs_acceptance(doc):
+    return eligible_account(await db.find_user_by_id(user_id))
+
+
+def eligible_account(doc: dict | None) -> dict | None:
+    """The user dict background work (fleet runs, Radar alerts) acts for, from a stored account, or None when the
+    account can't use it now: deletion scheduled, Terms not accepted, email unverified where that's enforced, or a
+    role without the fleet and Radar (only agencies, freelancers and platform owners have them)."""
+    if not doc or not doc.get("id") or doc.get("deletion_scheduled_for") or terms.needs_acceptance(doc):
         return None
     if get_settings().verification_enforced and not db.is_email_verified(doc):
         return None
@@ -167,6 +174,9 @@ async def _account(user_id: str) -> dict | None:
 async def _user_name(user: dict) -> str:
     doc = await db.find_user_by_id(user["id"]) or {}
     return str(doc.get("name") or "")
+
+
+_chain_budget: contextvars.ContextVar = contextvars.ContextVar("fleet_chain_budget", default=None)
 
 
 async def start_run(user: dict, agent_id: str, *, trigger: str = "manual", dry_run: bool = False,
@@ -280,10 +290,18 @@ async def finish(user: dict, agent: dict, run: dict, outcome: engine.Outcome, st
     if outcome.approvals and trigger != "manual":
         await repo.notify(uid, f"{agent['name']}: {outcome.summary[:120]}", "They're waiting in Agent Fleet approvals.",
                           "info")
-    for kind in outcome.chain:
-        for nxt in state["agents"]:
-            if (nxt["kind"] == kind and nxt["state"] == "running" and nxt.get("schedule") == "chain"
+    if outcome.chain:
+        budget = _chain_budget.get()
+        if budget is None:
+            budget = [workflow.MAX_CHAIN_RUNS]
+            _chain_budget.set(budget)
+        for target in workflow.targets(state, agent["id"]):
+            nxt = next((a for a in state["agents"] if a["id"] == target), None)
+            if (nxt and nxt["state"] == "running" and nxt.get("schedule") == "chain"
                     and nxt.get("autonomy") in ("approve", "auto")):
+                if budget[0] <= 0:
+                    break   # loop guard: one run may only start a few chained runs
+                budget[0] -= 1
                 try:
                     await start_run(user, nxt["id"], trigger="chain")
                 except HTTPException:
@@ -474,7 +492,11 @@ async def remove_agent(user: dict, agent_id: str) -> None:
         _agent_or_404(state, agent_id)
         if model.is_running(state, agent_id):
             raise HTTPException(409, "This agent is running. Try again when the run has finished.")
-        return {"agents": [a for a in state["agents"] if a["id"] != agent_id]}
+        changes = {"agents": [a for a in state["agents"] if a["id"] != agent_id]}
+        pruned = workflow.prune(state, agent_id)
+        if pruned:
+            changes["workflow"] = pruned
+        return changes
 
     await store.mutate(user["id"], drop)
     for row in await store.approvals.find({"user_id": user["id"], "agentId": agent_id, "status": "pending"}):

@@ -7,7 +7,7 @@ import {
   ChartCard, EmptyChart, Funnel, IncomeExpenseBars, RankedBars, TrendArea, money,
 } from "@/components/analytics/charts";
 import {
-  agentMetrics, calendarMetrics, change, moneyMetrics, orderMetrics, outreachMetrics, pipelineMetrics,
+  agentMetrics, change, moneyMetrics, orderMetrics, outreachMetrics, pipelineMetrics,
 } from "@/components/analytics/data";
 
 export default function AnalyticsPage() {
@@ -19,7 +19,6 @@ export default function AnalyticsPage() {
         const a = agentMetrics(src, w);
         const o = outreachMetrics(src, w);
         const ord = orderMetrics(src, w);
-        const cal = calendarMetrics(src);
         const nothing = !m.hasAny && src.applications.length === 0 && src.runs.length === 0 && src.orders.length === 0;
 
         return (
@@ -88,7 +87,6 @@ export default function AnalyticsPage() {
                     <Metric label="Failed to deliver" value={String(o.failed)} />
                     <Metric label="Campaigns" value={String(o.campaigns)} />
                     <Metric label="Direct outreach" value={String(o.direct)} />
-                    <Metric label="Events next 7 days" value={String(cal.upcoming)} />
                   </dl>
                 ) : (
                   <EmptyChart text="Run a campaign or reach out to prospects from Outreach." href="/dashboard/growth" cta="Open Outreach" />

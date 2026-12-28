@@ -5,6 +5,7 @@ import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/components/ui/toast";
 import { DemoStoreProvider } from "@/lib/demo-store";
 import { AiMascotButton } from "@/components/ai-mascot-button";
+import { VerificationGateProvider } from "@/components/verification/verification-gate";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -12,8 +13,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <AuthProvider>
         <DemoStoreProvider>
           <ToastProvider>
-            {children}
-            <AiMascotButton />
+            <VerificationGateProvider>
+              {children}
+              <AiMascotButton />
+            </VerificationGateProvider>
           </ToastProvider>
         </DemoStoreProvider>
       </AuthProvider>

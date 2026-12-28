@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { areaFor, canAccess, isSimulatedPath } from "@/lib/access";
 import { dashboardHomeFor, useAuth } from "@/lib/auth";
 
-const ACCOUNT_NAMES = { admin: "an agency", freelancer: "a freelancer", investor: "an investor" } as const;
-const AREA_NAMES = { agency: "agency", freelancer: "freelancer" } as const;
+const ACCOUNT_NAMES = { admin: "an agency", freelancer: "a freelancer", investor: "an investor", insurer: "an insurance partner" } as const;
+const AREA_NAMES = { agency: "agency", freelancer: "freelancer", insurer: "insurance partner" } as const;
 
 /**
  * Renders its children only when the signed-in account type may open this URL (lib/access.ts).
@@ -31,7 +31,7 @@ export function RoleGate({ children }: { children: React.ReactNode }) {
             ledger. They are not financial services and no real money moves. They are open only to accounts invited to a
             demonstration.
           </p>
-          <Button asChild className="mt-6 w-full"><Link href={user.role === "investor" ? "/welcome" : "/dashboard/command"}>Continue</Link></Button>
+          <Button asChild className="mt-6 w-full"><Link href={user.role === "investor" ? "/welcome" : user.role === "freelancer" ? "/freelancer" : "/dashboard/command"}>Continue</Link></Button>
         </div>
       </main>
     );

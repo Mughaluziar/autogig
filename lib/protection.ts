@@ -130,7 +130,20 @@ export type Claim = {
   id: string; enrollmentId: string; partner: string; partnerName: string; productName: string; kind: string; incidentDate: string;
   description: string; amountCents: number; status: ClaimStatus; partnerClaimRef: string | null;
   decision: "" | "approved" | "partially_approved" | "denied" | "not_accepted"; insurerPaidCents: number; note?: string; createdAt: string;
+  /** How many supporting files are attached (stored encrypted, readable by the member and authorised staff). */
+  documents?: number;
+  /** The member's own attachments (label, size): downloadable at claimFileUrl(id). */
+  files?: { id: string; label: string; mime: string; size: number }[];
 };
+/** A supporting file on a claim or an assistance request, without its body. */
+export type SupportingDocument = {
+  id: string; label: string; mime: string; ext: string; size: number; claimId?: string | null; applicationId?: string | null;
+  encrypted: boolean; createdAt: string;
+};
+/** Claims share the assistance document rules: PDF, PNG or JPEG, 2 MB each (backend insurance.MAX_CLAIM_DOCS = 5). */
+export const MAX_CLAIM_DOCS = 5;
+/** Claims the member can still add files to: the insurer hasn't decided yet. */
+export const claimOpenForDocuments = (c: Claim) => c.status === "unavailable" || c.status === "submitted" || c.status === "under_review";
 export type InsuranceDocument = { id: string; enrollmentId: string; partner: string; name: string; kind: string; issuedAt: string; createdAt: string };
 export type Premium = {
   id: string; enrollmentId: string; partner: string; period: string; amountCents: number;
@@ -156,6 +169,7 @@ export const PENDING_LABEL: Record<string, string> = {
   rejected: "Not accepted by the insurer", cancelled: "Cancelled", lapsed: "Lapsed", expired: "Expired",
   cancel_requested: "Cancellation requested", active: "Insurer answered: see Insurance for dates",
 };
+export const claimFileUrl = (id: string) => `${BASE}/insurance/claim-files/${encodeURIComponent(id)}`;
 export const documentUrl = (id: string) => `${BASE}/insurance/documents/${encodeURIComponent(id)}`;
 export const FAMILY_CATEGORIES = ["health", "dental", "vision", "life", "dependent", "paid_family_leave"];
 
@@ -249,11 +263,19 @@ export const POCKETS: Pocket[] = ["emergency", "long_term", "tax"];
 export const POCKET_LABEL: Record<Pocket, string> = { emergency: "Emergency", long_term: "Long-term", tax: "Tax set-aside" };
 export type SavingsTransfer = {
   id: string; source: string; pocket: Pocket; amountCents: number; direction: "in" | "out";
-  status: "pending" | "settled" | "failed" | "refused"; error?: string; createdAt: string;
+  /** `processing`: the bank accepted it and settles later; `returned`: the bank sent it back (nothing moved). */
+  status: "pending" | "processing" | "settled" | "returned" | "failed" | "refused"; error?: string; createdAt: string; returnedAt?: string;
+};
+export const TRANSFER_STATUS: Record<SavingsTransfer["status"], { label: string; variant: Variant }> = {
+  pending: { label: "In progress", variant: "secondary" }, processing: { label: "Processing at the bank", variant: "warning" },
+  settled: { label: "Done", variant: "success" }, returned: { label: "Returned by the bank", variant: "destructive" },
+  failed: { label: "Failed", variant: "destructive" }, refused: { label: "Refused by the bank", variant: "destructive" },
 };
 export type Savings = {
   linked: boolean; partner: string | null; paused: boolean; rules: Record<Pocket, number>; pocketsCents: Record<Pocket, number>;
-  totalCents: number; transfers: SavingsTransfer[]; taxGuide: string; custody: string; settlement: "simulated"; notice: string;
+  totalCents: number; transfers: SavingsTransfer[];
+  /** Per pocket, deposits minus withdrawals the bank hasn't settled yet. Not part of pocketsCents until they settle. */
+  processingCents?: Record<Pocket, number>; taxGuide: string; custody: string; settlement: "simulated"; notice: string;
 };
 
 // ------------------------------------------------------------------------------------------------- legal
@@ -359,7 +381,75 @@ export type AdminDashboard = {
     grantedThisMonthCents: number; month: string };
   sponsoredPrograms: SponsoredProgramRow[]; liquidity: Liquidity; partners: AdminPartner[]; approvals: ProtectionApproval[];
 };
-export type Reconcile = { ok: boolean; issues: { kind: string; subject: string; detail: string; severity: "medium" | "high" | "critical" | string }[]; checkedAt: string };
+export type ReconcileIssue = {
+  kind: string; subject: string; detail: string; severity: "low" | "medium" | "high" | "critical" | string;
+  /** Issues from an imported partner statement carry the statement they came from. */
+  source?: "partner_statement"; statement?: string; partner?: string; period?: string; line?: number | null;
+};
+export type Reconcile = { ok: boolean; issues: ReconcileIssue[]; checkedAt: string };
+
+// ------------------------------------------------------------------------------------------------- staff console records
+export const ENROLLMENT_STATUSES: EnrollmentStatus[] = ["submitted", "pending_provider", "active", "cancel_requested", "cancelled", "lapsed", "expired", "rejected"];
+/** Statuses an override can only record with the insurer's policy reference and effective date (admin.override_enrollment). */
+export const NEEDS_POLICY_REF: EnrollmentStatus[] = ["active", "cancel_requested"];
+export const OVERRIDE_MIN_REASON = 15;
+export type AdminEnrollment = Enrollment & { userId: string; overrideReason?: string; overrideBy?: string; updatedAt?: string };
+export type AdminClaim = Omit<Claim, "description"> & { userId: string; description?: string; updatedAt?: string };
+export type AdminClaimDetail = { claim: AdminClaim; documents: SupportingDocument[]; enrollment: AdminEnrollment | null };
+export type AdminProduct = {
+  id: string; productId: string; partner: string; code: string; category: string; name: string; description: string;
+  options: CoverageOption[]; manual: boolean; jurisdictions: string[] | null; waitingDays: number; exclusions: string;
+  status: "active" | "hidden"; source: "seed" | "staff"; version?: number; createdAt?: string; updatedAt?: string;
+};
+export const PRODUCT_CATEGORIES: Record<string, string> = {
+  accident: "Accident insurance", health: "Health insurance", dental: "Dental insurance", vision: "Vision insurance",
+  disability_short: "Short-term disability", disability_long: "Long-term disability", income_protection: "Income protection",
+  life: "Life insurance", occupational_accident: "Occupational accident", professional_liability: "Professional liability (E&O)",
+  general_liability: "General liability", cyber_liability: "Cyber liability", equipment: "Business equipment",
+  commercial_auto: "Commercial auto",
+};
+export type StatementResult = "matched" | "mismatch" | "unmatched" | "unreadable";
+export type StatementLine = {
+  n: number; type: string; reference: string; amountCents: number | null; period: string; status: string; problem?: string;
+  result?: StatementResult; recordId?: string;
+};
+export type StatementIssue = { kind: string; subject: string; detail: string; severity: string; line?: number | null };
+export type StatementSummary = {
+  lines: number; matched: number; mismatch: number; unmatched: number; unreadable: number; issues: number;
+  totalsCents: Record<string, number>;
+};
+export type PartnerStatement = {
+  id: string; partner: string; period: string; format: "csv" | "jsonl"; superseded: boolean; supersedes: string | null;
+  supersededAt?: string; summary: StatementSummary; importedBy?: string; simulated?: boolean; createdAt: string;
+  lines?: StatementLine[]; issues?: StatementIssue[]; duplicate?: boolean;
+};
+/** Statement files: CSV with a header row, or one JSON object per line (backend statements.MAX_BYTES). */
+export const STATEMENT_MAX_BYTES = 2 * 1024 * 1024;
+export const STATEMENT_RESULT: Record<StatementResult, { label: string; variant: Variant }> = {
+  matched: { label: "Matched", variant: "success" }, mismatch: { label: "Differs", variant: "warning" },
+  unmatched: { label: "Not in our records", variant: "destructive" }, unreadable: { label: "Unreadable", variant: "secondary" },
+};
+export type LedgerEntry = {
+  seq: number; at: string; fund: string; kind: string; memo: string; lines: { account: string; amount: number }[];
+  refs: Record<string, unknown>; idem: string | null; settlement: string; hash: string; prevHash: string;
+};
+export type PartnerCall = {
+  id: string; partner: string; operation: string; status: "ok" | "refused" | "unavailable" | string; error: string;
+  latencyMs: number; simulated: boolean; userId: string | null; createdAt: string;
+};
+/** The rules-based assessment a Safety Net advance application was made with (funding.assessment_for_reviewer). */
+export type ReviewerAssessment = {
+  id: string; userId: string; product: string; tier: string; points: number; components: RankingComponent[]; signals: Signal[];
+  limitCents: number; limitBasis: Record<string, number>; feeBps: number; summary: Record<string, number | string | null>;
+  excluded: Record<string, number>; verificationLevel: number; narrative?: { text: string; source: "model" | "template"; template?: string };
+  createdAt: string;
+};
+export const adminDocumentUrl = (id: string) => `${BASE}/admin/assistance/documents/${encodeURIComponent(id)}`;
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 export const APPROVAL_KIND_LABEL: Record<string, string> = {
   income_bridge: "Safety Net advance", assistance_grant: "Assistance grant", liquidity_allocation: "Liquidity draw",
   sponsored_program: "Sponsored program",

@@ -145,6 +145,18 @@ export async function apiGet<T = unknown>(path: string): Promise<T | null> {
   }
 }
 
+const inFlight = new Map<string, Promise<unknown>>();
+
+/** Components that ask for the same thing at the same moment share one request. Nothing is kept once it settles. */
+export function shareInFlight<T>(key: string, load: () => Promise<T>): Promise<T> {
+  let pending = inFlight.get(key) as Promise<T> | undefined;
+  if (!pending) {
+    pending = load().finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
+  }
+  return pending;
+}
+
 /** Fire-and-forget POST for action buttons. Never throws — UI stays mock-driven. */
 export async function apiPost<T = unknown>(path: string, body?: unknown): Promise<T | null> {
   if (!API_URL) return null;

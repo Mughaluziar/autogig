@@ -48,6 +48,34 @@ def _aware(value):
     return value
 
 
+def connection_health(account: dict) -> dict:
+    """How an order account's connection is doing, for the Accounts page and the Account Keeper agent.
+
+    status: healthy | failing (the last poll failed, or polls keep failing) | needs_reauth (the platform refused the
+    credentials: the user must reconnect) | disconnected | email_only (no API connection to poll)."""
+    failures = int(account.get("consecutive_failures") or 0)
+    kind = (account.get("connection") or {}).get("kind", "email")
+    state = account.get("status", "active")
+    if state == "disabled":
+        status = "disconnected"
+    elif state == "needs_reauth":
+        status = "needs_reauth"
+    elif kind not in API_CONNECTION_KINDS:
+        status = "email_only"
+    elif failures or account.get("last_sync_status") == "error":
+        status = "failing"
+    else:
+        status = "healthy"
+    last = _aware(account.get("last_sync_at"))
+    return {"status": status,
+            "lastSyncAt": last.strftime("%Y-%m-%dT%H:%M:%SZ") if isinstance(last, datetime) else None,
+            "lastError": account.get("last_sync_error") if status in ("failing", "needs_reauth") else None,
+            "consecutiveFailures": failures}
+
+
+UNHEALTHY = ("failing", "needs_reauth")
+
+
 def _clean(doc: dict | None) -> dict | None:
     if doc is None:
         return None

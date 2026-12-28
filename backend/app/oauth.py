@@ -311,7 +311,7 @@ async def verify_apple_id_token(id_token: str, nonce: str) -> dict:
         raise OAuthError("rejected")
     try:
         claims = jwt.decode(id_token, jwt.PyJWK(key).key, algorithms=["RS256"],
-                            audience=s.apple_client_id, issuer=APPLE_ISSUER)
+                            audience=s.apple_client_id, issuer=APPLE_ISSUER, leeway=_clock_leeway())
     except jwt.PyJWTError:
         raise OAuthError("rejected")
     if not nonce or not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
@@ -443,3 +443,9 @@ async def create_signup_proof(email_key: str) -> str:
 async def take_signup_proof(code: str, email_key: str) -> bool:
     proof = await _take("signup_proofs", code)
     return proof is not None and secrets.compare_digest(proof["email_key"], email_key)
+
+
+def _clock_leeway() -> int:
+    """Seconds of clock difference accepted on an id token's iat/exp (imported late: auth imports this module's users)."""
+    from .auth import CLOCK_LEEWAY_SECONDS
+    return CLOCK_LEEWAY_SECONDS

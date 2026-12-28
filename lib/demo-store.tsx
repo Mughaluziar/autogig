@@ -90,6 +90,11 @@ type DemoStoreValue = {
   updateCalendarEvents: (fn: (events: Row[]) => Row[]) => void;
   /** Replace one feature-owned slice of the workspace (see useWorkspaceSlice). */
   updateSlice: <T,>(key: string, fn: (current: T | undefined) => T) => void;
+  /**
+   * Forget browser data that has moved to the server (the fleet slice, marketplace profiles, the Radar pipeline),
+   * with the normal workspace save. Call only after the server confirmed the import.
+   */
+  clearMigrated: (what: "fleet" | "accounts" | "radarApplications") => void;
   reset: () => void;
 };
 
@@ -161,6 +166,7 @@ function selectByKey(state: DemoState, key: string): unknown {
 export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const role = user?.role ?? null;
   const [state, setState] = React.useState<DemoState>(() => initialState());
   const [hydrated, setHydrated] = React.useState(false);
   const [conflict, setConflict] = React.useState(false);
@@ -206,6 +212,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     setHydrated(false);
     setState(initialState());
     if (!userId) return;
+    // Insurance partners have no agency workspace or plan: the server refuses these routes for them, so never
+    // ask. The store is ready at once with its empty state and, as `loadedFor` stays unset, never saves either.
+    if (role === "insurer") {
+      setHydrated(true);
+      return;
+    }
     void Promise.all([
       apiGet<Workspace>("/api/state"),
       apiGet<Monetization>("/api/user-monetization"),
@@ -219,7 +231,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, mergeSaved]);
+  }, [userId, role, mergeSaved]);
 
   // Saves are debounced so rapid clicks batch into one write, and chained so
   // each one sends the version returned by the previous save.
@@ -324,6 +336,16 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       mutate((d) => {
         const slices = (d.slices ??= {});
         slices[key] = fn(slices[key] as T | undefined);
+      }),
+    [mutate]
+  );
+
+  const clearMigrated = React.useCallback(
+    (what: "fleet" | "accounts" | "radarApplications") =>
+      mutate((d) => {
+        if (what === "fleet") { if (d.slices) delete d.slices.fleet; }
+        else if (what === "accounts") d.accounts = [];
+        else if (d.radar) d.radar.applications = [];
       }),
     [mutate]
   );
@@ -465,7 +487,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     radarPatchApp: radarPatchAppCb, radarRemoveApp: radarRemoveAppCb,
     radarToggleSaved: radarToggleSavedCb, radarDismiss: radarDismissCb,
     radarSetGoal: radarSetGoalCb,
-    hydrated, conflict, updateLedger, updateCalendarEvents, updateSlice,
+    hydrated, conflict, updateLedger, updateCalendarEvents, updateSlice, clearMigrated,
     reset,
   };
   return <DemoStoreContext.Provider value={value}>{children}</DemoStoreContext.Provider>;

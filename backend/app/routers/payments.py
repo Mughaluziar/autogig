@@ -13,12 +13,21 @@ Platform owner only:
                                        with probe=true Stripe's account and
                                        webhook endpoint (payments/readiness.py)
   GET /api/payments/stripe/events      recent webhook deliveries (events.py)
+  POST /api/payments/stripe/replay     re-read recent Stripe events and apply
+                                       any the webhook missed (replay.py)
+
+Signed in (any account): the payout account (Stripe Connect Express)
+  GET  /api/payouts/stripe-account?refresh=false|true   status
+  POST /api/payouts/stripe-account/onboard     -> {url} Stripe onboarding
+  POST /api/payouts/stripe-account/dashboard   -> {url} Express dashboard
 
 Public (no session; the token is the credential):
   GET  /api/pay/{token}                what the pay page shows
   POST /api/pay/{token}/checkout       {method, milestoneId?} -> {url}
   POST /api/payments/stripe/webhook    Stripe-signed events (plan and credit-pack
                                        events go to routers/billing.py)
+  POST /api/payments/stripe/connect-webhook   Connect events (payments/connect.py),
+                                       signed with STRIPE_CONNECT_WEBHOOK_SECRET
 
 The amount charged always comes from the stored snapshot, never from the
 request. A milestone counts as paid only when Stripe's signed webhook says
@@ -41,7 +50,7 @@ from pydantic import BaseModel, Field, field_validator
 from .. import db, email as mail, repo
 from ..auth import current_user, require_owner
 from ..config import get_settings
-from ..payments import events, readiness, reversals, store
+from ..payments import connect, events, readiness, replay, reversals, store
 from ..payments import stripe_api
 from . import billing
 
@@ -496,33 +505,29 @@ async def start_checkout(token: str, body: CheckoutIn):
     return {"url": session["url"]}
 
 
-@public_router.post("/payments/stripe/webhook")
-async def stripe_webhook(request: Request):
-    """Stripe events, authenticated by the Stripe-Signature header. Only
-    payments created by a pay link (metadata pay_token) count. Every event
-    with an id goes through the event log (payments/events.py): a repeated
-    id is answered as a duplicate without running anything again, unless the
-    earlier attempt failed. A handler error returns 500 so Stripe retries."""
-    settings = get_settings()
-    secret = settings.stripe_webhook_secret
+def _verified_event(raw: bytes, header: str, secret: str | None, what: str) -> dict | None:
     if not secret:
-        raise HTTPException(503, "Stripe webhook signing secret is not configured.")
-    raw = await request.body()
+        raise HTTPException(503, f"{what} signing secret is not configured.")
     if len(raw) > _MAX_WEBHOOK_BYTES:
         raise HTTPException(413, "Webhook payload too large.")
-    if not stripe_api.verify_signature(raw, request.headers.get("stripe-signature", ""), secret):
+    if not stripe_api.verify_signature(raw, header, secret):
         raise HTTPException(400, "Invalid Stripe signature.")
     try:
         event = json.loads(raw)
     except ValueError:
         raise HTTPException(400, "Webhook body is not JSON.")
-    if not isinstance(event, dict):
-        return {"received": True}
+    return event if isinstance(event, dict) else None
+
+
+async def process_event(event: dict, handler=None) -> dict:
+    """Claim the event id in the log, run the handler, record the outcome. Shared by the webhooks and the replay
+    of missed events (payments/replay.py), so an event applies once whichever path delivers it first."""
+    handler = handler or _handle_event
     event_id = str(event.get("id") or "")
     if event_id and not await events.claim(event):
         return {"received": True, "duplicate": True}
     try:
-        result = await _handle_event(event)
+        result = await handler(event)
     except Exception:
         if event_id:
             await events.finish(event_id, "error")
@@ -532,7 +537,36 @@ async def stripe_webhook(request: Request):
     return result
 
 
-PAY_LINK_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded", "charge.refunded",
+@public_router.post("/payments/stripe/webhook")
+async def stripe_webhook(request: Request):
+    """Stripe events, authenticated by the Stripe-Signature header. Only
+    payments created by a pay link (metadata pay_token) count. Every event
+    with an id goes through the event log (payments/events.py): a repeated
+    id is answered as a duplicate without running anything again, unless the
+    earlier attempt failed. A handler error returns 500 so Stripe retries."""
+    raw = await request.body()
+    event = _verified_event(raw, request.headers.get("stripe-signature", ""), get_settings().stripe_webhook_secret,
+                            "Stripe webhook")
+    if event is None:
+        return {"received": True}
+    return await process_event(event)
+
+
+@public_router.post("/payments/stripe/connect-webhook")
+async def stripe_connect_webhook(request: Request):
+    """Events on connected accounts (Stripe Connect): account.updated, account.application.deauthorized,
+    payout.paid, payout.failed. Signed with the Connect endpoint's own secret (STRIPE_CONNECT_WEBHOOK_SECRET) and
+    logged and de-duplicated like the platform webhook."""
+    raw = await request.body()
+    event = _verified_event(raw, request.headers.get("stripe-signature", ""),
+                            get_settings().stripe_connect_webhook_secret, "Stripe Connect webhook")
+    if event is None:
+        return {"received": True}
+    return await process_event(event, connect.handle_event)
+
+
+PAY_LINK_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded",
+                   "checkout.session.async_payment_failed", "checkout.session.expired", "charge.refunded",
                    "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed")
 
 
@@ -543,8 +577,14 @@ async def _handle_event(event: dict) -> dict:
         return handled
     etype = event.get("type")
     obj = (event.get("data") or {}).get("object") or {}
+    if etype in connect.PLATFORM_CONNECT_EVENTS:
+        return await connect.handle_event(event)
     if etype not in PAY_LINK_EVENTS or not isinstance(obj, dict):
         return {"received": True}
+    if etype == "checkout.session.expired":
+        return {"received": True}  # the client left the page; the milestone stays open
+    if etype == "checkout.session.async_payment_failed":
+        return await _session_failed(obj)
     if etype == "charge.refunded":
         return await _charge_refunded(obj)
     if etype.startswith("charge.dispute."):
@@ -613,6 +653,21 @@ async def _session_paid(session: dict) -> dict:
                           f"A second payment of {_money(amount)} arrived for {label}, which was already paid. Refund it from Stripe if it's a duplicate.",
                           kind="warning")
     return {"received": True, "paid": False, "extra": True}
+
+
+async def _session_failed(session: dict) -> dict:
+    """checkout.session.async_payment_failed: a delayed method (crypto) didn't settle. Nothing was paid; the
+    milestone stays open and the owner hears about it."""
+    meta = session.get("metadata") or {}
+    token, milestone_id = str(meta.get("pay_token") or ""), str(meta.get("milestone_id") or "")
+    link = await store.get_by_token(token) if token and _TOKEN_RE.match(token) else None
+    milestone = next((m for m in (link or {}).get("milestones", []) if m["id"] == milestone_id), None)
+    if not link or not milestone:
+        return {"received": True}
+    await repo.notify(link["user_id"], "Client payment didn't go through",
+                      f"{link.get('client') or 'Your client'}'s payment for {_label(link, milestone['title'])} failed to "
+                      "settle. It's still open on the pay page.", kind="warning")
+    return {"received": True, "status": "failed"}
 
 
 async def _change_link(link: dict, change) -> tuple[dict | None, dict]:
@@ -748,3 +803,43 @@ async def stripe_readiness(probe: bool = False, owner: dict = Depends(require_ow
 async def stripe_events(limit: int = Query(50, ge=1, le=200), owner: dict = Depends(require_owner)):
     """Recent webhook deliveries: type, outcome and Stripe object ids only."""
     return {"events": await events.recent(limit)}
+
+
+@router.post("/payments/stripe/replay")
+async def stripe_replay(owner: dict = Depends(require_owner)):
+    """Run the missed-event recovery now (the scheduler runs it on its own; payments/replay.py)."""
+    return await replay.run_stripe_event_replay()
+
+
+# --------------------------------------------------------------------------- #
+# Payout account (Stripe Connect Express), payments/connect.py
+# --------------------------------------------------------------------------- #
+def _connect_error(exc: connect.ConnectError) -> HTTPException:
+    return HTTPException(exc.status, str(exc))
+
+
+@router.get("/payouts/stripe-account")
+async def payout_account(refresh: bool = False, user: dict = Depends(current_user)):
+    """The caller's payout account. configured:false when Stripe isn't set up (nothing to connect yet)."""
+    row = await (connect.refresh(user) if refresh else connect.of_user(user["id"]))
+    return {**connect.view(row), "payoutPage": connect.payout_page(user),
+            "railActive": readiness.connect_payouts(get_settings())}
+
+
+@router.post("/payouts/stripe-account/onboard")
+async def payout_account_onboard(user: dict = Depends(current_user)):
+    """Create the Express account on first use and return Stripe's single-use onboarding link."""
+    try:
+        url = await connect.onboarding_link(user)
+    except connect.ConnectError as exc:
+        raise _connect_error(exc)
+    return {"url": url, "account": connect.view(await connect.of_user(user["id"]))}
+
+
+@router.post("/payouts/stripe-account/dashboard")
+async def payout_account_dashboard(user: dict = Depends(current_user)):
+    """A single-use login link to the member's Stripe Express dashboard (bank details, payout history)."""
+    try:
+        return {"url": await connect.dashboard_link(user)}
+    except connect.ConnectError as exc:
+        raise _connect_error(exc)

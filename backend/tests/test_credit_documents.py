@@ -111,3 +111,15 @@ def test_upload_rejects_oversized_chunked_body(setup, client, monkeypatch):
                          headers={**fl, "Content-Type": "application/json"}, content=chunks)
     assert result.status_code == 413
     assert client.get("/api/credit/applications", headers=fl).json()[0]["documents"] == []
+
+
+def test_stored_bytes_are_encrypted_and_downloads_return_the_original(client, owner, setup):
+    """Field-level encryption (TOKEN_ENCRYPTION_KEY): the stored record holds a sealed token, never the file."""
+    from app.capital import store as capital_store
+    fl, app_id = setup
+    doc = upload(client, fl, app_id, PDF).json()
+    assert "data" not in doc
+    stored = client.portal.call(capital_store.get, "credit_documents", doc["id"])
+    assert isinstance(stored["data"], dict) and stored["data"]["enc"] == "v1" and stored["encrypted"] is True
+    assert b"%PDF" not in repr(stored["data"]).encode()
+    assert client.get(f"/api/credit/documents/{doc['id']}", headers=fl).content == PDF

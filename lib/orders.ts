@@ -67,6 +67,17 @@ export type OrderEvent = {
   time: string;
 };
 
+export type HealthStatus = "healthy" | "failing" | "needs_reauth" | "email_only" | "disconnected";
+
+/** How an account's connection is doing (docs/marketplace-accounts.md "Connection health"). */
+export type ConnectionHealth = {
+  status: HealthStatus;
+  lastSyncAt: string | null;
+  /** Set only for failing and needs_reauth. */
+  lastError: string | null;
+  consecutiveFailures: number;
+};
+
 export type OrderAccount = {
   id: string;
   platform: string;
@@ -82,6 +93,8 @@ export type OrderAccount = {
   consecutiveFailures: number;
   nextSyncAt: string | null;
   createdAt: string;
+  /** Absent in answers from older servers and the sample data; use healthOf() from connection-health. */
+  health?: ConnectionHealth;
 };
 
 export type PlatformCapability = {

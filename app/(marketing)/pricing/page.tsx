@@ -8,6 +8,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { subscriptionPlans as subscriptionPlansSeed } from "@/lib/mock-data";
 import { useEntity } from "@/lib/use-entity";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
+import { InsuranceEntitlements } from "@/components/protection/partner-entitlements";
 
 // Plans are sold monthly only (backend/app/pricing.py PLAN_INTERVAL), so this page shows monthly prices and
 // no yearly option: it never shows a price checkout can't charge. A yearly price would also have to end in .99.
@@ -41,7 +42,7 @@ export default function PricingPage() {
             >
               {t.highlight && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <Badge className="gap-1"><Sparkles className="size-3" /> Most popular</Badge>
+                  <Badge className="gap-1"><Sparkles className="size-3" /> Full fleet</Badge>
                 </div>
               )}
               <CardHeader>
@@ -79,6 +80,7 @@ export default function PricingPage() {
             </Card>
           ))}
         </div>
+        <div className="mx-auto mt-10 max-w-4xl"><InsuranceEntitlements /></div>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           {SUBSCRIPTIONS_LIVE ? "Every paid plan starts with a 3-day trial — share or refer and it extends to 7 days." : "Nothing is charged during the beta."}
         </p>
@@ -92,7 +94,7 @@ export default function PricingPage() {
               <Rocket className="size-10" />
               <h3 className="text-2xl font-bold">Find your next client this week</h3>
               <p className="max-w-md text-white/85">
-                Run your first job scan, get a proposal drafted, and send it — on the free plan.
+                Run your first job scan and get a proposal drafted on the free plan. You review it and send it yourself.
               </p>
               <Button size="lg" variant="secondary" className="mt-2" asChild>
                 <Link href="/signup">Start free</Link>

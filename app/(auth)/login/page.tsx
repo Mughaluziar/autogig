@@ -118,7 +118,7 @@ export default function LoginPage() {
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <r.icon className={cn("size-3.5 shrink-0", active && "text-blue-600 dark:text-blue-400")} />
+                <r.icon className={cn("size-3.5 shrink-0", active && "text-violet-600 dark:text-violet-400")} />
                 <span className="truncate">{r.label}</span>
               </button>
             );
@@ -134,7 +134,7 @@ export default function LoginPage() {
             type="email"
             autoComplete="email"
             placeholder="Email address"
-            className="h-11 rounded-xl border-transparent bg-[#EAECEF] px-4 text-sm focus-visible:border-blue-500/40 focus-visible:bg-white focus-visible:ring-0 dark:bg-muted/70 dark:focus-visible:bg-card"
+            className="h-11 rounded-xl border-transparent bg-[#EAECEF] px-4 text-sm focus-visible:border-violet-500/40 focus-visible:bg-white focus-visible:ring-0 dark:bg-muted/70 dark:focus-visible:bg-card"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -147,7 +147,7 @@ export default function LoginPage() {
             type="password"
             autoComplete="current-password"
             placeholder="Password"
-            className="h-11 rounded-xl border-transparent bg-[#EAECEF] px-4 text-sm focus-visible:border-blue-500/40 focus-visible:bg-white focus-visible:ring-0 dark:bg-muted/70 dark:focus-visible:bg-card"
+            className="h-11 rounded-xl border-transparent bg-[#EAECEF] px-4 text-sm focus-visible:border-violet-500/40 focus-visible:bg-white focus-visible:ring-0 dark:bg-muted/70 dark:focus-visible:bg-card"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

@@ -11,6 +11,7 @@ import { usd } from "@/lib/capital";
 import { isWalletAddress, shortAddress, useBankingOverview, type CryptoAddress, type Transfer } from "@/lib/banking";
 import { errorText } from "@/lib/marketplace";
 import { CHAIN_NAMES, connect, useWallets, type DiscoveredWallet } from "@/lib/wallets";
+import { signMessage } from "@/lib/token";
 import { Figure, Frame, Loading } from "@/components/marketplace/common";
 import { bankingLinks } from "./links";
 import { TransferRow } from "./overview";
@@ -71,7 +72,10 @@ function LinkedWallets({ wallets, onChanged }: { wallets: CryptoAddress[]; onCha
   const [source, setSource] = React.useState<"manual" | "browser_wallet">("manual");
   const [chain, setChain] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
+  // The wallet that will sign the ownership message: the one the address came from, else the only one installed.
+  const [signer, setSigner] = React.useState<DiscoveredWallet | null>(null);
   const ok = isWalletAddress(address);
+  const signerFor = signer ?? (browser.wallets.length === 1 ? browser.wallets[0] : null);
 
   const fromBrowser = async (w: DiscoveredWallet) => {
     setBusy(`connect:${w.id}`);
@@ -79,6 +83,7 @@ function LinkedWallets({ wallets, onChanged }: { wallets: CryptoAddress[]; onCha
       const account = await connect(w);
       setAddress(account.address);
       setSource("browser_wallet");
+      setSigner(w);
       if (!label) setLabel(w.name);
       setChain(account.chainId ? CHAIN_NAMES[account.chainId] ?? `chain ${account.chainId}` : null);
     } catch (err) {
@@ -90,12 +95,27 @@ function LinkedWallets({ wallets, onChanged }: { wallets: CryptoAddress[]; onCha
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!signerFor) {
+      return toast({ title: "Sign with the wallet", description: "Linking proves the wallet is yours with a signature. Open this page in a browser with that wallet installed." });
+    }
     setBusy("add");
-    const res = await apiCall("/api/banking/crypto/addresses", { label: label.trim(), address: address.trim(), source });
-    setBusy(null);
-    if (!res || res.status >= 400) return toast({ title: "Wallet not linked", description: errorText(res?.data) });
-    toast({ title: "Wallet linked", variant: "success" });
-    setLabel(""); setAddress(""); setSource("manual"); setChain(null);
+    try {
+      const challenge = await apiCall("/api/banking/crypto/addresses/challenge", { address: address.trim() });
+      if (!challenge || challenge.status >= 400) return toast({ title: "Wallet not linked", description: errorText(challenge?.data) });
+      const message = String((challenge.data as { message?: string })?.message ?? "");
+      let signature: string;
+      try {
+        signature = await signMessage(address.trim(), message, signerFor.provider);
+      } catch (err) {
+        return toast({ title: "Wallet didn't sign", description: err instanceof Error ? err.message : "The wallet declined the request." });
+      }
+      const res = await apiCall("/api/banking/crypto/addresses", { label: label.trim(), address: address.trim(), source, signature });
+      if (!res || res.status >= 400) return toast({ title: "Wallet not linked", description: errorText(res?.data) });
+      toast({ title: "Wallet linked", variant: "success" });
+      setLabel(""); setAddress(""); setSource("manual"); setChain(null); setSigner(null);
+    } finally {
+      setBusy(null);
+    }
     onChanged();
   };
 
@@ -150,7 +170,7 @@ function LinkedWallets({ wallets, onChanged }: { wallets: CryptoAddress[]; onCha
           </div>
         )}
         {browser.searched && browser.wallets.length === 0 && (
-          <p className="text-xs text-muted-foreground">No browser wallet found. Paste the address instead.</p>
+          <p className="text-xs text-muted-foreground">No browser wallet found. Linking needs a signature from the wallet, so open this page where the wallet is installed.</p>
         )}
         <div className="grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <div className="space-y-1.5">
@@ -166,6 +186,7 @@ function LinkedWallets({ wallets, onChanged }: { wallets: CryptoAddress[]; onCha
         {chain && chain !== "Base" && (
           <p className="text-xs text-warning">Your wallet is on {chain}. AutoGig uses Base; the same address works there, but switch networks in your wallet before moving real funds.</p>
         )}
+        {ok && <p className="text-xs text-muted-foreground">Your wallet will ask you to sign a short message. It proves the address is yours and costs nothing.</p>}
         {address && !ok && <p role="alert" className="text-xs text-destructive">Enter a 0x… address (42 characters).</p>}
         <Button type="submit" variant="gradient" disabled={!ok || busy !== null}>{busy === "add" ? <Loader2 className="animate-spin" /> : <Plus />} Link wallet</Button>
       </form>

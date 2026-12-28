@@ -1,8 +1,8 @@
 "use client";
 import * as React from "react";
-import Link from "@/components/shared/workspace-link";
-import { useWorkspaceRouter as useRouter } from "@/components/shared/workspace-link";
-
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useFleetRoutes } from "./fleet-routes";
 import { History, Maximize2, Minimize2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatRelative } from "@/lib/utils";
@@ -80,8 +80,10 @@ export function LiveMap({
 }) {
   const reduced = useReducedMotion();
   const router = useRouter();
-  const [expanded, setExpanded] = React.useState(false);
+  const routes = useFleetRoutes();
   const [fit, setFit] = React.useState(false);
+  // Phones start fitted to the width (the whole map at a glance); "Actual size" scrolls sideways inside the panel.
+  React.useEffect(() => { if (window.matchMedia("(max-width: 639px)").matches) setFit(true); }, []);
   const [replay, setReplay] = React.useState<{ agentId: string; caption: string } | null>(null);
   const replayTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => { if (replayTimer.current) clearTimeout(replayTimer.current); }, []);
@@ -99,9 +101,9 @@ export function LiveMap({
   const health = (a: FleetAgent) => agentHealth(fleet, a, working.has(a.id));
   const pending = pendingApprovals(fleet);
   const outputs = [
-    { key: "approvals", label: "Approvals", sub: `${pending.length} waiting`, href: "/dashboard/agents/approvals", hot: pending.length > 0 },
-    { key: "pipeline", label: "Pipeline", sub: `${applications.length} tracked`, href: "/dashboard/job-radar", hot: false },
-    { key: "inbox", label: "Inbox", sub: `${pending.filter((p) => p.kind === "reply").length} replies drafted`, href: "/dashboard/conversations", hot: false },
+    { key: "approvals", label: "Approvals", sub: `${pending.length} waiting`, href: routes.approvals, hot: pending.length > 0 },
+    { key: "pipeline", label: "Pipeline", sub: `${applications.length} tracked`, href: routes.jobRadar, hot: false },
+    { key: "inbox", label: "Inbox", sub: `${pending.filter((p) => p.kind === "reply").length} replies drafted`, href: routes.inbox, hot: false },
   ];
 
   const srcY = spread(Math.max(sources.length, 1) + 1, SRC.h);
@@ -132,16 +134,15 @@ export function LiveMap({
   };
 
   return (
-    <section className={expanded ? "fixed inset-0 z-[80] overflow-auto bg-card p-3" : "panel overflow-hidden"}>
+    <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-3">
-        <h2 className="shrink-0 font-semibold">Live map</h2>
+        <h2 className="font-semibold">Live map</h2>
         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium", anyLive && !fleet.guardrails.killSwitch ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>
           <span className={cn("size-1.5 rounded-full", anyLive && !fleet.guardrails.killSwitch ? "animate-pulse bg-success" : "bg-muted-foreground")} />
           {fleet.guardrails.killSwitch ? "Kill switch on" : anyLive ? "Live" : "Idle"}
         </span>
         <span className="hidden text-xs text-muted-foreground md:inline">Moving lines show work in flight</span>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? "Close" : "Full screen"}</Button>
+        <div className="ml-auto flex items-center gap-1.5">
           <Button size="sm" variant="ghost" className="h-8 px-2.5" onClick={() => setFit((v) => !v)} aria-pressed={fit} title={fit ? "Actual size" : "Fit to width"}>
             {fit ? <Minimize2 /> : <Maximize2 />}<span className="hidden sm:inline">{fit ? "Actual size" : "Fit"}</span>
           </Button>
@@ -191,8 +192,8 @@ export function LiveMap({
             role="link"
             tabIndex={0}
             aria-label="Add a platform"
-            onClick={() => router.push("/dashboard/accounts")}
-            onKeyDown={(e) => { if (e.key === "Enter") router.push("/dashboard/accounts"); }}
+            onClick={() => router.push(routes.accounts)}
+            onKeyDown={(e) => { if (e.key === "Enter") router.push(routes.accounts); }}
           >
             <rect width={SRC.w} height={SRC.h} rx={10} fill="transparent" className="stroke-border" strokeDasharray="4 4" />
             <text x={SRC.w / 2} y={SRC.h / 2 + 4.5} textAnchor="middle" className="fill-muted-foreground" fontSize={12.5}>+ Add platform</text>
@@ -277,7 +278,7 @@ export function LiveMap({
         ) : (
           <span>No runs yet. Press Run on Scout to light up the map.</span>
         )}
-        <Link href="/dashboard/accounts" className="ml-auto hidden shrink-0 items-center gap-1 text-primary hover:underline sm:inline-flex">
+        <Link href={routes.accounts} className="ml-auto hidden shrink-0 items-center gap-1 text-primary hover:underline sm:inline-flex">
           <Plus className="size-3" /> Add platform
         </Link>
       </div>

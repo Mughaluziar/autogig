@@ -195,3 +195,33 @@ def test_the_endpoint_removes_the_stored_account_name(client, sent):
     body = {"messages": [{"role": "user", "content": "zara here: what are approvals? private"}]}
     assert client.post(URL, headers=_user(client), json=body).status_code == 200
     assert "zara" not in json.dumps(sent[0]["body"]["messages"][1:]).lower()
+
+
+@pytest.mark.parametrize("text,leak", [
+    ("my password is: hunter2", "hunter2"),
+    ("key gsk" + "_abcdefghijklmnop1234", "gsk_abc"),
+    ("resend re" + "_AbCdEfGh_1234567890abcdefgh", "re_AbC"),
+    ("aws AKIA" + "ABCDEFGHIJKLMNOP", "AKIAABC"),
+])
+def test_more_secret_shapes_are_removed(text, leak):
+    assert leak not in assistant.redact(text)
+
+
+def test_unproven_addresses_get_a_small_share(client, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "assistant_user_per_minute", 100)
+    monkeypatch.setattr(assistant, "UNPROVEN_PER_DAY", 2)
+    take = lambda: run(client, assistant.reserve, "u-unproven", True)
+    assert [take() is None for _ in range(3)] == [True, True, False]
+    assert run(client, assistant.reserve, "u-proven") is None
+
+
+def test_groq_uses_the_drafting_key_and_its_own_payload(client, sent, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "assistant_provider", "groq")
+    monkeypatch.setattr(s, "groq_api_key", "gsk" + "_test_not_real_000000000000")
+    assert client.post(URL, headers=_user(client), json=ASK).status_code == 200
+    body = sent[0]["body"]
+    assert sent[0]["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert body["model"] == "openai/gpt-oss-120b" and body["reasoning_effort"] == "low"
+    assert body["include_reasoning"] is False and "store" not in body

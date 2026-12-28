@@ -1,5 +1,6 @@
 import * as React from "react";
 
+/** Plain page title for utility pages. Same title scale as SectionHero (components/shared/section-hero.tsx), which feature pages use. */
 export function PageHeader({
   title,
   description,
@@ -13,7 +14,7 @@ export function PageHeader({
     <div className="mb-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{title}</h1>
           {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

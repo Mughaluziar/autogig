@@ -27,6 +27,15 @@ def fund_wallet(client, headers, cents):
     return acct
 
 
+def verify_identity(client, headers):
+    """Withdrawals to a bank need verified identity (verification/gates.py). A unique document number per member."""
+    import uuid
+    res = client.post("/api/verification/identity", headers=headers, json={
+        "legalName": "Test Person", "dateOfBirth": "1990-04-02", "country": "US", "idType": "passport",
+        "idNumber": "P" + uuid.uuid4().hex[:8].upper()})
+    assert res.status_code == 200 and res.json()["status"] == "passed", res.text
+
+
 def verified_investor(client, owner, email, wallet_cents=0):
     headers = bearer(signup(client, email=email, role="investor")["token"])
     verify(client, owner, headers, email, roles=("investor",))
@@ -82,6 +91,10 @@ def test_bank_account_linking_validates_and_verifies_micro_deposits(client):
 def test_transfers_move_balances_and_statement_adds_up(client):
     headers = bearer(signup(client, email="xfer@example.com")["token"])
     acct = fund_wallet(client, headers, 1_000_00)
+    unverified = client.post("/api/banking/transfers", headers=headers, json={
+        "kind": "withdraw", "amountCents": 100_00, "idempotencyKey": key(), "bankAccountId": acct["id"]})
+    assert unverified.status_code == 403 and unverified.json()["requires"] == ["identity"]
+    verify_identity(client, headers)
     assert balances(client, headers) == {"usdCents": 1_000_00, "usdcCents": 0}
 
     k = key()
@@ -135,7 +148,8 @@ def test_publishing_a_raise_needs_identity_and_a_verified_track_record(client, o
     draft = client.post("/api/marketplace/listings", headers=headers, json=raise_body(publish=False))
     assert draft.status_code == 200 and draft.json()["status"] == "draft" and draft.json()["grade"] == "E"
     blocked = client.post(f"/api/marketplace/listings/{draft.json()['id']}/publish", headers=headers)
-    assert blocked.status_code == 422 and len(blocked.json()["reasons"]) == 2
+    assert blocked.status_code == 403 and blocked.json()["code"] == "verification_required"
+    assert len(blocked.json()["reasons"]) == 2
     # Drafts are private.
     other = bearer(signup(client, email="peek@example.com")["token"])
     assert client.get(f"/api/marketplace/listings/{draft.json()['id']}", headers=other).status_code == 404

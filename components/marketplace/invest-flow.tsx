@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { VerifyButton } from "@/components/verification/verification-wizard";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BadgeCheck, CheckCircle2, Layers, Loader2, Lock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { Frame, FundingBar, GradeBadge, KindBadge, Loading, marketLinks } from "./common";
 
 const QUICK = [100_00, 250_00, 500_00, 1_000_00];
+/** Identity is verified in place (VerificationWizard); the investor attestation and risk acknowledgement stay in Capital. */
+const isIdentityReason = (r: string) => /identity/i.test(r);
 
 export function InvestFlow({ id, base, canRaise, verifyHref }: { id: string; base: string; canRaise: boolean; verifyHref: string }) {
   const isIndex = id === INDEX_ID;
@@ -72,7 +75,15 @@ function Flow({
         <h2 className="mt-3 text-lg font-semibold">Verify to invest</h2>
         <p className="mt-1 text-sm text-muted-foreground">The marketplace is open to identity-verified, accredited or professional investors.</p>
         <ul className="mx-auto mt-4 max-w-sm list-disc space-y-1 pl-5 text-left text-sm text-muted-foreground">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-        <Button className="mt-5" variant="gradient" asChild><Link href={verifyHref}>Start verification</Link></Button>
+        <div className="mt-5 flex flex-col items-center gap-2">
+          {reasons.some(isIdentityReason)
+            ? <VerifyButton variant="button" buttonVariant="gradient" size="default" steps={["identity"]} onClose={onDone}
+                reason="Verify your identity to invest in the marketplace.">Verify identity</VerifyButton>
+            : null}
+          {reasons.some((r) => !isIdentityReason(r)) && (
+            <Link href={verifyHref} className="text-sm font-medium text-primary hover:underline">Complete the investor attestation</Link>
+          )}
+        </div>
       </div>
     );
   }

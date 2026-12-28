@@ -72,7 +72,7 @@ export function PaywallDialog({
       </div>
       {choice === "pro" && (
         <ul className="mt-4 grid grid-cols-2 gap-1.5 text-xs text-muted-foreground">
-          {["Cancel anytime", "All agents unlocked", "Every marketplace", "Priority matching"].map((f) => (
+          {["Cancel anytime", "Unlimited job bids", "Unlimited profiles"].map((f) => (
             <li key={f} className="flex items-center gap-1.5"><Check className="size-3.5 text-success" />{f}</li>
           ))}
         </ul>

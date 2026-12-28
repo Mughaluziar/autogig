@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertCircle, CalendarClock, Check, Crown, ExternalLink, Gavel, Loader2, Receipt, Rocket, Undo2, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadState } from "@/components/shared/load-state";
+import { InsuranceEntitlements } from "@/components/protection/partner-entitlements";
 import { PlanCompare, type ComparePlan } from "@/components/billing/plan-compare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { ReceiptDialog } from "@/components/billing/receipt-dialog";
-import { openBillingPortal, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
+import { changePlan, openBillingPortal, planName, useBillingConfig, type Plan } from "@/components/checkout/billing";
 import { fmtDate, money } from "@/components/money/format";
 import { API_URL, apiCall } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/auth";
@@ -36,12 +37,7 @@ export default function FreelancerBillingPage() {
   const fromStore = useEntity<Monetization>("user-monetization", { plan: "free", bidCredits: 10, profileCredits: 2, purchases: [] });
   const server = usePool<Monetization>("/api/user-monetization", null);
   const credits = usePool<BidCredits>("/api/pool/bid-credits", null);
-  const [section,setSection] = React.useState("plans");
-  React.useEffect(()=>{
-    const tab = new URLSearchParams(window.location.search).get("tab") || window.location.hash.slice(1);
-    if (["usage","history"].includes(tab)) setSection(tab);
-  },[]);
-  const [busy, setBusy] = React.useState<"portal" | "cancel" | null>(null);
+  const [busy, setBusy] = React.useState<"portal" | "cancel" | "switch" | null>(null);
   const [receiptFor, setReceiptFor] = React.useState<string | null>(null);
 
   // With a backend, the server's own record (credits change when Stripe's webhook lands); the demo build uses its store.
@@ -64,6 +60,14 @@ export default function FreelancerBillingPage() {
     const err = await openBillingPortal();
     setBusy(null);
     if (err) toast({ title: "Couldn't open billing", description: err });
+  };
+  const switchPlan = async (to: string) => {
+    setBusy("switch");
+    const err = await changePlan(to);
+    setBusy(null);
+    if (err) return toast({ title: "Plan not changed", description: err });
+    toast({ title: `You're on ${planName(to)} now`, description: "The difference is prorated on your next invoice.", variant: "success" });
+    void reloadConfig(); server.reload();
   };
   const toggleCancel = async (cancel: boolean) => {
     setBusy("cancel");
@@ -89,13 +93,13 @@ export default function FreelancerBillingPage() {
 
   return (
     <>
-      <PageHeader title="Billing & Plan" description="Choose a plan or top up bid credits." />
+      <PageHeader title="Billing & Plan" description="Your plan, your bid credits for the freelancer pool, and receipts for everything you've bought." />
       <LoadState loading={loading && !mon} error={error} onRetry={() => { server.reload(); credits.reload(); }} />
 
       {mon && (
         <div className="space-y-6">
           {/* Current plan */}
-          <section className={cn("workspace-hero !p-4", paid ? "border-primary/40 bg-card" : "bg-card")} data-testid="current-plan">
+          <section className={cn("relative overflow-hidden rounded-xl border p-4", paid ? "border-primary/40 bg-card" : "bg-card")} data-testid="current-plan">
             <div className="flex flex-col gap-4 md:flex-row md:items-center">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><Crown className={cn("size-4", paid && "text-warning")} /> Current plan</p>
@@ -108,7 +112,6 @@ export default function FreelancerBillingPage() {
                     <Link href="/checkout?plan=pro"><Rocket className="size-4" /> {trialAvailable && !paid ? `Try Pro free for ${trialDays} days` : "Upgrade to Pro"}</Link>
                   </Button>
                 )}
-                {!isPro && creditsOn && bidPack && <Button asChild variant="outline"><Link href="/checkout?pack=bids">Buy {bidPack.credits} credits · {money(bidPack.price)}</Link></Button>}
                 {sub?.canManage && (
                   <Button variant="outline" className="bg-background/60" disabled={busy === "portal"} onClick={portal}>
                     {busy === "portal" ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Manage billing
@@ -127,10 +130,10 @@ export default function FreelancerBillingPage() {
             <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 size-3.5 shrink-0" />Couldn&apos;t load plan details. Your plan and credits shown here are still current.</p>
           )}
 
-          <Tabs value={section} onValueChange={setSection}>
+          <Tabs defaultValue="usage">
             <TabsList>
-              <TabsTrigger value="plans">Plans</TabsTrigger>
               <TabsTrigger value="usage">Usage</TabsTrigger>
+              <TabsTrigger value="plans">Plans</TabsTrigger>
               <TabsTrigger value="history">Billing history</TabsTrigger>
             </TabsList>
             <TabsContent value="usage">
@@ -167,7 +170,7 @@ export default function FreelancerBillingPage() {
               </CardHeader>
               <CardContent>
                 {!credits.data?.used.length ? (
-                  <p className="text-sm text-muted-foreground">No bids yet. <Link href="/freelancer/specs" className="font-medium text-primary hover:underline">Browse open specs</Link></p>
+                  <p className="text-sm text-muted-foreground">No bids yet. <Link href="/freelancer/contracts?tab=specs" className="font-medium text-primary hover:underline">Browse open specs</Link></p>
                 ) : (
                   <ul className="divide-y text-sm">
                     {credits.data.used.slice(0, 10).map((u) => (
@@ -191,8 +194,9 @@ export default function FreelancerBillingPage() {
           <section aria-labelledby="compare">
             <p id="compare" className="mb-3 text-sm font-semibold">Plans</p>
             {!config && configFailed ? <div className="flex flex-wrap items-center gap-3 py-8 text-sm text-muted-foreground" role="alert">Plans couldn&apos;t be loaded.<Button variant="outline" size="sm" onClick={() => void reloadConfig()}>Try again</Button></div> : !config ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading plans…</div> : (
-              <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal"} trialAvailable={trialAvailable} onSwitch={portal} />
+              <PlanCompare plans={plans as ComparePlan[]} plan={plan} paid={paid} canManage={Boolean(sub?.canManage)} busy={busy === "portal" || busy === "switch"} trialAvailable={trialAvailable} onSwitch={(id) => void switchPlan(id)} />
             )}
+            <div className="mt-6"><InsuranceEntitlements current={plan} /></div>
             {config && !config.live && (
               <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertCircle className="mt-px size-3.5 shrink-0" />
                 {config.simulated ? "Online checkout isn't switched on: on this development server, checkout can simulate a purchase and nothing is charged." : "Online checkout isn't switched on yet, so plans and bids can't be bought and nothing is charged."}

@@ -404,6 +404,7 @@ function LiveBidding({ platform }: { platform: keyof typeof PLATFORM_CFG }) {
                     </div>
                   </div>
                   <Textarea rows={7} value={proposal} onChange={(e) => setProposal(e.target.value)} placeholder="Generate with AI or write your own — nothing is submitted without your approval." />
+                  <p className="mt-2 text-xs text-muted-foreground">AI Draft sends the job text and your skills to Groq.</p>
                   <div className="mt-3 flex items-center gap-2">
                     <Button variant="gradient" disabled={!proposal || placing} onClick={place}>
                       {placing ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />} Approve &amp; submit

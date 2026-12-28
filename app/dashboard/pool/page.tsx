@@ -103,11 +103,11 @@ function Pool() {
         <TabsContent value="specs" className="mt-4 space-y-4">
           <LoadState loading={specs.loading} error={specs.error} onRetry={specs.reload} />
           {!specs.loading && !specs.error && !specs.data?.length && <EmptyState title="No specs yet" description="Broadcast your first spec to the freelancer pool." />}
-          {specs.data?.map((s) => {
+          {!!specs.data?.length && <div className="divide-y overflow-hidden rounded-xl border bg-card">{specs.data.map((s) => {
             // Open specs count the bids still waiting; once awarded or closed, the bids it received.
             const bidCount = s.status === "open" ? s.bidsIn : (s.bids?.length ?? s.bidsIn);
             return (
-            <Card key={s.id}>
+            <Card key={s.id} className="rounded-none border-0 bg-transparent shadow-none">
               <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
                 <CardTitle className="text-base">{s.title}</CardTitle>
                 <div className="flex items-center gap-2"><Badge variant="outline">{bidCount} bid{bidCount === 1 ? "" : "s"}</Badge><StatusBadge status={s.status} /></div>
@@ -115,7 +115,7 @@ function Pool() {
               <CardContent className="space-y-3 text-sm">
                 <p className="text-muted-foreground">{s.estHours} h est. · due {formatDate(s.deadline)}{s.maxRate ? ` · max ${formatCurrency(s.maxRate)}/h` : ""} · {(s.stack ?? []).join(", ")}</p>
                 {s.bids && s.bids.length > 0 && (
-                  <ul className="divide-y rounded-lg border">
+                  <ul className="divide-y border-t">
                     {s.bids.map((b) => (
                       <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                         <span><b>{b.freelancerName}</b> · {b.hours}h × {formatCurrency(b.rate)} = <b>{formatCurrency(b.total)}</b>{b.note && <span className="block text-xs text-muted-foreground">{b.note}</span>}</span>
@@ -139,14 +139,14 @@ function Pool() {
               </CardContent>
             </Card>
             );
-          })}
+          })}</div>}
         </TabsContent>
 
         <TabsContent value="contracts" className="mt-4 space-y-4">
           <LoadState loading={contracts.loading} error={contracts.error} onRetry={contracts.reload} />
           {!contracts.loading && !contracts.error && !contracts.data?.length && <EmptyState title="No contracts yet" description="Award a bid and the contract appears here." />}
-          {contracts.data?.map((c) => (
-            <Card key={c.id}>
+          {!!contracts.data?.length && <div className="divide-y overflow-hidden rounded-xl border bg-card">{contracts.data.map((c) => (
+            <Card key={c.id} className="rounded-none border-0 bg-transparent shadow-none">
               <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
                 <CardTitle className="text-base">{c.title} <span className="text-sm font-normal text-muted-foreground">· {c.freelancerName}</span></CardTitle>
                 <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ function Pool() {
                 </div>
               </CardHeader>
               <CardContent>
-                <ul className="divide-y rounded-lg border">
+                <ul className="divide-y border-t">
                   {c.milestones.map((m) => (
                     <li key={m.id} className="space-y-2 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -181,7 +181,7 @@ function Pool() {
                 </ul>
               </CardContent>
             </Card>
-          ))}
+          ))}</div>}
         </TabsContent>
 
         <TabsContent value="earnings" className="mt-4 space-y-4">

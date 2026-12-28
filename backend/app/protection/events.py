@@ -19,6 +19,8 @@ Event types
   legal.request.updated       {reference, status}
   identity.alert              {reference, severity, summary}
   payout.settled | payout.failed  {reference}                               assistance grant payouts
+  bank.transfer.settled | bank.transfer.returned  {reference, reason?}      savings transfers at a bank that settles
+                                                                            later (savings.py)
 Every event may carry `occurred_at` (ISO 8601); without one, arrival order is used.
 """
 import hmac
@@ -28,7 +30,7 @@ from ..config import get_settings
 from . import insurance
 from .store import claims, enrollments, legal_requests, monitoring
 
-PREFIXES = ("insurance.", "legal.", "identity.", "payout.")
+PREFIXES = ("insurance.", "legal.", "identity.", "payout.", "bank.")
 
 
 def sandbox_secret(provider: str) -> str | None:
@@ -118,4 +120,8 @@ async def apply(provider: str, event_type: str, data: dict) -> dict:
         from . import assistance
         out = await assistance.payout_event(provider, _str(data, "reference"), settled=event_type == "payout.settled")
         return {"matched": out is not None}
+    if event_type in ("bank.transfer.settled", "bank.transfer.returned"):
+        from . import savings
+        return await savings.bank_event(provider, _str(data, "reference"), settled=event_type == "bank.transfer.settled",
+                                        reason=_str(data, "reason", 300))
     return {"ignored": True}

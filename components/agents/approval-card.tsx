@@ -38,8 +38,9 @@ export function ApprovalCard({ approval, compact }: { approval: Approval; compac
   const meta = KIND_LABEL[approval.kind];
   const pending = approval.status === "pending";
 
-  const approve = () => {
-    resolveApproval(approval.id, "approved", body);
+  const approve = async () => {
+    // The provider reports a refusal (e.g. already handled in another tab) itself.
+    if (!(await resolveApproval(approval.id, "approved", body))) return;
     toast({
       title: "Copied to your clipboard",
       description: approval.url
@@ -90,7 +91,7 @@ export function ApprovalCard({ approval, compact }: { approval: Approval; compac
 
       {pending && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="gradient" onClick={approve}><Check /> {meta.verb}</Button>
+          <Button size="sm" variant="gradient" onClick={() => void approve()}><Check /> {meta.verb}</Button>
           <Button size="sm" variant="outline" onClick={() => setEditing((v) => !v)}>
             <Pencil /> {editing ? "Done editing" : "Edit"}
           </Button>

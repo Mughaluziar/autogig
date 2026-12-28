@@ -24,7 +24,6 @@ import {
   Bell,
   UserCog,
   User,
-  FileCheck2,
   Wallet,
   DollarSign,
   FolderKanban,
@@ -36,7 +35,6 @@ import {
   Rocket,
   Radar,
   Gift,
-  CalendarDays,
   Zap,
   PackageCheck,
   Landmark,
@@ -50,13 +48,15 @@ import {
 } from "lucide-react";
 
 export type NavItem = {
-  href: string; label: string; icon: LucideIcon; badge?: string; soon?: boolean; simulated?: boolean;
+  href: string; label: string; icon: LucideIcon; badge?: string; simulated?: boolean;
   /** Shown only to accounts holding this compliance permission (owners hold all). */
   permission?: string;
   /** Show a live count as the badge: "messages" = unread freelancer/agency messages (lib/messages.ts). */
   live?: "messages";
   /** Listed only when the session's `modules[module]` is true (the server's switch for that area). */
   module?: "protection";
+  /** Hidden when the session's `modules[module]` is true: a placeholder that the module's own page replaces. */
+  hideWithModule?: "protection";
 };
 export type NavSection = {
   title: string;
@@ -68,21 +68,30 @@ export type NavSection = {
 };
 
 /**
- * Pages that only show the shared demo dataset. The backend doesn't serve that
- * data to real accounts (see backend/app/main.py), so outside the
- * frontend-only demo these pages show "Coming soon".
+ * Pages that only show the shared demo dataset (or nothing yet). The backend doesn't serve that data to real accounts
+ * (see backend/app/main.py), so outside the frontend-only demo they aren't listed and their URLs open the live page
+ * that covers the same work. In the demo they still render.
  */
-export const DEMO_ONLY_ROUTES = [
-  "/dashboard/arbitrage", "/dashboard/margins", "/dashboard/hitl",
-  "/dashboard/personas", "/dashboard/portfolio",
-  "/dashboard/job-hunter", "/dashboard/marketing",
-  "/dashboard/calendar", "/dashboard/bidding",
-  "/freelancer/qa",
-  "/dashboard/clients", "/dashboard/contracts", "/dashboard/milestones", "/dashboard/freelancers",
-];
+export const RETIRED_ROUTES: Record<string, string> = {
+  "/dashboard/arbitrage": "/dashboard/pool",
+  "/dashboard/bidding": "/dashboard/gigs",
+  "/dashboard/calendar": "/dashboard/pool?tab=contracts",
+  "/dashboard/clients": "/dashboard/conversations",
+  "/dashboard/contracts": "/dashboard/pool?tab=contracts",
+  "/dashboard/freelancers": "/dashboard/pool",
+  "/dashboard/hitl": "/dashboard/agents/approvals",
+  "/dashboard/job-hunter": "/dashboard/job-radar",
+  "/dashboard/margins": "/dashboard/analytics/earnings",
+  "/dashboard/marketing": "/dashboard/growth",
+  "/dashboard/milestones": "/dashboard/pool?tab=contracts",
+  "/dashboard/personas": "/dashboard/profile",
+  "/dashboard/portfolio": "/dashboard/profile",
+  "/freelancer/qa": "/freelancer/contracts",
+};
 
-export const isDemoOnlyRoute = (path: string) =>
-  DEMO_ONLY_ROUTES.some((r) => path === r || path.startsWith(`${r}/`));
+/** Where a retired page sends the visitor, or null for a live page. */
+export const retiredTarget = (path: string): string | null =>
+  Object.entries(RETIRED_ROUTES).find(([r]) => path === r || path.startsWith(`${r}/`))?.[1] ?? null;
 
 export const adminNav: NavSection[] = [
   {
@@ -103,10 +112,11 @@ export const adminNav: NavSection[] = [
     items: [
       { href: "/dashboard/money", label: "Money", icon: DollarSign },
       { href: "/dashboard/banking", label: "Banking", icon: Wallet, simulated: true },
-      { href: "/dashboard/insurance", label: "Insurance", icon: ShieldCheck, simulated: true },
+      // Insurance is a section of Protection & Benefits: the placeholder shows only while that center is closed.
+      { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
+      { href: "/dashboard/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
       { href: "/dashboard/marketplace", label: "Marketplace", icon: Coins, simulated: true },
       { href: "/dashboard/capital", label: "Capital", icon: Landmark, simulated: true },
-      { href: "/dashboard/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/dashboard/protection/admin", label: "Benefits admin", icon: ShieldPlus, module: "protection", permission: "protection.view" },
       { href: "/dashboard/compliance", label: "Compliance", icon: Scale, permission: "compliance.view" },
       { href: "/dashboard/crypto-pools", label: "Crypto pools", icon: CircleDollarSign, permission: "compliance.view" },
@@ -135,7 +145,6 @@ export const adminNav: NavSection[] = [
       { href: "/dashboard/audit-log", label: "Audit Log", icon: ScrollText },
     ],
   },
-  { title: "Roadmap", collapsible: true, items: [{ href: "/dashboard/calendar", label: "Calendar", icon: CalendarDays }] },
 ];
 
 export const freelancerNav: NavSection[] = [
@@ -148,27 +157,26 @@ export const freelancerNav: NavSection[] = [
       { href: "/freelancer/gig-radar", label: "Gig Radar", icon: Briefcase },
       { href: "/freelancer/contracts", label: "My Contracts", icon: FolderKanban },
       { href: "/freelancer/messages", label: "Messages", icon: MessagesSquare, live: "messages" },
+      { href: "/freelancer/connected-accounts", label: "Connected Accounts", icon: Plug },
+    ],
+  },
+  {
+    // Same order and icons as the agency Finance section for the shared areas.
+    title: "Finance",
+    items: [
+      { href: "/freelancer/earnings", label: "Money & Earnings", icon: DollarSign },
+      { href: "/freelancer/banking", label: "Banking", icon: Wallet, simulated: true },
+      { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
+      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true, hideWithModule: "protection" },
+      { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
     ],
   },
   {
     title: "Account",
     items: [
-      { href: "/freelancer/earnings", label: "Money & Earnings", icon: Wallet },
-      { href: "/freelancer/banking", label: "Banking", icon: Landmark, simulated: true },
-      { href: "/freelancer/insurance", label: "Insurance", icon: ShieldCheck, simulated: true },
-      { href: "/freelancer/billing", label: "Billing & Plan", icon: CreditCard },
-      { href: "/freelancer/protection", label: "Protection & Benefits", icon: LifeBuoy, module: "protection" },
       { href: "/freelancer/profile", label: "My Profile", icon: User },
-      { href: "/freelancer/connected-accounts", label: "Connected Accounts", icon: Plug },
       { href: "/freelancer/settings", label: "Settings", icon: Settings },
       { href: "/freelancer/your-data", label: "Account & data", icon: ShieldCheck },
-    ],
-  },
-  {
-    title: "Roadmap",
-    collapsible: true,
-    items: [
-      { href: "/freelancer/qa", label: "QA & Submissions", icon: FileCheck2 },
     ],
   },
 ];

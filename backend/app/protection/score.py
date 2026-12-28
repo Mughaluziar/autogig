@@ -5,8 +5,10 @@ uninsured loss, no cash buffer, an income gap, an account takeover, no retiremen
 and the next step that would raise it. It is never used to rank, hide or gate jobs or members (acceptance test AT-16), and
 it is a different thing from the Reliability Ranking, which only exists for repayable funding (funding.py).
 
-Income-interruption alert (Plus and Pro): a member who usually earns, and has had no verified income this month or last,
-is told once per month, with the plan that fits (career support, savings, assistance, an advance).
+Income-gap alert (every plan, R2.3: an early warning is safety, not a perk): a member who usually earns is told, once per
+month, when the last complete month's verified income was zero or fell well below their rolling average, with the plan
+that fits (career support, savings, assistance, an advance). The alert is information: it never promises a payment, and
+insurance only pays through the insurer's own claim decision.
 """
 from .. import records, repo
 from . import catalog, earnings, entitlements, insurance, ledger, store
@@ -84,25 +86,61 @@ async def history(user_id: str) -> dict:
                                                 key=lambda r: r["month"])}
 
 
+GAP_BASELINE_MONTHS = 6          # complete months before the one checked
+GAP_MIN_ACTIVE = 3               # months with income among them: someone who "usually earns"
+GAP_DROP_PERMILLE = 500          # the checked month below half the rolling average is a significant drop
+GAP_NOTE = ("This is a heads-up, not a payment or a promise of one. Insurance pays only when the insurer approves a "
+            "claim, and advances and grants follow their own eligibility rules.")
+
+
+def income_gap(months: list[dict]) -> dict | None:
+    """From a monthly series ending with the current (partial) month: the last complete month against the average of
+    the GAP_BASELINE_MONTHS before it. None when there is nothing to say."""
+    if len(months) < GAP_BASELINE_MONTHS + 2:
+        return None
+    checked = months[-2]
+    baseline = [m["total"] for m in months[-2 - GAP_BASELINE_MONTHS:-2]]
+    if sum(1 for t in baseline if t > 0) < GAP_MIN_ACTIVE:
+        return None
+    average = sum(baseline) // len(baseline)
+    if average <= 0:
+        return None
+    if checked["total"] <= 0:
+        return {"kind": "zero", "month": checked["month"], "averageCents": average, "monthCents": 0, "dropPermille": 1000}
+    drop = 1000 - checked["total"] * 1000 // average
+    if drop >= GAP_DROP_PERMILLE:
+        return {"kind": "drop", "month": checked["month"], "averageCents": average, "monthCents": checked["total"],
+                "dropPermille": drop}
+    return None
+
+
+def _usd(cents: int) -> str:
+    return f"${cents / 100:,.0f}"
+
+
 async def interruption_check(user_id: str) -> dict | None:
-    """Alert once a month when a member who usually earns has had none this month or last."""
-    if not await entitlements.has(user_id, "safety_score_history"):
+    """Alert once per checked month (every plan) when verified income was zero or dropped sharply. Deduplicated by a
+    unique key, so the scheduled pass can run any number of times."""
+    h = await earnings.history(user_id, months=GAP_BASELINE_MONTHS + 2)
+    gap = income_gap(h["months"])
+    if gap is None:
         return None
-    h = await earnings.history(user_id, months=7)
-    months = [m["total"] for m in h["months"]]
-    usual = sum(1 for t in months[:-2] if t > 0) >= 3
-    if not usual or months[-1] or months[-2]:
-        return None
-    month = h["months"][-1]["month"]
+    if gap["kind"] == "zero":
+        title = f"No verified income in {gap['month']}"
+        body = (f"You usually earn about {_usd(gap['averageCents'])} a month. Your plan for getting work back, your "
+                "savings, emergency assistance and a Safety Net advance are in Protection & Benefits.")
+    else:
+        title = f"Income down {gap['dropPermille'] // 10}% in {gap['month']}"
+        body = (f"Verified income was {_usd(gap['monthCents'])} against your usual {_usd(gap['averageCents'])} a month. "
+                "Protection & Benefits has a plan for steadier work and the support you can use.")
     try:
-        alert = await store.alerts.insert({"user_id": user_id, "dedupe": f"income_gap:{month}", "kind": "income_gap",
-                                           "severity": "medium", "title": "No verified income for two months",
-                                           "body": "Your plan for getting work back, your savings, emergency assistance and a "
-                                                   "Safety Net advance are in Protection & Benefits.", "read": False})
+        alert = await store.alerts.insert({"user_id": user_id, "dedupe": f"income_gap:{gap['month']}", "kind": "income_gap",
+                                           "severity": "medium" if gap["kind"] == "drop" else "high", "title": title,
+                                           "body": f"{body} {GAP_NOTE}", "read": False, "detail": gap})
     except records.Conflict:
         return None
-    await repo.notify(user_id, "We noticed a gap in your income",
-                      "Open Protection & Benefits for a plan to get work back and the support you can use.", "info")
+    await repo.notify(user_id, title, "Open Protection & Benefits for a plan to get work back and the support you can use. "
+                      "This alert is not a payment or a promise of one.", "info")
     return alert
 
 

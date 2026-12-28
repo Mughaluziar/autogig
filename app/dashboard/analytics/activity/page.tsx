@@ -2,23 +2,21 @@
 import { StatCard, StatGroup } from "@/components/shared/stat-card";
 import { AnalyticsFrame } from "@/components/analytics/frame";
 import { ChartCard, EmptyChart, RankedBars, TrendArea } from "@/components/analytics/charts";
-import { agentMetrics, calendarMetrics, orderMetrics, outreachMetrics } from "@/components/analytics/data";
+import { agentMetrics, orderMetrics, outreachMetrics } from "@/components/analytics/data";
 
 export default function ActivityAnalyticsPage() {
   return (
-    <AnalyticsFrame title="Activity" description="What your agents, orders, outreach and calendar added up to over the selected range.">
+    <AnalyticsFrame title="Activity" description="What your agents, orders and outreach added up to over the selected range.">
       {({ src, w }) => {
         const a = agentMetrics(src, w);
         const ord = orderMetrics(src, w);
         const o = outreachMetrics(src, w);
-        const cal = calendarMetrics(src);
         return (
           <div className="space-y-6">
             <StatGroup>
               <StatCard label="Agent runs" value={String(a.runs)} hint={`${a.succeeded} succeeded · ${a.failed} failed`} />
               <StatCard label="Agent success rate" value={a.successRate === null ? "—" : `${a.successRate}%`} hint="finished runs only" />
               <StatCard label="Orders in range" value={String(ord.total)} hint={src.ordersAvailable ? `${ord.active} active now` : "connect accounts to track"} href="/dashboard/orders" />
-              <StatCard label="Calendar, next 7 days" value={String(cal.upcoming)} hint="Calendar is coming soon" />
             </StatGroup>
 
             <ChartCard title="Agent runs over time" subtitle="Dry runs excluded" table={{ columns: ["Period", "Runs"], rows: a.series.map((r) => [r.label, r.value]) }}>

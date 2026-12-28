@@ -1,11 +1,11 @@
 "use client";
+import { SummaryBar } from "@/components/shared/summary-bar";
 import * as React from "react";
 import Link from "next/link";
 import { Bell, Check, Minus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Stat } from "@/components/credit/common";
 import { usd } from "@/lib/capital";
 import {
   BASE, PENDING_LABEL, PLAN_LABEL, day, monthLabel, useProtectionGet,
@@ -104,7 +104,7 @@ function PlanTable({ data }: { data: Entitlements }) {
 const YesMark = () => <><Check className="mx-auto size-4 text-success" aria-hidden /><span className="sr-only">Included</span></>;
 const NoMark = () => <><Minus className="mx-auto size-4 text-muted-foreground" aria-hidden /><span className="sr-only">Not included</span></>;
 
-/** Four separate cards, never a total: cover is not money, savings are the member's, an advance is owed, a grant is not. */
+/** Four separate figures, never a total: cover is not money, savings are the member's, an advance is owed, a grant is not. */
 function Wallet({ cards, note }: { cards: WalletCard[]; note: string }) {
   return (
     <section aria-labelledby="protection-wallet" className="space-y-2">
@@ -112,12 +112,11 @@ function Wallet({ cards, note }: { cards: WalletCard[]; note: string }) {
         <h2 id="protection-wallet" className="text-base font-semibold">Your protection at a glance</h2>
         <p className="text-xs text-muted-foreground">{note}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((c) => (
-          <Stat key={c.id} label={c.label} hint={c.note}
-            value={c.kind === "coverage" ? `${c.count ?? 0} plan${c.count === 1 ? "" : "s"}` : usd(c.cents ?? 0)} />
-        ))}
-      </div>
+      {/* Separate cells in one strip, never summed, each tagged Demo. */}
+      <SummaryBar uniform items={cards.map((c) => ({
+        label: c.label, hint: c.note, tag: "Demo",
+        value: c.kind === "coverage" ? `${c.count ?? 0} plan${c.count === 1 ? "" : "s"}` : usd(c.cents ?? 0),
+      }))} />
     </section>
   );
 }

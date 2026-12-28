@@ -65,6 +65,15 @@ def funded_agreement(client, owner, fl):
     return res.json()
 
 
+def top_up(client, user_id, cents):
+    """Seed a member's AutoGig balance (a simulated bank deposit) so a repayment can cover the fee on top of the
+    principal that disbursement already put there."""
+    async def post():
+        return await ledger.post("bank_deposit", [ledger.line(f"wallet:{user_id}", cents), ledger.line("external:bank", -cents)],
+                                 memo="Test deposit", refs={"user_id": user_id}, idem=f"test-topup:{uuid4().hex}")
+    return run(client, post)
+
+
 def treasury(client, owner):
     return client.get("/api/credit/admin/treasury", headers=owner).json()
 
@@ -138,6 +147,8 @@ def test_full_lifecycle_books_balance(client, owner):
     fl = freelancer(client, owner)
     agr = funded_agreement(client, owner, fl)
     assert agr["principalCents"] == 100_000 and agr["feeTotalCents"] == 10_000 and agr["settlement"] == "simulated"
+    assert ledger.usd(run(client, ledger.balances), f"wallet:{uid(client, 'fl@example.com')}") == 100_000   # paid to the wallet
+    top_up(client, uid(client, "fl@example.com"), 10_000)                                                 # the fee
     t = treasury(client, owner)
     assert (t["cashCents"], t["outstandingCents"], t["committedCents"], t["availableCents"]) == (400_000, 100_000, 0, 400_000) and t["ledgerCheck"]
     # partial, then the rest, each with its own idempotency key

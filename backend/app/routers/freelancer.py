@@ -27,7 +27,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import bids, llm, repo, seed
+from .. import assistant, bids, llm, repo, seed
 from ..auth import current_user, is_owner
 from ..config import get_settings
 
@@ -171,9 +171,9 @@ async def bid_prepare(body: BidPrepareBody, user: dict = Depends(current_user)):
                 "Plain text only."
             )},
             {"role": "user", "content": (
-                f"Project: {body.title}. Details: {body.description[:500]}. "
-                f"Skills: {', '.join(body.skills)}. Budget: {lo}-{hi}. "
-                f"Bidder: {body.userName or 'an experienced freelancer'}."
+                f"Project: {assistant.redact_for_draft(body.title)}. "
+                f"Details: {assistant.redact_for_draft(body.description)[:500]}. "
+                f"Skills: {assistant.redact_for_draft(', '.join(body.skills))}. Budget: {lo}-{hi}."
             )},
         ],
         max_tokens=3000,

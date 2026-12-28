@@ -4,6 +4,8 @@ index definitions (including unique and TTL options). Read-only on both database
 
     MONGODB_URI=mongodb://... python scripts/backup/verify_restore.py <source_db> <restored_db>
 
+Set RESTORE_URI when the restored copy is on a different server (backup-and-verify.sh does).
+
 Needs pymongo (it ships with backend/requirements.txt). Exit code 0 only if everything matches. Never prints
 document contents or the connection string. Notes:
   * Collections with a TTL index (sessions, login failures, notifications, activity ...) delete expired documents
@@ -33,11 +35,12 @@ def main() -> int:
         print(__doc__)
         return 2
     src_name, dst_name = sys.argv[1], sys.argv[2]
-    if src_name == dst_name:
+    restore_uri = os.environ.get("RESTORE_URI") or os.environ["MONGODB_URI"]
+    if src_name == dst_name and restore_uri == os.environ["MONGODB_URI"]:
         print("source and restored database must differ")
         return 2
     client = MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=8000)
-    src, dst = client[src_name], client[dst_name]
+    src, dst = client[src_name], MongoClient(restore_uri, serverSelectionTimeoutMS=8000)[dst_name]
     problems: list[str] = []
     ttl: set[str] = set()
     src_cols = sorted(c for c in src.list_collection_names() if not c.startswith("system."))

@@ -27,8 +27,12 @@ Modules
   entitlements.py  which plan unlocks what; essential fraud tools and safety resources are never paywalled
   score.py         Freelancer Safety Score (coverage and stability, never worthiness) and income-interruption alerts
   overview.py      dashboard, protection wallet (separate balances, never summed), records export
-  admin.py         operator views: reconciliation, commissions and revenue, program budgets
-  jobs.py          the scheduled pass: retries, partner polling, renewals, sponsored coverage, alerts, remittances
+  products.py      staff-managed product records, seeded from each insurance partner's adapter
+  statements.py    partner statement import and two-way matching (reconciliation issues)
+  fieldcrypt.py    field-level encryption of documents, claim descriptions and incident notes
+  admin.py         operator views: reconciliation, commissions and revenue, program budgets, search, manual status
+  jobs.py          the scheduled pass: retries, partner polling, renewals, sponsored coverage, alerts, renewal and
+                   premium notices
 
 HTTP routes: app/routers/protection.py. Lending capital and investments stay in the capital ledger (bridge:* and
 cpool:* accounts); insurance premiums, assistance funds and savings are in this package's ledger. Nothing moves

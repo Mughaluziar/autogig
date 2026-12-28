@@ -16,6 +16,7 @@ import { apiGet } from "@/lib/api";
 import { Progress } from "@/components/ui/progress";
 import { ADVANCE_LABELS, pct, toCents, usd, type Advance, type AdvanceDetail, type EligibleRow, type RiskFactor } from "@/lib/capital";
 import { formatDate } from "@/lib/utils";
+import { useVerificationGate } from "@/components/verification/verification-gate";
 
 type Detail = { detail?: string; reasons?: string[] };
 const describe = (d?: Detail) => [d?.detail, ...(d?.reasons ?? [])].filter(Boolean).join(" ");
@@ -141,20 +142,24 @@ function QuoteDialog({ row, onClose, onDone }: { row: EligibleRow; onClose: () =
   const [agree, setAgree] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const cents = toCents(amount);
+  const gate = useVerificationGate();
 
-  const getQuote = async () => {
+  const getQuote = async (): Promise<void> => {
     setBusy(true);
     const res = await apiCall<Advance & Detail>("/api/capital/advances/quote", { orderId: row.order.id, principalCents: cents });
     setBusy(false);
+    // A 422 that carries verification requirements next to `reasons`: verify in place, then quote again.
+    if (gate.intercept(res, () => void getQuote())) return;
     if (!res || res.status >= 400) return toast({ title: "No quote", description: describe(res?.data) || "Can't reach the server." });
     setQuote(res.data);
   };
 
-  const accept = async () => {
+  const accept = async (): Promise<void> => {
     if (!quote) return;
     setBusy(true);
     const res = await apiCall<Advance & Detail>(`/api/capital/advances/${encodeURIComponent(quote.id)}/accept`, { acceptTerms: agree });
     setBusy(false);
+    if (gate.intercept(res, () => void accept())) return;
     if (!res || res.status >= 400) return toast({ title: "Not sent", description: describe(res?.data) || "Can't reach the server." });
     if (res.data.status === "pending_approval") {
       toast({ title: "Sent for review", description: "A reviewer approves it before any money is sent. You'll be notified." });

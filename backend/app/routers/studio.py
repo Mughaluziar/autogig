@@ -11,7 +11,7 @@ import re
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from .. import llm
+from .. import assistant, llm
 
 router = APIRouter(tags=["studio"])
 
@@ -58,10 +58,9 @@ def _fallback(req: GigRequest) -> dict:
 def generate_gig(body: GigRequest):
     prompt = (
         f"Create a top-converting {body.platform} gig listing for this freelancer.\n"
-        f"Service: {body.service}\n"
-        f"Skills: {body.skills or 'not specified'}\n"
-        f"Experience: {body.experience or 'not specified'}\n"
-        f"Freelancer name: {body.userName or 'a specialist'}\n\n"
+        f"Service: {assistant.redact_for_draft(body.service)}\n"
+        f"Skills: {assistant.redact_for_draft(body.skills) or 'not specified'}\n"
+        f"Experience: {assistant.redact_for_draft(body.experience) or 'not specified'}\n\n"
         "Return ONLY valid JSON (no markdown, no commentary) with exactly this shape:\n"
         "{\n"
         '  "titles": ["3 punchy gig titles, under 80 chars each"],\n'

@@ -6,15 +6,15 @@ import { Badge } from "@/components/ui/badge";
 import { SUBSCRIPTIONS_LIVE } from "@/lib/landing";
 
 const services = [
-  { icon: Radar, title: "Job Radar", desc: "Live scans across remote boards and marketplaces, ranked by how well each gig matches your skills.", price: "Included in all plans" },
+  { icon: Radar, title: "Job Radar", desc: "Searches public job boards and approved APIs when you ask, ranked by how well each role matches your skills.", price: "Included in all plans" },
   { icon: PenLine, title: "AI Proposal Writer", desc: "A tailored, editable draft for every opportunity — you review and send it yourself.", price: "Included in all plans" },
   { icon: Store, title: "AI Gig Builder", desc: "Complete Fiverr/Upwork listings — titles, descriptions, packages, tags and FAQ.", price: "Plus & Pro" },
-  { icon: Megaphone, title: "Agency Outreach", desc: "Target lists, AI-drafted campaigns and delivery tracking for agency pipeline.", price: "Plus & Pro" },
-  { icon: MessagesSquare, title: "Client Workspace", desc: "Conversations, contracts and milestones in one place — chase invoices in one click.", price: "Included in all plans" },
-  { icon: DollarSign, title: "Revenue Tracking", desc: "Earnings, invoices, payouts and market-rate intelligence on one dashboard.", price: "Included in all plans" },
+  { icon: Megaphone, title: "Agency Outreach", desc: "Target lists and AI-drafted outreach you review and send yourself.", price: "Plus & Pro" },
+  { icon: MessagesSquare, title: "Client Workspace", desc: "Conversations, contracts and milestones in one place — invoices with shareable pay links.", price: "Included in all plans" },
+  { icon: DollarSign, title: "Revenue Tracking", desc: "Earnings, invoices and recorded payouts on one dashboard.", price: "Included in all plans" },
   { icon: Gift, title: "Referral Growth", desc: SUBSCRIPTIONS_LIVE ? "Share your link, extend your trial from 3 days to 7, and track every signup." : "Share your link and track every signup.", price: "Included in all plans" },
   { icon: Plug, title: "Platform Connections", desc: "Link your Upwork, Fiverr, LinkedIn and other accounts — the workspace works through them.", price: "Plus & Pro" },
-  { icon: ShieldCheck, title: "Human-First Controls", desc: "Approval queues, audit logs and compliance mode — you stay in control of every send.", price: "Included in all plans" },
+  { icon: ShieldCheck, title: "Human-First Controls", desc: "Approval queues and an audit log. You stay in control of every send.", price: "Included in all plans" },
 ];
 
 export default function ServicesPage() {

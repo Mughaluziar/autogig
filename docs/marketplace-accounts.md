@@ -21,8 +21,8 @@ Profiles are now server records. Each one has a **level** that says how far Auto
 AutoGig never signs in to a marketplace, never asks for a marketplace password, and never submits anything on a
 marketplace because a profile is verified.
 
-Every path below is under `/api`, needs a session, and is for agency accounts (`admin` role). Freelancers and
-investors get 403. **Demo mode** keeps the browser's sample profiles, unchanged.
+Every path below is under `/api`, needs a session, and is for agency (`admin`) and freelancer accounts. Investors
+get 403. **Demo mode** keeps the browser's sample profiles, unchanged.
 
 ## The account object
 
@@ -56,7 +56,10 @@ investors get 403. **Demo mode** keeps the browser's sample profiles, unchanged.
 - `verification` is `null` until the profile is verified. For `method: "profile_code"`, `evidence` is
   `{source: "freelancer_api" | "profile_page", url}`.
 - `code` is `{value, issuedAt, expiresAt, where}` while a profile code is waiting, and `null` otherwise.
-- `connection` is `{kind: "api", ordersAccountId, label}` when the level is `connected`.
+- `connection` is `{kind: "api", ordersAccountId, label, health}` when an Orders account with an API connection
+  matches the profile. `health` is described under "Connection health". A connection whose health is `needs_reauth`
+  does not make the profile `connected`: the level falls back to `verified` or `self_declared` until the user
+  reconnects it, and the page should show **Reconnect** (`POST /orders/accounts/{ordersAccountId}/reconnect`).
 - `methods` says which checks this platform offers. Show only those.
 
 ## Platforms
@@ -181,6 +184,46 @@ Do this once for each account, when the page loads with a server:
 
 Every imported profile is `self_declared`, because the browser never checked them.
 
+## Connection health
+
+Every Orders account (`GET /orders/accounts`) and every linked profile's `connection` carries:
+
+```json
+{"status": "healthy", "lastSyncAt": "2026-12-19T10:00:00Z", "lastError": null, "consecutiveFailures": 0}
+```
+
+| `status` | Meaning | What to show |
+|---|---|---|
+| `healthy` | The last poll worked. | Nothing, or "Synced {lastSyncAt}". |
+| `failing` | The last poll failed, or polls keep failing (`consecutiveFailures`). Polling continues with backoff. | `lastError`, and **Sync now**. |
+| `needs_reauth` | The platform refused the credentials (revoked access, an expired token, a failed Nango refresh, or the Nango connection was removed). Polling has stopped. | **Reconnect**. |
+| `email_only` | Orders arrive by forwarded email; there is no connection to poll. | Nothing. |
+| `disconnected` | The user removed the account. | Not listed. |
+
+`lastError` is set only for `failing` and `needs_reauth`.
+
+## Connection endpoints
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `POST /orders/accounts/{id}/reconnect` | none, or `{connectionId}` (a Nango connection the Connect flow just returned) | the Orders account (same shape as `GET /orders/accounts`), `status: "active"`, health `healthy`; a sync starts in the background |
+| `DELETE /integrations/nango/{integrationKey}` | none | `{ok, integrationId, remote, accountsNeedingReconnect}` |
+
+Reconnect asks the platform who the account is again (for Nango connections, after checking with Nango that the
+connection belongs to this user). Refusals: 404 unknown account; 422 email-only account or an unknown body field;
+409 the connection is a **different** platform account ("Add it as a new account instead") or is used by another of
+the user's accounts; 502 the platform still refuses (the account stays `needs_reauth`, `lastError` is updated); 503 the
+platform's API is not enabled in this environment.
+
+Deleting a Nango integration deletes the connection at Nango when Nango is configured, and always forgets it in the
+user's settings. `remote` is `deleted`, `already_gone` (Nango had no such connection), `failed` (removed here anyway;
+it can be deleted in the Nango dashboard) or `skipped` (Nango is not configured here). Orders accounts that polled
+through the same connection move to `needs_reauth`. 404 when the user has no connection for that key.
+
+Nango's own `auth` webhooks (`POST /orders/webhooks/nango`, signed) with `success: false` (a failed creation, override
+or token refresh) move every account on that connection to `needs_reauth`, stop polling it, record a
+`connection_expired` order event, and notify the user once ("Reconnect {label}"). Nango's error text is not stored.
+
 ## Page changes
 
 - Replace the disabled "OAuth connection unavailable" button with **Add profile** (`POST /marketplace-accounts`).
@@ -193,4 +236,5 @@ Every imported profile is `self_declared`, because the browser never checked the
 ## Agent Fleet
 
 The Account Keeper agent now reads these accounts. It reports the profiles that are not verified yet, for example:
-"2 accounts not verified yet: Fiverr, Upwork. Verify them in Accounts & Gigs."
+"2 accounts not verified yet: Fiverr, Upwork. Verify them in Accounts & Gigs." It also reports each API connection
+whose health is `needs_reauth` or `failing`, and counts each as an issue (`docs/agent-fleet-server.md`).

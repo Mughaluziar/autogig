@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { VerifyButton } from "@/components/verification/verification-wizard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, CheckCircle2, Circle, Loader2, PieChart, Plus, Trash2 } from "lucide-react";
@@ -19,7 +20,7 @@ import { Figure, Frame, GradeBadge, Loading, StatusPill, marketLinks } from "./c
 
 type Use = { key: number; category: string; amount: string; note: string };
 
-export function RaiseForm({ base, verifyHref, accountsHref }: { base: string; verifyHref: string; accountsHref: string }) {
+export function RaiseForm({ base, accountsHref }: { base: string; accountsHref: string }) {
   const overview = useMarketOverview();
   const record = useTrackRecord();
   const mine = useMyListings();
@@ -29,17 +30,17 @@ export function RaiseForm({ base, verifyHref, accountsHref }: { base: string; ve
       {!overview.loaded || !record.loaded || !mine.loaded ? <Loading /> : !overview.data || !record.data ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Couldn&apos;t load your track record. Refresh to try again.</p>
       ) : (
-        <Form base={base} verifyHref={verifyHref} accountsHref={accountsHref} policy={overview.data.policy}
-          record={record.data} mine={mine.data ?? []} />
+        <Form base={base} accountsHref={accountsHref} policy={overview.data.policy}
+          record={record.data} mine={mine.data ?? []} onVerified={record.refresh} />
       )}
     </Frame>
   );
 }
 
 function Form({
-  base, verifyHref, accountsHref, policy, record, mine,
+  base, accountsHref, policy, record, mine, onVerified,
 }: {
-  base: string; verifyHref: string; accountsHref: string;
+  base: string; accountsHref: string; onVerified: () => void;
   policy: NonNullable<ReturnType<typeof useMarketOverview>["data"]>["policy"];
   record: NonNullable<ReturnType<typeof useTrackRecord>["data"]>;
   mine: Listing[];
@@ -70,7 +71,7 @@ function Form({
   const monthlyRevenue = Math.floor(record.trailingYearCents / 12);
 
   const checks = [
-    { ok: record.kycStatus === "verified", label: "Identity verified", href: verifyHref, cta: "Verify" },
+    { ok: record.kycStatus === "verified", label: "Identity verified", href: "", cta: "Verify", verify: true },
     { ok: record.verifiedOrders > 0, label: "At least one order verified by a marketplace API", href: accountsHref, cta: "Connect an account" },
     { ok: !live, label: "No other raise open", href: live ? `${base}/${live.id}` : base, cta: "View it" },
   ];
@@ -245,7 +246,10 @@ function Form({
           {checks.map((c) => (
             <div key={c.label} className="flex items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-2">{c.ok ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-muted-foreground" />}{c.label}</span>
-              {!c.ok && <Link href={c.href} className="shrink-0 text-xs font-medium text-primary hover:underline">{c.cta}</Link>}
+              {!c.ok && ("verify" in c
+                ? <VerifyButton steps={["identity"]} onClose={onVerified} reason="Verify your identity before you raise funds."
+                    className="shrink-0 text-xs font-medium text-primary hover:underline">{c.cta}</VerifyButton>
+                : <Link href={c.href} className="shrink-0 text-xs font-medium text-primary hover:underline">{c.cta}</Link>)}
             </div>
           ))}
           {errors.length > 0 && <p role="alert" className="pt-1 text-xs text-destructive">{errors.join(" ")}</p>}

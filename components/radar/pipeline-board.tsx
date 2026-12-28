@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn, formatRelative } from "@/lib/utils";
-import { BASE, compactMoney, listingHref } from "./radar-data";
+import { compactMoney } from "./radar-data";
+import { useRadarLinks } from "./radar-links";
 import { usePipeline } from "./use-radar";
 import { GoalRing } from "./bits";
 import { STAGES, type Application, type Kind, type Stage } from "./types";
@@ -27,6 +28,7 @@ type Column = { key: string; stages: Stage[]; label: string; icon: React.Element
 export const stageLabel = (kind: Kind, stage: Stage) => LABELS[kind][stage] ?? stage;
 
 export function PipelineBoard({ kind }: { kind: Kind }) {
+  const { BASE } = useRadarLinks();
   const pipe = usePipeline();
   const apps = pipe.apps.filter((a) => (kind === "gig" ? a.kind === "gig" : a.kind !== "gig"));
   const columns: Column[] = [
@@ -170,6 +172,7 @@ function AppCard({ app, kind, onMove, onRemove, onPatch, compact }: {
   app: Application; kind: Kind; onMove: (id: string, s: Stage) => void; onRemove: (id: string) => void;
   onPatch: (id: string, p: Partial<Application>) => void; compact?: boolean;
 }) {
+  const { listingHref } = useRadarLinks();
   const [open, setOpen] = React.useState(false);
   const [notes, setNotes] = React.useState(app.notes ?? "");
   const amount = kind === "gig" && app.bidAmount ? compactMoney(app.bidAmount, app.currency) : compactMoney(app.budget, app.currency);
