@@ -354,6 +354,16 @@ export function DashboardShell({
               <Button size="sm" onClick={() => window.location.reload()}>Reload now</Button>
             </div>
           )}
+          {demo?.loadFailed && !demoMode && (
+            <div role="alert" className="mx-auto mb-4 flex max-w-7xl flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm">
+              <AlertTriangle className="size-4 shrink-0 text-destructive" />
+              <span className="min-w-0 flex-1">
+                We couldn&apos;t load your workspace. Your saved data is safe: nothing from this page is saved until it loads, so
+                nothing can be overwritten. Check your connection and try again.
+              </span>
+              <Button size="sm" onClick={() => demo.retryLoad()}>Retry</Button>
+            </div>
+          )}
           {serverDown && !demoMode && (
             <div role="alert" className="mx-auto mb-4 flex max-w-7xl items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm">
               <AlertTriangle className="size-4 shrink-0 text-warning" />
