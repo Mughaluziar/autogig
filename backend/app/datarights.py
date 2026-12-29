@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 from uuid import uuid4
 
-from . import auth, db, repo, rights_store
+from . import auth, db, refresh, repo, rights_store
 from .access import store as access_store
 from .capital import ledger as capital_ledger, store as capital_store
 from .config import get_settings
@@ -114,6 +114,10 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
          lambda: db._mem_identities),
     Coll("user_sessions", _uid(), "delete", "Where the account is signed in: device label, shortened network address "
          "and times of each session (never the session token).", True, lambda: _rec("user_sessions")),
+    Coll("refresh_families", _uid(), "delete", "Native app sign-ins that can be renewed: device label, shortened network "
+         "address, sign-in method and times (never a token).", False, lambda: refresh._mem_families),
+    Coll("refresh_tokens", _uid(), "delete", "Keyed hashes of refresh tokens and when each was used; the token itself is "
+         "never stored. Expire on their own.", False, lambda: refresh._mem_tokens),
     Coll("user_known_devices", _uid(), "delete", "Keyed hashes of the device labels and shortened network addresses the "
          "account has signed in from, so a sign-in from a new one can be flagged. No readable device or address.",
          False, lambda: _rec("user_known_devices")),

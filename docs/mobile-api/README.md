@@ -5,8 +5,8 @@ For the native mobile app. Documentation only: nothing here changes the backend 
 | | |
 |---|---|
 | Production API | `https://autopilot-api-ybq7.onrender.com` (paths start with `/api`) |
-| Describes | production backend commit `2f0e7d0` (PR #25, 2026-12-28). `main` has two later, undeployed commits from another contributor that are **not** covered. |
-| Machine-readable | [`openapi.json`](openapi.json): OpenAPI 3.1, 111 operations, filtered to what the agency and freelancer apps need |
+| Describes | the routes as checked against production backend commit `2f0e7d0` (PR #25, 2026-12-28); production now runs `96e464f`. `main` has later commits that are **not** covered here (the backend release `96e464f`, deployed 2026-12-29, added `GET /api/freelancer/bid/capability` and `GET /api/billing/checkout-status`; see `docs/release-2026-12-29-96e464f.md`). |
+| Machine-readable | [`openapi.json`](openapi.json): OpenAPI 3.1, 112 operations (111 live, plus `POST /api/auth/refresh`, **not live yet**), filtered to what the agency and freelancer apps need |
 | Roles | In the API the account role **`admin` means an Agency account**. The other mobile role is `freelancer`. |
 
 **How to read this pack.** Facts marked *Tested* were checked against production with synthetic QA accounts on 2026-12-28. Facts marked *From code* were read from the backend source and not exercised against production. Things I could not establish are listed under [Known gaps](#known-gaps) instead of being guessed. Example bodies use fake data and were captured from a local test instance of the same code.
@@ -22,11 +22,28 @@ A native app uses a **bearer token**, not browser cookies.
    ```
 3. **Send the token** on every request: `Authorization: Bearer <token>`. Bearer requests need no CSRF token and no `Origin` header (*Tested*: none sent).
 4. **Two-step sign-in** (only for accounts that turned it on, `user.twoStepEnabled`): login returns `{"ok":true,"twoStepRequired":true,"challenge":"…","expiresInSeconds":N}` and no token. Then `POST /api/auth/login/two-step` with `{"challenge","code"}` (authenticator code) or `{"challenge","recoveryCode"}`; the response has the token like a normal login. The challenge works once; wrong codes count toward a 15-minute lockout. *From code.* Setup endpoints are `/api/me/two-step/*`.
-5. **Expiry**: the token lasts **3600 seconds** (*Tested*: `exp − iat`). There is **no refresh endpoint**. When it ends, any call returns 401 (`"Session expired — please sign in again."`); the app must sign in again (see gaps).
+5. **Expiry**: the token lasts **3600 seconds** (*Tested*: `exp − iat`). **Today there is no refresh endpoint**: when it ends, any call returns 401 (`"Session expired — please sign in again."`) and the app must sign in again. Refresh tokens are built but **not live yet**; see section 1a.
 6. **Logout**: `POST /api/auth/logout` (bearer) revokes that token on the server; the same token then gets 401 `"Session ended — please sign in again."` (*Tested*). Changing or resetting the password revokes every older token (*From code*).
 7. **Terms**: after login check `user.needsTermsAcceptance`. While it is true, almost everything is 403 `"Accept the current Terms of Service and Privacy Policy to continue."` except `/api/auth/me`, `/api/auth/logout`, `/api/me/terms*`, `/api/me/export` and `/api/me/deletion*`. Show the terms, then `POST /api/me/terms/accept` with the versions from `GET /api/me/terms` (`current.terms`, `current.privacy`). *From code*; `GET /api/me/terms` *Tested*.
 8. **Other account states** (all 403 with a message in `detail`): scheduled deletion (`"This account is scheduled for deletion. Cancel the deletion in Settings to continue."`, cancel with `DELETE /api/me/deletion`), unverified email when verification is required (`"Verify your email address to continue."`). In production verification is **not required** today (`user.verificationRequired` is `false`), so ordinary routes work for unverified accounts; money features stay read-only and are not part of this pack. *From code.*
 9. **Forgot password**: `POST /api/auth/forgot-password` `{"email"}` then `POST /api/auth/reset-password` `{"token","password"}`. The token arrives by email, and email sending is not set up in production yet (see gaps). *From code.*
+
+### 1a. Refresh tokens (**not live yet**)
+
+> **Not live yet.** This is built and tested on the branch `feat/mobile-refresh-tokens` and is **not deployed**. Until the backend release is announced, `X-Session-Mode: native` is ignored, there is no `refreshToken` in any response and `POST /api/auth/refresh` answers 404. Build against it, but keep the sign-in-again path working.
+
+- **Opt in**: send `X-Session-Mode: native` on `POST /api/auth/signup`, `POST /api/auth/login` and `POST /api/auth/login/two-step`. A native signup is treated like a login: it returns a refresh token too (web signup is unchanged). Optionally send `X-Device-Name: <ASCII, up to 60 characters>` so the sign-in has a readable name in the sessions list. Without the header (and with `cookie`) nothing changes.
+- **What you get**: the normal session response plus `refreshToken` (opaque, starts `rt1_`), `refreshExpiresIn` (2592000 seconds) and `refreshAbsoluteExpiresAt`. The access token is still 3600 seconds.
+- **Two-step**: login with two-step returns only a challenge, with no tokens. The refresh token arrives with the response of `login/two-step`.
+- **Refresh**: `POST /api/auth/refresh` `{"refreshToken"}`, no `Authorization` header. The answer is a full session response (same shape as login) with a **new** `refreshToken`. The old one is dead: **save the new one before using the new access token**, in the secure keystore (Keychain / Keystore), never in logs or analytics.
+- **Lifetime**: a token expires 30 days after it was issued, so 30 days unused; the sign-in itself ends 90 days after login, however often it is used. After that the person signs in again.
+- **One refresh at a time, always keep the newest token.** Call refresh when the access token is a few minutes from expiry, or once after a 401 on a normal call. Run **one refresh at a time** on the device: queue every other call behind it, and never send two refreshes in parallel (the server cannot tell your second request from a thief and may end the sign-in). Write the new refresh token to the keystore **before** using the new access token, replace the old one, and never send an older token while a newer one exists.
+- **Failures**: every refusal is the same 401 `Session expired — please sign in again.` (unknown, expired, used, revoked, account changed). On 401: delete the stored token and show sign-in. On 429, 5xx, timeout or no network: keep the token and retry the **same** token later (cold start: allow up to 60 seconds).
+- **Lost answer**: if the response never arrived, send the **same** token again. It is accepted once more only if (a) it is the latest token the server used, meaning the token that replaced it was never used, and (b) **less than 2 minutes** passed since it was first used. The retry returns a fresh pair and retires the unused replacement, so only one token is ever usable. Any other reuse of a used token (for example after the newer token was used, or after 2 minutes) is treated as theft and ends the whole sign-in; the app then asks the person to sign in again.
+- **Ended by the server**: logout (send `{"refreshToken"}` in the logout body if the access token has expired), password change or reset, turning two-step on or off or creating new recovery codes, changing the email address, "sign out other sessions" (this device is kept), ending that device in the sessions list, a scheduled account deletion, and an account the server marks suspended. Changing the password signs out every device, this one included, after the fresh access token returned by `change-password` expires.
+- **Role and status are re-checked on every refresh**, so a changed role shows in the new access token and a deleted, retired or suspended account cannot renew.
+- **Sessions list**: `GET /api/me/sessions` shows each native device once with `"kind": "mobile"`; `DELETE /api/me/sessions/{id}` signs it out. Web rows have no `kind`.
+- **Limits**: at most 10 live native sign-ins per account (the least recently used one ends when an 11th starts). Refresh has its own rate limit, apart from login: 10 a minute per device sign-in and 60 a minute per network address (429 with `Retry-After`).
 
 ## 2. Errors and what the app should do
 
@@ -310,7 +327,7 @@ The first bid on a spec uses one bid credit; editing it or withdrawing it is fre
 These are things that will not "just work" for a native app. None was guessed or invented.
 
 1. **No response schemas.** The server declares none (0 of 111 routes). Treat the examples as observed values; fields can be added. Ask for typed models if the app needs code generation.
-2. **No refresh token.** The session ends after 60 minutes of life (not idle time) and the only way on is signing in again. Whether to keep credentials in the secure keystore, or ask for a refresh endpoint, is a product and security decision for you and the backend owner.
+2. **No refresh token in production today.** The session ends after 60 minutes of life (not idle time) and the only way on is signing in again. Refresh tokens are built and **not live yet** (section 1a): use them once the release is announced, and do not store the password in the meantime.
 3. **Social sign-in only works in a browser.** `GET /api/auth/oauth/{provider}/start` and the callback are redirect flows tied to the web app's origins. `POST /api/auth/oauth/exchange` exists but depends on that browser flow. Use email and password natively until the backend defines a native flow.
 4. **Email cannot be verified or sent in production.** There is no verified sending domain, so verification and password-reset emails are not reliably delivered. `forgot-password` can be called, but do not promise the user an email.
 5. **No push notifications, websockets or server-sent events.** Polling only (section 3).
@@ -344,6 +361,7 @@ PR #22 (web dashboard redesign by another contributor) is **open, has changes re
 | Wrong password / wrong role | 401 `Invalid email or password.` / 403 role message |
 | `GET /auth/me` without token / bad token | 401 `Not signed in.` / 401 `Invalid session token.` |
 | Logout, then the same token | logout 200; `/auth/me` then 401 `Session ended — please sign in again.` |
+| Refresh tokens (`X-Session-Mode: native`, `POST /api/auth/refresh`, sessions list `kind`) | **Not live yet.** Backend tests only (rotation, reuse, lost response, expiry, every revocation, web login unchanged); never run against production |
 | Main reads as agency (22 routes) | all 200: `/auth/me`, `/me/terms`, `/me/sessions`, `/me/two-step`, `/notifications`, `/messages/summary`, `/conversations`, `/settings`, `/plans`, `/user-monetization`, `/billing-history`, `/fleet`, `/fleet/workflow`, `/fleet/approvals`, `/radar/jobs`, `/bids`, `/pool/admin/specs`, `/pool/admin/contracts`, `/pool/admin/earnings`, `/pool/threads`, `/pool/threads/unread`, `/pool/threads/options` |
 | Main reads as freelancer (23 routes) | all 200: the shared ones above plus `/pool/specs`, `/pool/my-bids`, `/pool/my-contracts`, `/pool/bid-credits`, `/pool/earnings`, `/pool/threads`, `/pool/threads/unread` |
 | Other role's route | 403 `Your account doesn't have access to this area.` (both directions) |

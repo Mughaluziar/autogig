@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import auth, datarights, db, email as mail, repo, rights_store, session as sessions, terms
+from .. import auth, datarights, db, email as mail, refresh, repo, rights_store, session as sessions, terms
 from ..access import store as access_store
 from ..auth import current_user, require_owner
 from ..config import get_settings
@@ -168,6 +168,7 @@ async def request_deletion(body: DeleteBody, request: Request, response: Respons
             await access_store.revoke_key(user["id"], key["id"])
     await db.update_user(doc["email"], {"deletion_scheduled_for": when,
                                         "session_version": doc.get("session_version", 0) + 1})
+    await refresh.revoke_all(user["id"], "deletion_scheduled")
     await repo.log_activity(user["id"], "Account", "Account deletion scheduled")
     sessions.clear_session_cookies(request, response)
     return {"ok": True, **_status(row)}
@@ -371,10 +372,12 @@ async def confirm_email_change(body: EmailConfirmBody, request: Request, respons
         raise HTTPException(409, "That email address can't be used. Choose another.")
     await access_store.rename_email(doc["id"], new)
     await db.relink_identities(old, new)
+    await refresh.revoke_all(doc["id"], "email_changed")
     await repo.log_activity(doc["id"], "Security", "Email changed; other sessions signed out")
     if mail.enabled():
         subject, html = mail.email_change_notice_email(doc.get("name", ""), new, changed=True)
         await mail.send_email(old, subject, html)
     public = db._public_user(moved)
-    token = auth.create_access_token(public, session_version=moved["session_version"], **auth.carried(request))
+    token = auth.create_access_token(public, session_version=moved["session_version"],
+                                     **{**auth.carried(request), "family": ""})   # its refresh sign-in just ended
     return sessions.issue(request, response, {"ok": True, "token": token, "user": {**public, "owner": auth.is_owner(public)}})

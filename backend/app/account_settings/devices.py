@@ -129,6 +129,7 @@ async def touch(request: Request, claims: dict, *, force: bool = False) -> None:
         if row is None:
             await store.insert({
                 "user_id": claims["sub"], "sv": claims.get("sv", 0), "method": str(claims.get("amr") or "")[:40],
+                "family": str(claims.get("rf") or ""),      # a native sign-in is listed once, as its refresh family
                 "signed_in_at": _when(claims.get("auth_time") or claims.get("iat")), "expires_at": _when(claims.get("exp")),
                 **seen,
             }, record_id=jti)
@@ -267,7 +268,7 @@ def row_out(row: dict, current_jti: str) -> dict:
 
 
 async def list_for(account: dict, current_jti: str) -> list[dict]:
-    rows = await _rows(account)
+    rows = [r for r in await _rows(account) if not r.get("family")]    # native sign-ins are listed by refresh.rows_for
     out = [row_out(r, current_jti) for r in rows]
     out.sort(key=lambda r: not r["current"])            # this session first, then by last use
     return out
@@ -276,7 +277,8 @@ async def list_for(account: dict, current_jti: str) -> list[dict]:
 async def find(account: dict, session_id: str) -> dict | None:
     if not re.fullmatch(r"[0-9a-f]{24}", session_id or ""):
         return None
-    return next((r for r in await _rows(account) if hmac.compare_digest(public_id(r["id"]), session_id)), None)
+    return next((r for r in await _rows(account) if not r.get("family")
+                 and hmac.compare_digest(public_id(r["id"]), session_id)), None)
 
 
 async def end(account: dict, row: dict) -> None:

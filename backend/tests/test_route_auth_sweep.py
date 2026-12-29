@@ -14,6 +14,7 @@ PUBLIC = {
     ("POST", "/api/auth/signup"), ("POST", "/api/auth/forgot-password"), ("POST", "/api/auth/reset-password"),
     ("POST", "/api/auth/logout"),
     ("POST", "/api/auth/login/two-step"),                                          # signed sign-in challenge in the body
+    ("POST", "/api/auth/refresh"),                                                 # the refresh token in the body is the credential
     ("GET", "/api/auth/oauth/{provider}/start"), ("GET", "/api/auth/oauth/{provider}/callback"),
     ("POST", "/api/auth/oauth/{provider}/callback"), ("POST", "/api/auth/oauth/exchange"),
     ("POST", "/api/beta-testers"), ("POST", "/api/waitlist"),
