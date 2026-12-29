@@ -352,7 +352,7 @@ async def signup(body: SignupBody, request: Request, response: Response, backgro
         verification = {"required": False}
         if db.is_email_verified(doc):
             _send_welcome(doc)
-    return sessions.issue(request, response, _session(doc, method="password", verification=verification))
+    return await _signed_in(request, response, doc, method="password", verification=verification)
 
 
 @router.post("/login")
@@ -443,11 +443,23 @@ class RefreshBody(BaseModel):
 
 
 @router.post("/refresh")
-async def refresh_session(body: RefreshBody, response: Response):
+async def refresh_session(body: RefreshBody, request: Request, response: Response):
     """Native app only: swap a refresh token for a new access token and the next refresh token (app/refresh.py).
     Every failure answers the same 401, whether the token is unknown, expired, already used or its sign-in was
     revoked; the app then asks the person to sign in again."""
     response.headers["Cache-Control"] = "no-store"
+    # Its own limits, apart from login: a higher one per client address, and a low one per device sign-in. The address
+    # comes from security.client_ip: the website proxy's signed address, else the entry our own proxy appended.
+    from ..security import client_ip
+    limits = [(f"refresh-ip:{client_ip(request)}", refresh.IP_LIMIT_PER_MINUTE)]
+    family_id = await refresh.family_id_of(body.refreshToken)
+    if family_id:
+        limits.append((f"refresh-sign-in:{family_id}", refresh.SIGN_IN_LIMIT_PER_MINUTE))
+    for key, limit in limits:
+        allowed, wait = await ratelimit.allow("auth", key, limit)
+        if not allowed:
+            raise HTTPException(429, "Too many refresh attempts. Wait a minute and try again.",
+                                headers={"Retry-After": str(wait or 60), "Cache-Control": "no-store"})
     try:
         family, doc, token = await refresh.rotate(body.refreshToken)
     except refresh.RefreshError as exc:

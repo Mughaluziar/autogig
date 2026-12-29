@@ -8,9 +8,11 @@ keyed hash of it is stored, and it is never logged.
   family, atomically: the retiring write only succeeds for a token that is still unused.
 * A token expires 30 days after it was issued (so 30 days unused); the family ends 90 days after sign-in at the latest.
 * A retired token that comes back is treated as theft: the whole family is revoked and the call answers 401.
-* Lost response: the app may have sent a refresh whose answer never arrived. A token retired less than
-  RETRY_GRACE_SECONDS ago is accepted once more. That call retires the family's newest token and issues a new one, so
-  exactly one token stays usable. After the window a retired token means theft.
+* Lost response: the app may have sent a refresh whose answer never arrived. A used token is accepted once more only
+  if (1) it is the latest one used, meaning the token that replaced it has never been used, and (2) less than
+  RETRY_WINDOW_SECONDS passed since it was used. That call retires the unused replacement in the same atomic write
+  that claims it, so the family never has two usable tokens. Any other use of a used token revokes the family.
+  Used-token records are kept until the family itself can no longer be used, so late reuse is still detected.
 * Every refresh re-reads the account: it must exist, keep the sign-in's session version (a password change or reset,
   "sign out other sessions", an email change or a scheduled deletion move it on), not be scheduled for deletion or
   suspended, and, if two-step sign-in is on, the family must have been created with it.
@@ -34,8 +36,9 @@ log = logging.getLogger("autopilot.refresh")
 
 IDLE_SECONDS = 30 * 24 * 3600
 ABSOLUTE_SECONDS = 90 * 24 * 3600
-RETRY_GRACE_SECONDS = 20
-MAX_CHAIN = 5                      # newest-token lookups for one retry; concurrent retries are bounded by this
+RETRY_WINDOW_SECONDS = 120
+SIGN_IN_LIMIT_PER_MINUTE = 10         # refresh calls per device sign-in (family)
+IP_LIMIT_PER_MINUTE = 60              # refresh calls per client address, higher: a network can hold many phones
 MAX_FAMILIES = 10                  # live device sign-ins per account; the least recently used one is ended first
 PURGE_AFTER_END_SECONDS = 24 * 3600
 TOKEN_PREFIX = "rt1_"
@@ -231,54 +234,66 @@ def _account_problem(account: dict | None, fam: dict) -> str:
     return ""
 
 
+async def family_id_of(token: str) -> str:
+    """The sign-in a refresh token belongs to ("" if unknown). Only for rate limiting: it grants nothing."""
+    if not isinstance(token, str) or not token.startswith(TOKEN_PREFIX) or len(token) > 200:
+        return ""
+    tok = await _token(digest(token))
+    return tok["family"] if tok else ""
+
+
 async def rotate(token: str) -> tuple[dict, dict, str]:
     """Exchange a refresh token for the family's next one. Returns (family, account, new refresh token) or raises
     RefreshError. The caller issues the access token."""
     if not isinstance(token, str) or not token.startswith(TOKEN_PREFIX) or len(token) > 200:
         raise RefreshError("malformed")
     at = _now()
-    tok = await _token(digest(token))
-    if tok is None:
-        raise RefreshError("unknown")
-    fam = await _family(tok["family"])
-    if fam is None or fam.get("revoked_at") is not None:
-        raise RefreshError("family_revoked")
-    if not _live(fam, at):
-        raise RefreshError("expired")
-    used = tok.get("used_at") is not None
-    if used and (at - _aware(tok["used_at"])).total_seconds() > RETRY_GRACE_SECONDS:
-        await _revoke_for_reuse(fam)
-        raise RefreshError("reuse")
-    if not used and _aware(tok["expires_at"]) <= at:
-        raise RefreshError("expired")
-    try:
-        account = await db.find_user_by_id(fam["user_id"])
-    except Exception:
-        raise RefreshError("unavailable") from None
-    problem = _account_problem(account, fam)
-    if problem:
-        await revoke_family(fam["_id"], problem)
-        raise RefreshError(problem)
-
-    new_token, new_hash = _mint()
-    new_doc = _token_doc(new_hash, fam, at)
-    await _put_token(new_doc)
-    current = tok
-    for _ in range(MAX_CHAIN):
-        if current.get("used_at") is None:
-            if await _claim(current["_id"], new_hash, at):
-                await _update_family(fam["_id"], {"last_used_at": at, "expires_at": new_doc["expires_at"]}, only_live=True)
-                return fam, account, new_token
-            current = await _token(current["_id"]) or current          # lost the race: it is retired now
-            continue
-        # A retired token inside the retry window: follow it to the family's newest token and retire that one.
-        following = await _token(current.get("replaced_by") or "")
-        if following is None:
-            break
-        current = following
-    await _drop_token(new_hash)
+    presented = digest(token)
+    for _ in range(2):                  # the second pass handles losing a race to a simultaneous refresh
+        tok = await _token(presented)
+        if tok is None:
+            raise RefreshError("unknown")
+        fam = await _family(tok["family"])
+        if fam is None or fam.get("revoked_at") is not None:
+            raise RefreshError("family_revoked")
+        target = tok
+        if tok.get("used_at") is not None:
+            target = await _retry_target(tok, at)
+            if target is None:                                         # any other reuse of a used token is theft
+                await _revoke_for_reuse(fam)
+                raise RefreshError("reuse")
+        elif _aware(tok["expires_at"]) <= at:
+            raise RefreshError("expired")
+        if not _live(fam, at):
+            raise RefreshError("expired")
+        try:
+            account = await db.find_user_by_id(fam["user_id"])
+        except Exception:
+            raise RefreshError("unavailable") from None
+        problem = _account_problem(account, fam)
+        if problem:
+            await revoke_family(fam["_id"], problem)
+            raise RefreshError(problem)
+        new_token, new_hash = _mint()
+        new_doc = _token_doc(new_hash, fam, at)
+        await _put_token(new_doc)
+        if await _claim(target["_id"], new_hash, at):                  # retires `target`: the one atomic step
+            await _update_family(fam["_id"], {"last_used_at": at, "expires_at": new_doc["expires_at"]}, only_live=True)
+            return fam, account, new_token
+        await _drop_token(new_hash)
     await _revoke_for_reuse(fam)
     raise RefreshError("reuse")
+
+
+async def _retry_target(tok: dict, at: datetime) -> dict | None:
+    """For a used token: the unused token that replaced it, if a retry is allowed (it is the latest one used and less
+    than RETRY_WINDOW_SECONDS passed). None means this is reuse."""
+    if (at - _aware(tok["used_at"])).total_seconds() >= RETRY_WINDOW_SECONDS:
+        return None
+    replacement = await _token(tok.get("replaced_by") or "")
+    if replacement is None or replacement.get("used_at") is not None:
+        return None
+    return replacement
 
 
 async def _revoke_for_reuse(fam: dict) -> None:

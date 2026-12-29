@@ -733,7 +733,22 @@
           "freelancer"
         ],
         "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added.",
-        "security": []
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-Session-Mode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "native"
+              ]
+            },
+            "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1. Send `native` to receive refresh fields (see RefreshTokenFields). Without it, or with `cookie`, the response is exactly as before. Today the header is ignored."
+          }
+        ],
+        "description": "\n\nRefresh tokens (NOT LIVE YET): with `X-Session-Mode: native` a signup also returns the refresh fields, like a login. Web signup is unchanged."
       }
     },
     "/api/auth/verify-email": {
@@ -8181,7 +8196,7 @@
           "1 Sign in and sign up"
         ],
         "summary": "Refresh (NOT LIVE YET)",
-        "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1.\n\nNative app only. Swap a refresh token for a new 60-minute access token and the next refresh token. Send no Authorization header. Call it when the access token is within a few minutes of expiry, or after a 401 on a normal call, and send only ONE refresh at a time per device.\n\nEvery failure is the same 401 `Session expired — please sign in again.`: unknown, expired (30 days unused or 90 days since login), already used, or revoked (logout, password change or reset, two-step change, session ended, deletion scheduled, account suspended). On 401 sign in again. On 429, 5xx or no network, keep the refresh token and retry the SAME token: a retry within 20 seconds of a lost answer is accepted; later it counts as a stolen token and ends the whole sign-in.\n\nThe account's role and status are read again on every refresh, so the new access token carries the current role. Rate limited like login (20 a minute per network address).",
+        "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1.\n\nNative app only. Swap a refresh token for a new 60-minute access token and the next refresh token. Send no Authorization header. Call it when the access token is within a few minutes of expiry, or after a 401 on a normal call, and run ONE refresh at a time per device and always keep the newest token.\n\nEvery failure is the same 401 `Session expired — please sign in again.`: unknown, expired (30 days unused or 90 days since login), already used, or revoked (logout, password change or reset, two-step change, session ended, deletion scheduled, account suspended). On 401 sign in again. On 429, 5xx or no network, keep the refresh token and retry the SAME token: a retry of the same token is accepted only if it is the latest token used, its replacement was never used, and less than 2 minutes passed. Any other reuse counts as a stolen token and ends the whole sign-in.\n\nThe account's role and status are read again on every refresh, so the new access token carries the current role. Own rate limit, apart from login: 10 a minute per device sign-in, 60 a minute per network address.",
         "operationId": "refresh_api_auth_refresh_post",
         "security": [],
         "requestBody": {
