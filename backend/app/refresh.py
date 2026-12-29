@@ -28,7 +28,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import db, records, session as sessions
+from . import clientip, db, records, session as sessions
 from .auth import RETIRED_ROLES
 from .config import get_settings
 
@@ -37,6 +37,7 @@ log = logging.getLogger("autopilot.refresh")
 IDLE_SECONDS = 30 * 24 * 3600
 ABSOLUTE_SECONDS = 90 * 24 * 3600
 RETRY_WINDOW_SECONDS = 120
+MAX_RETRY_CHAIN = 40               # retries are rate limited, so a chain inside the window is far shorter
 SIGN_IN_LIMIT_PER_MINUTE = 10         # refresh calls per device sign-in (family)
 IP_LIMIT_PER_MINUTE = 60              # refresh calls per client address, higher: a network can hold many phones
 MAX_FAMILIES = 10                  # live device sign-ins per account; the least recently used one is ended first
@@ -136,16 +137,19 @@ async def _drop_token(h: str) -> None:
     await db._get_db().refresh_tokens.delete_one({"_id": h})
 
 
-async def _claim(h: str, successor: str, at: datetime) -> bool:
-    """Retire a token that is still unused. True only for the one caller that retired it."""
+async def _claim(h: str, successor: str, at: datetime, *, by_retry: bool = False) -> bool:
+    """Retire a token that is still unused. True only for the one caller that retired it. `by_retry` marks a token that
+    a retry took out of use: nobody may ever present it (its reply was lost or it is the thief's), so it is never
+    accepted again."""
     if not db.enabled():
         doc = _mem_tokens.get(h)
         if doc is None or doc["used_at"] is not None:
             return False
-        doc["used_at"], doc["replaced_by"] = at, successor      # no await between the check and the write: atomic
+        doc["used_at"], doc["replaced_by"], doc["retry_retired"] = at, successor, by_retry   # no await between: atomic
         return True
     res = await db._get_db().refresh_tokens.update_one({"_id": h, "used_at": None},
-                                                       {"$set": {"used_at": at, "replaced_by": successor}})
+                                                       {"$set": {"used_at": at, "replaced_by": successor,
+                                                                 "retry_retired": by_retry}})
     return res.modified_count == 1
 
 
@@ -172,7 +176,7 @@ async def _families_of(user_id: str) -> list[dict]:
 def _token_doc(token_hash: str, fam: dict, at: datetime) -> dict:
     expires = min(at + timedelta(seconds=IDLE_SECONDS), _aware(fam["abs_expires_at"]))
     return {"_id": token_hash, "family": fam["_id"], "user_id": fam["user_id"], "created_at": at,
-            "expires_at": expires, "used_at": None, "replaced_by": None,
+            "expires_at": expires, "used_at": None, "replaced_by": None, "retry_retired": False,
             "purge_at": _aware(fam["abs_expires_at"]) + timedelta(seconds=PURGE_AFTER_END_SECONDS)}
 
 
@@ -277,7 +281,7 @@ async def rotate(token: str) -> tuple[dict, dict, str]:
         new_token, new_hash = _mint()
         new_doc = _token_doc(new_hash, fam, at)
         await _put_token(new_doc)
-        if await _claim(target["_id"], new_hash, at):                  # retires `target`: the one atomic step
+        if await _claim(target["_id"], new_hash, at, by_retry=target is not tok):                  # retires `target`: the one atomic step
             await _update_family(fam["_id"], {"last_used_at": at, "expires_at": new_doc["expires_at"]}, only_live=True)
             return fam, account, new_token
         await _drop_token(new_hash)
@@ -286,14 +290,25 @@ async def rotate(token: str) -> tuple[dict, dict, str]:
 
 
 async def _retry_target(tok: dict, at: datetime) -> dict | None:
-    """For a used token: the unused token that replaced it, if a retry is allowed (it is the latest one used and less
-    than RETRY_WINDOW_SECONDS passed). None means this is reuse."""
+    """For a token that was used: the one unused token a retry may now take out of use, or None, which means this is
+    reuse. A retry is allowed only for a token a client really used, within RETRY_WINDOW_SECONDS of that first use (a
+    retry never moves the window), and only while nothing after it was used for real. Tokens that earlier retries took
+    out of use sit between them and are never accepted themselves."""
+    if tok.get("retry_retired"):
+        return None                                                    # a replacement a retry retired: nobody holds it
     if (at - _aware(tok["used_at"])).total_seconds() >= RETRY_WINDOW_SECONDS:
         return None
-    replacement = await _token(tok.get("replaced_by") or "")
-    if replacement is None or replacement.get("used_at") is not None:
-        return None
-    return replacement
+    cur = tok
+    for _ in range(MAX_RETRY_CHAIN):
+        nxt = await _token(cur.get("replaced_by") or "")
+        if nxt is None:
+            return None
+        if nxt.get("used_at") is None:
+            return nxt
+        if not nxt.get("retry_retired"):
+            return None                                                # the replacement was used for real: this is theft
+        cur = nxt
+    return None
 
 
 async def _revoke_for_reuse(fam: dict) -> None:
@@ -371,7 +386,7 @@ def row_out(fam: dict, current_family: str) -> dict:
     from .account_settings import devices
     return {
         "id": devices.public_id(fam["_id"]), "kind": "mobile", "current": fam["_id"] == current_family,
-        "device": fam.get("device") or "Unknown device", "ipHint": fam.get("ip_hint") or "",
+        "device": fam.get("device") or "Unknown device", "ipHint": clientip.display_hint(fam.get("ip_hint") or ""),
         "method": fam.get("method") or "", "methodLabel": devices.method_label(fam.get("method") or ""),
         "signedInAt": _iso(fam.get("created_at")), "lastSeenAt": _iso(fam.get("last_used_at")),
         "expiresAt": _iso(fam.get("expires_at")),

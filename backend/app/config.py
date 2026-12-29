@@ -37,11 +37,12 @@ class Settings(BaseSettings):
     # otherwise process memory. "memory" is for one instance only and needs SINGLE_INSTANCE=true in production.
     rate_limit_backend: str = "auto"
     single_instance: bool = False
-    # How many reverse proxies sit in front of the API and each append the address they saw to
-    # X-Forwarded-For. The client is the entry that many places from the END of the header; anything
-    # to its left is client-controlled and ignored (so a spoofed header can't dodge the per-IP
-    # limits). Render's load balancer alone = 1; Vercel rewriting to Render = 2. 0 = ignore the
-    # header and use the socket peer. Confirm the value on staging (see docs/deployment-runbook.md).
+    # How many PUBLIC reverse proxies sit in front of the API and each append the address they saw to
+    # X-Forwarded-For. Private addresses (Render's internal load balancer) and Cloudflare's edge ranges are skipped
+    # without being counted (app/clientip.py); the client is then the entry that many places from the END of the header.
+    # Anything to its left is client-controlled and ignored (so a spoofed header can't dodge the per-IP limits).
+    # 1 = the nearest public proxy wrote the client's address. 0 = ignore the header and use the socket peer.
+    # Check the shape with GET /api/diag/forwarding (DIAG_FORWARDING=true), see docs/deployment-runbook.md.
     trusted_proxy_hops: int = 1
     # Legal document versions recorded when a user accepts them (terms.py). Bump when the text changes so
     # existing users are asked again. "draft-..." means the text has not been reviewed by a lawyer.
@@ -87,6 +88,10 @@ class Settings(BaseSettings):
     # Staging only: lets the platform owner call GET /api/diag/sleep to measure how long the proxy chain keeps a request
     # open (AI draft calls can take 30+ s). Leave off in production.
     enable_diag_sleep: bool = False
+    # Lets the platform owner call GET /api/diag/forwarding: how many forwarded-address entries a request carried and
+    # whether each is private, public or a known proxy (never the addresses). For checking TRUSTED_PROXY_HOPS; off by
+    # default, turn it off again afterwards.
+    diag_forwarding: bool = False
     # Comma-separated emails of platform owners (credential vault, all users,
     # audit log, demo reset).
     owner_emails: str = ""

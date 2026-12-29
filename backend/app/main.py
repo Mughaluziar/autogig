@@ -7,6 +7,8 @@ Docs: http://localhost:8000/docs
 """
 import asyncio
 import logging
+import os
+import re
 import json
 import time
 import uuid
@@ -193,6 +195,12 @@ async def shutdown() -> None:
     db.close()
 
 
+def _running_commit() -> str:
+    """The commit this instance runs, from the host (Render sets RENDER_GIT_COMMIT); '' where the host doesn't say."""
+    value = os.environ.get("RENDER_GIT_COMMIT", "").strip().lower()
+    return value if re.fullmatch(r"[0-9a-f]{7,40}", value) else ""
+
+
 @app.get("/health")
 async def health() -> dict:
     database = "in-memory"
@@ -204,13 +212,14 @@ async def health() -> dict:
             log.warning("health check: MongoDB ping failed (%s)", type(exc).__name__)
             return JSONResponse(status_code=503, content={
                 "status": "degraded", "environment": settings.environment,
-                "version": "0.3.0", "database": "unavailable",
+                "version": "0.3.0", "database": "unavailable", **({"commit": _running_commit()} if _running_commit() else {}),
             })
     return {
         "status": "ok",
         "environment": settings.environment,
         "version": "0.3.0",
         "database": database,
+        **({"commit": _running_commit()} if _running_commit() else {}),
     }
 
 

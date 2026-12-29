@@ -17,7 +17,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import auth, db, ratelimit, session as sessions
+from . import auth, clientip, db, ratelimit, session as sessions
 from .access import store as access_store
 from .config import get_settings
 from .routers.api_keys import KEY_PREFIX, hash_key, is_active
@@ -37,25 +37,20 @@ _auth_hits = ratelimit._auth_hits
 
 
 def client_ip(request: Request) -> str:
-    """The caller's address for per-IP limits.
+    """The caller's address for per-IP limits and the sessions list (see clientip.py).
 
-    Behind reverse proxies each hop appends the address it saw to X-Forwarded-For, so only the entries
-    from the right are trustworthy: with TRUSTED_PROXY_HOPS=n the client is the n-th entry from the end,
-    and everything left of it is whatever the caller chose to send. That is why uvicorn's own rewrite
-    (--forwarded-allow-ips='*' trusts the LEFTMOST entry) must not be used for this. With 0 hops, or no
-    header, the socket peer is used.
+    Each proxy in front of us appends the address it saw to X-Forwarded-For, so only the entries from the right are
+    trustworthy and everything left of them is whatever the caller chose to send. That is why uvicorn's own rewrite
+    (--forwarded-allow-ips='*' trusts the LEFTMOST entry) must not be used for this. Our own infrastructure (Render's
+    internal load balancer, Cloudflare) is skipped, and TRUSTED_PROXY_HOPS counts the public proxies after that. With 0
+    hops, or no usable entry, the socket peer is used.
     """
     edge_ip = getattr(request.state, "edge_ip", None)
     if edge_ip:
         return edge_ip           # the website's proxy signed this address (edge.py): no hop counting needed
     peer = request.client.host if request.client else "unknown"
-    hops = get_settings().trusted_proxy_hops
-    if hops <= 0:
-        return peer
     chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
-    if len(chain) < hops:
-        return peer          # fewer entries than proxies we expected: don't guess, don't trust the header
-    return chain[-hops][:64]
+    return clientip.pick(chain, get_settings().trusted_proxy_hops, peer)[:64]
 
 
 _client_ip = client_ip   # old name

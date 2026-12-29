@@ -178,6 +178,39 @@ async def diag_request(request: Request):
     }
 
 
+@router.get("/diag/forwarding", dependencies=[Depends(require_owner)])
+async def diag_forwarding(request: Request):
+    """Platform owner only, and only while DIAG_FORWARDING=true (404 otherwise): the shape of the forwarding chain this
+    request arrived with, to check TRUSTED_PROXY_HOPS. Counts and classes only: no address is ever returned or logged."""
+    if not app_settings().diag_forwarding:
+        raise HTTPException(404, "Not found.")
+    from .. import clientip
+    hops = app_settings().trusted_proxy_hops
+    raw = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
+    entries = raw[-clientip.MAX_ENTRIES:]
+    peer = request.client.host if request.client else ""
+    chosen = clientip.parse(security.client_ip(request))
+    edge = bool(getattr(request.state, "edge_ip", None))
+    position = None                                    # which entry from the right the address in use is
+    if not edge:
+        for i, entry in enumerate(reversed(entries), start=1):
+            if clientip.parse(entry) == chosen and clientip.kind(entry) == "public":
+                position = i
+                break
+    return {
+        "trustedProxyHops": hops,
+        "edgeProof": getattr(request.state, "edge_reason", "n/a"),
+        "usedSignedEdgeAddress": edge,
+        "forwardedEntries": len(raw),
+        "entriesFromTheRight": [{"position": i, "kind": clientip.kind(e)} for i, e in enumerate(reversed(entries), start=1)],
+        "socketPeer": clientip.kind(peer),
+        "otherHeaders": {name: (clientip.kind(request.headers[name]) if name in request.headers else "absent")
+                         for name in ("cf-connecting-ip", "true-client-ip", "x-real-ip")},
+        "addressInUse": {"source": "signed edge address" if edge else ("forwarded entry" if position else "socket peer"),
+                         "positionFromTheRight": position, "kind": clientip.kind(str(chosen) if chosen else "")},
+    }
+
+
 @router.get("/diag/sleep", dependencies=[Depends(require_owner)])
 async def diag_sleep(seconds: int = 5):
     """Staging only (ENABLE_DIAG_SLEEP=true): hold the request open for `seconds` (max 60) to find the proxy timeout."""

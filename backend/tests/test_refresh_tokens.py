@@ -204,36 +204,146 @@ def test_a_retry_after_the_replacement_was_used_revokes_the_family(client, clock
     assert live_tokens(client, family_of(client, first["refreshToken"])["_id"]) == []
 
 
-@pytest.mark.parametrize("owner_first", [True, False])
-def test_owner_and_thief_both_retrying_ends_in_revocation(client, clock, owner_first):
+def _is_dead(client, token):
+    """A token nobody may use any more: presenting it answers 401 and ends the whole sign-in."""
+    return do_refresh(client, token).status_code == 401
+
+
+def _revoked_for_reuse(client, token):
+    family = family_of(client, token)
+    return family["revoked_at"] is not None and family["reason"] == "token_reuse" and live_tokens(client, family["_id"]) == []
+
+
+def test_the_chain_seen_in_production_revokes_the_family(client, clock):
+    """Production, 2026-12-29: a retry of token 1 retired token 2, yet token 2 and then token 3 were still accepted."""
+    signup(client)
+    first = native_login(client)
+    second = do_refresh(client, first["refreshToken"]).json()              # the owner's token 2
+    third = do_refresh(client, first["refreshToken"])                      # a retry of token 1 retires token 2
+    assert third.status_code == 200
+    clock.advance(seconds=5)
+    assert _is_dead(client, second["refreshToken"])                        # a replacement a retry retired is never redeemed
+    assert _revoked_for_reuse(client, first["refreshToken"])
+    assert _is_dead(client, third.json()["refreshToken"])                  # and the sign-in is over for everyone
+    assert me(client, third.json()["token"]) == 401
+
+
+def test_two_lost_replies_in_a_row_still_work_inside_the_window(client, clock):
+    signup(client)
+    first = native_login(client)
+    family_id = family_of(client, first["refreshToken"])["_id"]
+    assert do_refresh(client, first["refreshToken"]).status_code == 200    # reply lost
+    assert len(live_tokens(client, family_id)) == 1
+    clock.advance(seconds=30)
+    assert do_refresh(client, first["refreshToken"]).status_code == 200    # retry: reply lost too
+    assert len(live_tokens(client, family_id)) == 1
+    clock.advance(seconds=30)
+    assert do_refresh(client, first["refreshToken"]).status_code == 200    # and again
+    clock.advance(seconds=40)                                              # 100 seconds after the first use
+    last = do_refresh(client, first["refreshToken"])
+    assert last.status_code == 200, last.text
+    assert len(live_tokens(client, family_id)) == 1                        # always exactly one live token
+    assert family_of(client, first["refreshToken"])["revoked_at"] is None
+    assert do_refresh(client, last.json()["refreshToken"]).status_code == 200     # the newest token carries on
+
+
+def test_retries_never_extend_the_window(client, clock):
+    signup(client)
+    first = native_login(client)
+    assert do_refresh(client, first["refreshToken"]).status_code == 200    # used at t = 0
+    clock.advance(seconds=100)
+    assert do_refresh(client, first["refreshToken"]).status_code == 200    # a retry at 100 s
+    clock.advance(seconds=19)
+    assert do_refresh(client, first["refreshToken"]).status_code == 200    # 119 s after the first use: still inside
+    clock.advance(seconds=2)                                               # 121 s: the retries did not move the window
+    assert _is_dead(client, first["refreshToken"])
+    assert _revoked_for_reuse(client, first["refreshToken"])
+
+
+def test_a_retried_chain_stops_working_once_a_replacement_is_really_used(client, clock):
+    signup(client)
+    first = native_login(client)
+    second = do_refresh(client, first["refreshToken"]).json()
+    third = do_refresh(client, first["refreshToken"]).json()               # a retry; token 2 is out of use
+    fourth = do_refresh(client, third["refreshToken"])                     # the owner carries on with the newest token
+    assert fourth.status_code == 200
+    clock.advance(seconds=5)
+    assert _is_dead(client, first["refreshToken"])                         # token 1 again: its replacement was used for real
+    assert _revoked_for_reuse(client, first["refreshToken"])
+    assert second["refreshToken"] != third["refreshToken"]
+
+
+@pytest.mark.parametrize("order", ["owner first", "thief first"])
+def test_owner_holds_the_newest_token_and_thief_retries_the_old_one(client, clock, order):
+    signup(client)
+    first = native_login(client)
+    owner = do_refresh(client, first["refreshToken"]).json()               # the owner has token 2; the thief has token 1
+    clock.advance(seconds=10)
+    if order == "owner first":
+        owner_next = do_refresh(client, owner["refreshToken"])             # the owner carries on: token 3
+        assert owner_next.status_code == 200
+        assert _is_dead(client, first["refreshToken"])                     # the thief's token 1: its replacement was used
+    else:
+        thief = do_refresh(client, first["refreshToken"])                  # the thief's retry works once ...
+        assert thief.status_code == 200
+        assert _is_dead(client, owner["refreshToken"])                     # ... and retires the owner's token 2: reuse
+        assert _is_dead(client, thief.json()["refreshToken"])              # nobody keeps a session
+    assert _revoked_for_reuse(client, first["refreshToken"])
+
+
+@pytest.mark.parametrize("newest_goes_first", [True, False])
+def test_owner_and_thief_both_holding_the_old_token(client, clock, newest_goes_first):
+    """Two parties holding the same token cannot be told apart: both retries work, but only the last pair is live, so
+    the first pair's holder ends the sign-in as soon as they use it, in either order."""
     signup(client)
     first = native_login(client)
     assert do_refresh(client, first["refreshToken"]).status_code == 200    # the answer to this is lost
     clock.advance(seconds=10)
-    owner_token = thief_token = first["refreshToken"]                      # both hold the same old token
-    results = [do_refresh(client, owner_token if owner_first else thief_token).status_code,
-               do_refresh(client, thief_token if owner_first else owner_token).status_code]
-    assert results == [200, 401]                                           # one retry works, the second is reuse
-    family = family_of(client, first["refreshToken"])
-    assert family["revoked_at"] is not None and family["reason"] == "token_reuse"
-    assert live_tokens(client, family["_id"]) == []                        # nobody keeps a session
+    early = do_refresh(client, first["refreshToken"])
+    late = do_refresh(client, first["refreshToken"])
+    assert early.status_code == 200 and late.status_code == 200
+    family_id = family_of(client, first["refreshToken"])["_id"]
+    assert len(live_tokens(client, family_id)) == 1                        # one live token, never two
+    if newest_goes_first:
+        assert do_refresh(client, late.json()["refreshToken"]).status_code == 200      # the live pair works ...
+    assert _is_dead(client, early.json()["refreshToken"])                  # ... the retired pair is reuse
+    assert _revoked_for_reuse(client, first["refreshToken"])
+    assert _is_dead(client, late.json()["refreshToken"])                   # and nobody keeps a session
 
 
-def test_two_retries_at_the_same_moment_end_in_revocation(client, clock):
+def test_simultaneous_retries_leave_exactly_one_live_token(client, clock):
     signup(client)
     first = native_login(client)
     assert do_refresh(client, first["refreshToken"]).status_code == 200
     clock.advance(seconds=10)
 
-    async def both():
+    async def together():
+        return await asyncio.gather(*[refresh.rotate(first["refreshToken"]) for _ in range(3)], return_exceptions=True)
+
+    results = run(client, together)
+    won = [r[2] for r in results if not isinstance(r, Exception)]
+    family = family_of(client, first["refreshToken"])
+    live = live_tokens(client, family["_id"])
+    if family["revoked_at"] is None:
+        assert len(won) >= 1 and len(live) == 1 and live[0]["_id"] in {refresh.digest(t) for t in won}
+    else:
+        assert live == []                                                  # revoked: nobody keeps a session
+    for t in won[:-1]:                                                     # every pair but the last was retired
+        assert _is_dead(client, t)
+
+
+def test_two_simultaneous_first_uses_of_a_token_leave_one_live_token(client):
+    signup(client)
+    first = native_login(client)
+
+    async def together():
         return await asyncio.gather(refresh.rotate(first["refreshToken"]), refresh.rotate(first["refreshToken"]),
                                     return_exceptions=True)
 
-    results = run(client, both)
-    assert sum(not isinstance(r, Exception) for r in results) <= 1
+    results = run(client, together)
     family = family_of(client, first["refreshToken"])
-    assert family["revoked_at"] is not None
-    assert live_tokens(client, family["_id"]) == []
+    assert len(live_tokens(client, family["_id"])) == (0 if family["revoked_at"] else 1)
+    assert any(not isinstance(r, Exception) for r in results)
 
 
 def test_two_refreshes_at_once_leave_exactly_one_live_token(client):
@@ -560,13 +670,13 @@ def test_the_limit_keys_on_the_real_client_address_and_a_header_cannot_dodge_it(
     monkeypatch.setattr(get_settings(), "trusted_proxy_hops", 1)
     codes = []
     for i in range(refresh.IP_LIMIT_PER_MINUTE + 3):
-        headers = {"X-Forwarded-For": f"10.9.{i}.1, 203.0.113.7", "X-Edge-IP": f"198.51.100.{i % 250}",
+        headers = {"X-Forwarded-For": f"10.9.{i}.1, 93.184.216.7", "X-Edge-IP": f"198.51.100.{i % 250}",
                    "X-Edge-Sig": "forged", "X-Edge-Ts": "1", "X-Edge-Nonce": f"n{i}"}
         codes.append(client.post("/api/auth/refresh", json={"refreshToken": "rt1_" + "y" * 60}, headers=headers).status_code)
     assert codes[:refresh.IP_LIMIT_PER_MINUTE] == [401] * refresh.IP_LIMIT_PER_MINUTE
     assert codes[refresh.IP_LIMIT_PER_MINUTE:] == [429] * 3
     other = client.post("/api/auth/refresh", json={"refreshToken": "rt1_" + "y" * 60},
-                        headers={"X-Forwarded-For": "10.9.0.1, 203.0.113.8"})   # a different real address is not limited
+                        headers={"X-Forwarded-For": "10.9.0.1, 93.184.216.8"})   # a different real address is not limited
     assert other.status_code == 401
 
 

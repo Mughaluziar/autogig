@@ -21,7 +21,6 @@ from its other live sessions first, so existing devices aren't reported as new.
 import asyncio
 import hashlib
 import hmac
-import ipaddress
 import logging
 import re
 import time
@@ -29,7 +28,7 @@ from datetime import datetime, timezone
 
 from fastapi import Request
 
-from .. import db, records, session as sessions
+from .. import clientip, db, records, session as sessions
 from ..config import get_settings
 
 log = logging.getLogger("autopilot.devices")
@@ -63,15 +62,9 @@ def public_id(jti: str) -> str:
 
 
 def ip_hint(raw: str) -> str:
-    """A shortened address: enough to tell home from office, not enough to locate anyone."""
-    try:
-        addr = ipaddress.ip_address((raw or "").strip())
-    except ValueError:
-        return ""
-    if isinstance(addr, ipaddress.IPv4Address):
-        return ".".join(str(addr).split(".")[:3]) + ".x"
-    network = ipaddress.ip_network(f"{addr}/48", strict=False)
-    return f"{network.network_address}/48"
+    """A shortened address: enough to tell home from office, not enough to locate anyone. An internal or proxy address
+    gives '' (no location) rather than something that looks like one."""
+    return clientip.hint(raw)
 
 
 _BROWSERS = (("Edg/", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser/", "Samsung Internet"), ("Firefox/", "Firefox"),
@@ -149,7 +142,7 @@ def _key(kind: str, value: str) -> str:
 
 def _keys_of(row: dict) -> set[str]:
     out = {_key("device", row.get("device") or "Unknown device")}
-    if row.get("ip_hint"):
+    if clientip.display_hint(row.get("ip_hint") or ""):
         out.add(_key("net", row["ip_hint"]))
     return out
 
@@ -179,7 +172,7 @@ async def check_new_device(user_id: str, jti: str, seen: dict) -> dict | None:
         await _remember(user_id, mine)
         if not new:
             return None
-        what = {"device": seen.get("device") or "Unknown device", "network": seen.get("ip_hint") or "",
+        what = {"device": seen.get("device") or "Unknown device", "network": clientip.display_hint(seen.get("ip_hint") or ""),
                 "new_device": _key("device", seen.get("device") or "Unknown device") in new,
                 "session": public_id(jti)}
         await _alert(user_id, what)
@@ -260,7 +253,7 @@ def _iso(value) -> str | None:
 def row_out(row: dict, current_jti: str) -> dict:
     return {
         "id": public_id(row["id"]), "current": row["id"] == current_jti,
-        "device": row.get("device") or "Unknown device", "ipHint": row.get("ip_hint") or "",
+        "device": row.get("device") or "Unknown device", "ipHint": clientip.display_hint(row.get("ip_hint") or ""),
         "method": row.get("method") or "", "methodLabel": method_label(row.get("method") or ""),
         "signedInAt": _iso(row.get("signed_in_at")), "lastSeenAt": _iso(row.get("last_seen_at")),
         "expiresAt": _iso(row.get("expires_at")),

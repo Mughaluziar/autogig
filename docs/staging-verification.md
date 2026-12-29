@@ -33,7 +33,13 @@ From your own machine, with the owner session cookie obtained by signing in **di
 * `edgeProof` must be `absent` or `not configured`.
 * Compare `xForwardedFor` with your public address (`curl https://api.ipify.org`): the **right-most** entry must be your address.
   If it is, Render appends exactly one entry and `TRUSTED_PROXY_HOPS=1` is right (`clientIp` equals your address).
-* If `clientIp` is a private address (10.x, 172.16-31.x) the value is too low or Render adds a hop: raise by one and re-run.
+* The address picked skips private addresses (Render's internal load balancer, 10.x) and Cloudflare's edge ranges without counting them
+  (`app/clientip.py`); `TRUSTED_PROXY_HOPS` counts only the public proxies after that, so `1` means "the first public entry from
+  the right is the caller". To see the chain without exposing any address, set `DIAG_FORWARDING=true` and, as the owner, call
+  `GET /api/diag/forwarding`: it lists the number of forwarded entries from the right and whether each is `private`, `public`
+  or `proxy`, which entry is in use, and which other headers are present. Turn the variable off again afterwards. The
+  expected shape is one or more `private`/`proxy` entries on the right, then your own `public` entry (position 1 after them).
+* If `clientIp` is still a private address, or the entry in use is not yours, **stop** and report the shape.
 * If your address is not the right-most entry at all, **stop**: do not set the number, and report the observed header.
 
 ## 3. Through the website: does the proof arrive?
