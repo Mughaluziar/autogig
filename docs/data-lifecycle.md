@@ -51,6 +51,8 @@ Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collecti
 | `oauth_identities` | yes | **Deleted** | Links a Google/GitHub/... login to the account. |
 | `user_sessions` | yes | **Deleted** | Where the account is signed in: device label, shortened network address and times of each session (never the session token). |
 | `user_known_devices` | no | **Deleted** | Keyed hashes of device labels and shortened network addresses seen at sign-in, to flag a new device. Nothing readable. |
+| `refresh_families` | no | **Deleted** | Native app sign-ins that can be renewed: device label, shortened network address, sign-in method, times, and the session version. Never a token. Removed by MongoDB after the sign-in ends (90 days at most). |
+| `refresh_tokens` | no | **Deleted** | Keyed hashes of refresh tokens and when each was used; the token itself is never stored. Removed by MongoDB after the sign-in ends. |
 | `pay_link_reminders` | yes | **Deleted** | Which due-soon and overdue reminders were sent per pay-link milestone, so each goes once. |
 | `api_keys` | yes | **Deleted** | Personal API keys (the export lists names and prefixes, never the key). |
 | `workspaces` | yes | **Deleted** | Dashboard state: accounts, gigs, radar, growth. |
