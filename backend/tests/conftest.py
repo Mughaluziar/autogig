@@ -54,7 +54,7 @@ import pytest  # noqa: E402
 memory_only = pytest.mark.skipif(bool(TEST_MONGODB_URI), reason="inspects in-memory storage directly; covered in memory mode")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, db, oauth, repo, security, session as sessions  # noqa: E402
+from app import auth, db, oauth, refresh, repo, security, session as sessions  # noqa: E402
 from app.orders import store as order_store  # noqa: E402
 from app.pool import store as pool_store  # noqa: E402
 from app.payments import store as payments_store  # noqa: E402
@@ -106,6 +106,7 @@ def client():
     token_service._transparency_cache.clear()
     auth._failures.clear()
     sessions.reset_memory()
+    refresh.reset_memory()
     pool_store.reset_memory()
     access_store.reset_memory()
     rights_store.reset_memory()

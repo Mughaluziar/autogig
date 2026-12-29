@@ -45,7 +45,7 @@ from .account_settings import devices as account_devices
 from .routers import bids as bids_router
 from .routers import assistant as assistant_router
 from . import assistant
-from . import session as session_store
+from . import refresh, session as session_store
 from .edge import EdgeProofMiddleware
 from .security import ApiKeyMiddleware, OriginMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware
 from .store import init_store
@@ -155,6 +155,7 @@ async def startup() -> None:
             await oauth.ensure_indexes()
             await session_store.ensure_indexes()
             await account_devices.ensure_indexes()
+            await refresh.ensure_indexes()
             await pool_store.ensure_indexes()
             await pool.recover_pending()
             await access_store.ensure_indexes()

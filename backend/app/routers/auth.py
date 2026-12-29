@@ -30,7 +30,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
-from .. import db, email as mail, oauth, ratelimit, repo, session as sessions, terms
+from .. import db, email as mail, oauth, ratelimit, refresh, repo, session as sessions, terms
 from ..account_settings import two_step
 from ..modules_gate import allowed as simulated_allowed, protection_state
 from ..compliance import permissions as compliance_permissions
@@ -112,7 +112,7 @@ async def _notify_password_changed(doc: dict) -> None:
         await mail.send_email(doc["email"], *mail.password_changed_email(doc.get("name", "")))
 
 
-def _session(doc: dict, *, method: str = "", auth_time: int | None = None, **extra) -> dict:
+def _session(doc: dict, *, method: str = "", auth_time: int | None = None, family: str = "", **extra) -> dict:
     """A new session for `doc`. `method` and `auth_time` say how and when the person signed in (auth.carried(request)
     keeps them for a token re-issued inside a session)."""
     user = db._public_user(doc)
@@ -120,7 +120,7 @@ def _session(doc: dict, *, method: str = "", auth_time: int | None = None, **ext
     return {
         "ok": True,
         "token": create_access_token(user, email_verified=not pending, session_version=doc.get("session_version", 0),
-                                     method=method, auth_time=auth_time),
+                                     method=method, auth_time=auth_time, family=family),
         "user": {**user, "owner": is_owner(user), "verificationRequired": pending,
                  "needsTermsAcceptance": terms.needs_acceptance(doc),
                  "modules": {"simulated": simulated_allowed(doc, user),
@@ -129,6 +129,24 @@ def _session(doc: dict, *, method: str = "", auth_time: int | None = None, **ext
                  "staffRoles": compliance_permissions.staff_roles_of(doc)},
         **extra,
     }
+
+
+async def _signed_in(request: Request, response: Response, doc: dict, *, method: str, **extra) -> dict:
+    """The session a completed sign-in returns. A native app (`X-Session-Mode: native`) also gets a refresh token;
+    the web app's cookie login and every other client get exactly what they always did. Two-step sign-in is already
+    complete when this is called, so a refresh token is never issued before it."""
+    if not refresh.wants(request):
+        return sessions.issue(request, response, _session(doc, method=method, **extra))
+    from ..account_settings import devices
+    from ..security import client_ip
+    family = refresh.new_family_id()
+    payload = _session(doc, method=method, family=family, **extra)
+    claims = jwt.decode(payload["token"], options={"verify_signature": False})
+    label = " ".join(request.headers.get(refresh.DEVICE_NAME_HEADER, "").split())[:60]
+    payload.update(await refresh.start(
+        doc, family, claims, method=method, ip_hint=devices.ip_hint(client_ip(request)),
+        device=label or devices.device_label(request.headers.get("user-agent", ""))))
+    return payload
 
 
 # --------------------------------------------------------------------------- #
@@ -366,7 +384,7 @@ async def login(body: LoginBody, request: Request, response: Response):
     if two_step.enabled(doc):
         return _two_step_needed(doc, "password")
     await repo.log_activity(doc["id"], "Operator", f"Signed in as {doc['role']}")
-    return sessions.issue(request, response, _session(doc, method="password"))
+    return await _signed_in(request, response, doc, method="password")
 
 
 def _two_step_needed(doc: dict, method: str, **extra) -> dict:
@@ -417,7 +435,32 @@ async def login_two_step(body: TwoStepLoginBody, request: Request, response: Res
         if mail.enabled() and db.is_email_verified(doc):
             await mail.send_email(doc["email"], *mail.security_change_email(
                 doc.get("name", ""), f"A recovery code was used to sign in. {left} recovery codes are left."))
-    return sessions.issue(request, response, _session(doc, method=f"{first}+{kind}", **extra))
+    return await _signed_in(request, response, doc, method=f"{first}+{kind}", **extra)
+
+
+class RefreshBody(BaseModel):
+    refreshToken: str = Field(max_length=200)
+
+
+@router.post("/refresh")
+async def refresh_session(body: RefreshBody, response: Response):
+    """Native app only: swap a refresh token for a new access token and the next refresh token (app/refresh.py).
+    Every failure answers the same 401, whether the token is unknown, expired, already used or its sign-in was
+    revoked; the app then asks the person to sign in again."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        family, doc, token = await refresh.rotate(body.refreshToken)
+    except refresh.RefreshError as exc:
+        if exc.reason == "unavailable":
+            raise _db_unavailable() from None
+        raise HTTPException(401, "Session expired — please sign in again.",
+                            headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"}) from None
+    payload = _session(doc, method=family.get("method", ""), auth_time=family.get("auth_time"), family=family["_id"])
+    await refresh.note_access_token(family["_id"], jwt.decode(payload["token"], options={"verify_signature": False}))
+    absolute = refresh._aware(family["abs_expires_at"])
+    payload.update({"refreshToken": token, "refreshExpiresIn": refresh.IDLE_SECONDS,
+                    "refreshAbsoluteExpiresAt": absolute.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    return payload
 
 
 async def _session_doc(session: dict) -> dict:
@@ -541,6 +584,7 @@ async def change_password(body: ChangePasswordBody, request: Request, response: 
     if not doc:
         raise HTTPException(409, "Credentials changed. Sign in again and retry.")
     await clear_login_failures(email)
+    await refresh.revoke_all(doc["id"], "password_changed")
     await repo.log_activity(doc["id"], "Operator", "Password changed")
     await _notify_password_changed(doc)
     fresh = create_access_token(db._public_user(doc), email_verified=not _needs_verification(doc),
@@ -548,8 +592,12 @@ async def change_password(body: ChangePasswordBody, request: Request, response: 
     return sessions.issue(request, response, {"ok": True, "token": fresh})
 
 
+class LogoutBody(BaseModel):
+    refreshToken: str = Field(default="", max_length=200)
+
+
 @router.post("/logout")
-async def logout(request: Request, response: Response):
+async def logout(request: Request, response: Response, body: LogoutBody | None = None):
     """End this session: revoke its id server-side and clear the cookies. Safe to
     call when already signed out. A cookie session needs its CSRF token."""
     token, source = _token_from(request)
@@ -562,7 +610,11 @@ async def logout(request: Request, response: Response):
             if source == "cookie":
                 sessions.check_csrf(request, claims.get("jti", ""))
             await sessions.revoke_jti(claims.get("jti", ""), int(claims.get("exp", time.time() + 3600)))
+            if claims.get("rf"):                                   # a native sign-in: its refresh token ends too
+                await refresh.revoke_own(claims["sub"], str(claims["rf"]), "logout")
             await repo.log_activity(claims["sub"], "Operator", "Signed out")
+    if body and body.refreshToken:                                 # the access token may be gone already
+        await refresh.revoke_by_token(body.refreshToken)
     sessions.clear_session_cookies(request, response)
     return {"ok": True}
 
@@ -654,6 +706,7 @@ async def reset_password(body: ResetBody):
     ):
         raise HTTPException(400, "This reset link is invalid or has expired. Request a new one.")
     await clear_login_failures(email)
+    await refresh.revoke_all(doc["id"], "password_reset")
     await repo.log_activity(doc["id"], "Operator", "Password reset completed")
     await _notify_password_changed(doc)
     return {"ok": True}

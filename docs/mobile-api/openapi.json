@@ -283,7 +283,23 @@
           "freelancer"
         ],
         "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added.",
-        "security": []
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-Session-Mode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "native"
+              ]
+            },
+            "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1. Send `native` to receive refresh fields (see RefreshTokenFields). Without it, or with `cookie`, the response is exactly as before. Today the header is ignored."
+          }
+        ],
+        "description": "Refresh tokens (NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1.): with `X-Session-Mode: native` the final session response also carries refreshToken, refreshExpiresIn and refreshAbsoluteExpiresAt. Login answers a two-step challenge with no tokens at all; the refresh token is issued only by the two-step call, so send the header on both. Optional header `X-Device-Name` (ASCII, 60 characters) names the device in the sessions list.",
+        "x-status-note": "Refresh fields are not live yet."
       }
     },
     "/api/auth/login/two-step": {
@@ -292,7 +308,7 @@
           "1 Sign in and sign up"
         ],
         "summary": "Login Two Step",
-        "description": "The second sign-in step: the challenge from /auth/login or /auth/oauth/exchange, and an authenticator code or a\nrecovery code. Wrong codes count toward a 15-minute lockout. The challenge works once.",
+        "description": "The second sign-in step: the challenge from /auth/login or /auth/oauth/exchange, and an authenticator code or a\nrecovery code. Wrong codes count toward a 15-minute lockout. The challenge works once.\n\nRefresh tokens (NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1.): with `X-Session-Mode: native` the final session response also carries refreshToken, refreshExpiresIn and refreshAbsoluteExpiresAt. Login answers a two-step challenge with no tokens at all; the refresh token is issued only by the two-step call, so send the header on both. Optional header `X-Device-Name` (ASCII, 60 characters) names the device in the sessions list.",
         "operationId": "login_two_step_api_auth_login_two_step_post",
         "requestBody": {
           "content": {
@@ -349,7 +365,22 @@
           "freelancer"
         ],
         "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added.",
-        "security": []
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-Session-Mode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "native"
+              ]
+            },
+            "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1. Send `native` to receive refresh fields (see RefreshTokenFields). Without it, or with `cookie`, the response is exactly as before. Today the header is ignored."
+          }
+        ],
+        "x-status-note": "Refresh fields are not live yet."
       }
     },
     "/api/auth/logout": {
@@ -358,7 +389,7 @@
           "1 Sign in and sign up"
         ],
         "summary": "Logout",
-        "description": "End this session: revoke its id server-side and clear the cookies. Safe to\ncall when already signed out. A cookie session needs its CSRF token.",
+        "description": "End this session: revoke its id server-side and clear the cookies. Safe to\ncall when already signed out. A cookie session needs its CSRF token.\n\nA native sign-in also ends its refresh token (NOT LIVE YET). With the optional body refreshToken the app can sign out after its access token expired.",
         "operationId": "logout_api_auth_logout_post",
         "responses": {
           "200": {
@@ -395,7 +426,17 @@
           "freelancer"
         ],
         "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added.",
-        "security": []
+        "security": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogoutBody"
+              }
+            }
+          }
+        }
       }
     },
     "/api/auth/me": {
@@ -3753,7 +3794,8 @@
           "agency",
           "freelancer"
         ],
-        "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added."
+        "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added.",
+        "description": "\nNOT LIVE YET: each native sign-in with a refresh token appears once, with `\"kind\": \"mobile\"` (web rows have no `kind`). DELETE /api/me/sessions/{id} on it revokes the sign-in."
       }
     },
     "/api/me/sessions/sign-out-others": {
@@ -8132,6 +8174,113 @@
         ],
         "x-schema-status": "The server declares no response schema for this route. The example, where present, was observed with fake data; fields can be added."
       }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "1 Sign in and sign up"
+        ],
+        "summary": "Refresh (NOT LIVE YET)",
+        "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1.\n\nNative app only. Swap a refresh token for a new 60-minute access token and the next refresh token. Send no Authorization header. Call it when the access token is within a few minutes of expiry, or after a 401 on a normal call, and send only ONE refresh at a time per device.\n\nEvery failure is the same 401 `Session expired — please sign in again.`: unknown, expired (30 days unused or 90 days since login), already used, or revoked (logout, password change or reset, two-step change, session ended, deletion scheduled, account suspended). On 401 sign in again. On 429, 5xx or no network, keep the refresh token and retry the SAME token: a retry within 20 seconds of a lost answer is accepted; later it counts as a stolen token and ends the whole sign-in.\n\nThe account's role and status are read again on every refresh, so the new access token carries the current role. Rate limited like login (20 a minute per network address).",
+        "operationId": "refresh_api_auth_refresh_post",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshBody"
+              },
+              "example": {
+                "refreshToken": "rt1_EXAMPLE-ONLY-NOT-A-REAL-TOKEN"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Same shape as a login response, plus the new refresh fields. Cache-Control: no-store.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/RefreshTokenFields"
+                    }
+                  ]
+                },
+                "example": {
+                  "ok": true,
+                  "token": "eyJhbGciOiJIUzI1NiJ9.EXAMPLE-ONLY.NOT-A-REAL-TOKEN",
+                  "user": {
+                    "id": "u-3624c1f66c69",
+                    "name": "Demo Freelancer",
+                    "email": "demo-freelancer@example.test",
+                    "role": "freelancer",
+                    "company": "",
+                    "emailVerified": false,
+                    "hasPassword": true,
+                    "profile": {},
+                    "deletionScheduledFor": null,
+                    "preferences": {
+                      "timeZone": "UTC",
+                      "currency": "USD"
+                    },
+                    "twoStepEnabled": false,
+                    "owner": false,
+                    "verificationRequired": false,
+                    "needsTermsAcceptance": false,
+                    "modules": {
+                      "simulated": true,
+                      "protection": false
+                    },
+                    "permissions": [],
+                    "staffRoles": []
+                  },
+                  "refreshToken": "rt1_EXAMPLE-ONLY-NOT-A-REAL-TOKEN",
+                  "refreshExpiresIn": 2592000,
+                  "refreshAbsoluteExpiresAt": "2027-03-29T10:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired — please sign in again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: wait Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "agency",
+          "freelancer"
+        ],
+        "x-status": "not live yet"
+      }
     }
   },
   "components": {
@@ -10866,6 +11015,48 @@
           "url"
         ],
         "title": "LinkedAccount"
+      },
+      "RefreshBody": {
+        "type": "object",
+        "required": [
+          "refreshToken"
+        ],
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The refreshToken from the last login, two-step or refresh response. Single use."
+          }
+        }
+      },
+      "RefreshTokenFields": {
+        "type": "object",
+        "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1. Added to the login, two-step and refresh responses of a native sign-in (header X-Session-Mode: native).",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "Opaque random string starting rt1_. Keep it in the secure keystore. It replaces the previous one on every use."
+          },
+          "refreshExpiresIn": {
+            "type": "integer",
+            "description": "Seconds this token stays valid if unused: 2592000 (30 days)."
+          },
+          "refreshAbsoluteExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The sign-in cannot be renewed after this time (90 days after login), whatever the use."
+          }
+        }
+      },
+      "LogoutBody": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "NOT LIVE YET. Built on branch feat/mobile-refresh-tokens and not deployed: production still behaves as described in the README, section 1. Optional. Lets the app sign out when its access token has already expired."
+          }
+        }
       }
     }
   },

@@ -82,7 +82,7 @@ def needs_rehash(user_doc: dict) -> bool:
 # Tokens
 # --------------------------------------------------------------------------- #
 def create_access_token(user: dict, *, email_verified: bool = True, session_version: int = 0,
-                        method: str = "", auth_time: int | None = None) -> str:
+                        method: str = "", auth_time: int | None = None, family: str = "") -> str:
     """`method` says how this session signed in ("password", "google", "password+totp", ...; shown in the sessions
     list). `auth_time` is when the person last proved who they are: a token re-issued inside a session (a refresh,
     "sign out other sessions") keeps the old value, so re-issuing never counts as signing in again."""
@@ -100,6 +100,8 @@ def create_access_token(user: dict, *, email_verified: bool = True, session_vers
     }
     if method:
         claims["amr"] = method[:40]
+    if family:
+        claims["rf"] = family         # a native sign-in with a refresh token (app/refresh.py): its family id
     if not email_verified:
         claims["ev"] = False
     return jwt.encode(claims, settings.secret_key, algorithm=_ALGORITHM)
@@ -108,7 +110,8 @@ def create_access_token(user: dict, *, email_verified: bool = True, session_vers
 def carried(request: Request) -> dict:
     """The sign-in method and time of the session making this request, for a token re-issued inside it."""
     claims = getattr(request.state, "claims", None) or {}
-    return {"method": str(claims.get("amr") or ""), "auth_time": claims.get("auth_time") or claims.get("iat")}
+    return {"method": str(claims.get("amr") or ""), "auth_time": claims.get("auth_time") or claims.get("iat"),
+            "family": str(claims.get("rf") or "")}
 
 
 # What a session that still has to confirm its email may call.

@@ -9,10 +9,11 @@ Contract for the page: docs/account-settings.md.
 import time
 from datetime import datetime, timezone
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, db, email as mail, oauth, repo, session as sessions
+from .. import auth, db, email as mail, oauth, refresh, repo, session as sessions
 from ..account_settings import devices, preferences, two_step
 from ..auth import current_user
 
@@ -68,27 +69,39 @@ def _now_iso() -> str:
 @router.get("/me/sessions")
 async def list_sessions(request: Request, user: dict = Depends(current_user)):
     doc = await _account(user)
-    jti = _claims(request).get("jti", "")
+    claims = _claims(request)
+    jti, family = claims.get("jti", ""), str(claims.get("rf") or "")
     rows = await devices.list_for(doc, jti)
-    if jti and not any(r["current"] for r in rows):
+    mobile = await refresh.rows_for(doc, family)               # each native device sign-in, with its refresh token
+    if jti and not family and not any(r["current"] for r in rows):
         # This session's row may be missing (another server removed it, or it was never written): add it now.
-        await devices.touch(request, _claims(request), force=True)
+        await devices.touch(request, claims, force=True)
         rows = await devices.list_for(doc, jti)
-    return {"sessions": rows}
+    out = rows + mobile
+    out.sort(key=lambda r: not r["current"])                   # this session first
+    return {"sessions": out}
 
 
 @router.delete("/me/sessions/{session_id}")
 async def end_session(session_id: str, request: Request, user: dict = Depends(current_user)):
     doc = await _account(user)
-    jti = _claims(request).get("jti", "")
+    claims = _claims(request)
+    jti, family = claims.get("jti", ""), str(claims.get("rf") or "")
     row = await devices.find(doc, session_id)
     if row is None:
-        raise HTTPException(404, "That session has already ended.")
+        device = await refresh.find_by_public_id(doc, session_id)
+        if device is None:
+            raise HTTPException(404, "That session has already ended.")
+        if device["_id"] == family:
+            raise HTTPException(409, "This is the session you're using now. Use Sign out instead.")
+        await refresh.revoke_family(device["_id"], "ended_by_user")
+        await repo.log_activity(doc["id"], "Security", f"Signed out a session ({device.get('device') or 'unknown device'})")
+        return {"ok": True, "sessions": [*await devices.list_for(doc, jti), *await refresh.rows_for(doc, family)]}
     if row["id"] == jti:
         raise HTTPException(409, "This is the session you're using now. Use Sign out instead.")
     await devices.end(doc, row)
     await repo.log_activity(doc["id"], "Security", f"Signed out a session ({row.get('device') or 'unknown device'})")
-    return {"ok": True, "sessions": await devices.list_for(doc, jti)}
+    return {"ok": True, "sessions": [*await devices.list_for(doc, jti), *await refresh.rows_for(doc, family)]}
 
 
 @router.post("/me/sessions/sign-out-others")
@@ -101,9 +114,13 @@ async def end_other_sessions(request: Request, response: Response, user: dict = 
     if not updated:
         raise HTTPException(409, "Your sessions just changed. Reload the page and try again.")
     await devices.forget_all(doc["id"])
+    family = auth.carried(request)["family"]
+    await refresh.revoke_all(doc["id"], "signed_out_others", keep=family)
     from . import auth as auth_routes         # (imported here: routers.auth imports modules that import this one)
     token = auth.create_access_token(db._public_user(updated), email_verified=not auth_routes._needs_verification(updated),
                                      session_version=updated.get("session_version", 0), **auth.carried(request))
+    if family:                                # this native sign-in stays: it follows the new session version
+        await refresh.rebind(family, updated, jwt.decode(token, options={"verify_signature": False}))
     await repo.log_activity(doc["id"], "Security", "Signed out of every other session")
     return sessions.issue(request, response, {"ok": True, "token": token})
 
@@ -179,6 +196,7 @@ async def two_step_enable(body: CodeBody, user: dict = Depends(current_user)):
     }, unset=("totp_pending",))
     if not updated:
         raise HTTPException(409, "The setup changed. Start again.")
+    await refresh.revoke_all(doc["id"], "two_step_changed")        # native sign-ins start again, now with the code
     await repo.log_activity(doc["id"], "Security", "Two-step sign-in turned on")
     await _notify(updated, "Two-step sign-in was turned on. Signing in now also needs a code from your authenticator app.")
     return {"ok": True, "recoveryCodes": codes, **two_step.status(updated)}
@@ -195,6 +213,7 @@ async def two_step_disable(body: DisableBody, request: Request, user: dict = Dep
                                                unset=two_step.FIELDS)
     if not updated:
         raise HTTPException(409, "Two-step sign-in just changed. Reload the page and try again.")
+    await refresh.revoke_all(doc["id"], "two_step_changed")
     await repo.log_activity(doc["id"], "Security", "Two-step sign-in turned off")
     await _notify(updated, "Two-step sign-in was turned off. Signing in now needs only your password or linked account.")
     return {"ok": True, **two_step.status(updated)}
@@ -212,6 +231,7 @@ async def two_step_new_recovery_codes(body: CodeBody, user: dict = Depends(curre
                                                {"totp_recovery": [two_step.recovery_hash(doc["id"], c) for c in codes]})
     if not updated:
         raise HTTPException(409, "Your recovery codes just changed. Reload the page and try again.")
+    await refresh.revoke_all(doc["id"], "two_step_changed")
     await repo.log_activity(doc["id"], "Security", "New two-step recovery codes created")
     await _notify(updated, "New two-step recovery codes were created. The old ones no longer work.")
     return {"ok": True, "recoveryCodes": codes, **two_step.status(updated)}

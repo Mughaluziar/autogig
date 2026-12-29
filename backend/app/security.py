@@ -32,7 +32,8 @@ _AUTH_RATE_MAX = 20
 # nothing, so it also gets its own, smaller budget per address.
 _UNPROVEN_SIGNUP_MAX = 5
 _AUTH_PATHS = ("/auth/login", "/auth/signup", "/auth/forgot-password", "/auth/reset-password",
-               "/auth/verify-email", "/auth/resend-verification", "/auth/change-password", "/auth/login/two-step")
+               "/auth/verify-email", "/auth/resend-verification", "/auth/change-password", "/auth/login/two-step",
+               "/auth/refresh")
 _auth_hits = ratelimit._auth_hits
 
 
