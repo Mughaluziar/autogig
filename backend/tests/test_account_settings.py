@@ -58,9 +58,12 @@ def test_device_label_and_short_address():
     assert devices.device_label(SAFARI_IPHONE) == "Safari on iPhone"
     assert devices.device_label("Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0") == "Firefox on Linux"
     assert devices.device_label("") == "Unknown device"
-    assert devices.ip_hint("203.0.113.77") == "203.0.113.x"
-    assert devices.ip_hint("2001:db8:abcd:12::1") == "2001:db8:abcd::/48"
+    assert devices.ip_hint("93.184.216.77") == "93.184.216.x"
+    assert devices.ip_hint("2a00:1450:4001:12::1") == "2a00:1450:4001::/48"
     assert devices.ip_hint("testclient") == ""
+    for internal in ("10.196.165.4", "172.16.0.9", "192.168.1.5", "100.64.0.3", "127.0.0.1", "169.254.1.1", "fd00::1",
+                     "fe80::1", "::1", "104.16.1.1"):       # internal, loopback, link-local, shared, a Cloudflare edge
+        assert devices.ip_hint(internal) == "", internal
 
 
 def test_the_list_shows_this_session_without_its_token(client):

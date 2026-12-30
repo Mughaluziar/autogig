@@ -375,8 +375,9 @@ DATA_MAP: dict[str, Coll] = {c.name: c for c in (
     Coll("data_requests", _uid(), "keep", "Audit trail of export/deletion requests (counts, no content).", True,
          lambda: rights_store._mem["data_requests"]),
     # --- system / transient state: no personal data ----------------------------------------------------------
-    Coll("rate_limits", (), "none", "Request counters keyed by network address, not by user; each expires about two minutes "
-         "after its window. Not linkable to an account."),
+    Coll("rate_limits", (), "none", "Request counters keyed by the caller's full network address (personal data), not by user, "
+         "so not linkable to an account; each has an expire_at about two minutes after its one-minute window and is then "
+         "removed by MongoDB (about a minute later at most). Never shown in the app or any diagnostic."),
     Coll("edge_nonces", (), "none", "Single-use request identifiers of the website proxy (replay protection); expire in about two minutes. No personal data."),
     Coll("revoked_sessions", (), "none", "Revoked session ids; expire on their own."),
     Coll("stripe_events", (), "none", "Stripe webhook event log: Stripe event and object ids, event type, what the webhook "

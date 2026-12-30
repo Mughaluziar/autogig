@@ -33,7 +33,20 @@ From your own machine, with the owner session cookie obtained by signing in **di
 * `edgeProof` must be `absent` or `not configured`.
 * Compare `xForwardedFor` with your public address (`curl https://api.ipify.org`): the **right-most** entry must be your address.
   If it is, Render appends exactly one entry and `TRUSTED_PROXY_HOPS=1` is right (`clientIp` equals your address).
-* If `clientIp` is a private address (10.x, 172.16-31.x) the value is too low or Render adds a hop: raise by one and re-run.
+* The address picked skips internal addresses (Render's internal load balancer, 10.x; a few at most) without counting them.
+  Cloudflare's edge entries are skipped **only as many as `TRUSTED_CLOUDFLARE_HOPS` says (default 0)**, never "all of them": anyone
+  can run their own Cloudflare Worker that forwards a request with a forged `X-Forwarded-For`, and the Worker's request carries a
+  Cloudflare address where the caller's own would be, so skipping without a limit would trust whatever the Worker wrote. With
+  the default 0 a Cloudflare entry in the chain is itself the address (shared by everyone behind that edge; no location is shown
+  for it). To see the chain without exposing any address, set `DIAG_FORWARDING=true` and, as the owner, call
+  `GET /api/diag/forwarding` from your own network: it lists the entries from the right and whether each is `private`, `public`
+  or `proxy` (Cloudflare), which entry is in use, and which other headers are present. Turn the variable off again afterwards.
+  * If ordinary requests show `private`, then your own `public` entry: leave `TRUSTED_CLOUDFLARE_HOPS=0`.
+  * If they show `private`, then **exactly one** `proxy`, then your `public` entry: set `TRUSTED_CLOUDFLARE_HOPS=1` and call
+    again: `addressInUse` must now be your `public` entry. A chain with fewer `proxy` entries than the number set is treated as
+    an unexpected shape and uses the socket peer (shared), so a wrong number shows up as a shared address, never a forged one.
+  * Never set a number higher than the count seen for ordinary requests.
+* If `clientIp` is still a private address, or the entry in use is not yours, **stop** and report the shape.
 * If your address is not the right-most entry at all, **stop**: do not set the number, and report the observed header.
 
 ## 3. Through the website: does the proof arrive?
@@ -90,6 +103,7 @@ attempts (separate budgets prove the per-visitor address is used, not the proxy'
 | Observation | Setting |
 |---|---|
 | Step 2: your address is the right-most entry, one proxy | `TRUSTED_PROXY_HOPS=1` (already the default) |
+| Step 2: exactly one Cloudflare (`proxy`) entry between the internal entry and yours | `TRUSTED_CLOUDFLARE_HOPS=1` (default 0) |
 | Step 3 verified, step 4 passes | `REQUIRE_EDGE_PROOF=true` |
 | Step 3 absent after the secrets match | keep `REQUIRE_EDGE_PROOF=false`; ask for the route-handler proxy design |
 | Step 4: visitor-supplied header accepted | do **not** enforce; per-IP limits are not trustworthy through that path; report |

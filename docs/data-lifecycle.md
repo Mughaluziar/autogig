@@ -39,7 +39,10 @@ sets it (`FINANCIAL_RETENTION_YEARS`, default 7).
   into shared records (a signed contract) keep the name they had; a later deletion replaces whichever name the record holds.
 * **Terms:** `terms_accepted` on the account and the append-only `terms_acceptances` rows are kept as proof; the API refuses everything
   but account, export and deletion calls until the current versions are accepted.
-* **Replay protection** (`edge_nonces`) and **rate limits** (`rate_limits`) hold no personal data and expire in minutes.
+* **Replay protection** (`edge_nonces`) holds no personal data and expires in minutes. **Rate limits** (`rate_limits`) are keyed by the
+  caller's full network address (the counter id is `g:<address>:<minute>` or `a:<key>`), which is personal data: they are not linked to an
+  account, so they are not exported or deleted per account, and MongoDB removes each one about two minutes after its window
+  (its `expire_at`; the expiry job runs about once a minute). They are never shown in the app, the sessions list or the diagnostics.
 
 ## Collection by collection
 Generated from `DATA_MAP`; `tests/test_data_map_complete.py` fails if a collection the app writes is missing from it.
@@ -186,7 +189,7 @@ until the client has chosen storage, scanning, encryption, retention, and incide
 | `credit_audit` | yes | **Kept** | Append-only audit trail of credit actions: ids and amounts only, no personal text. |
 | `terms_acceptances` | yes | Kept as is | Proof of which Terms/Privacy version was accepted and when (no personal content). |
 | `data_requests` | yes | Kept as is | Audit trail of export/deletion requests (counts, no content). |
-| `rate_limits` | no | Not personal data | Request counters keyed by network address, not by user; each expires about two minutes after its window. Not linkable to an account. |
+| `rate_limits` | no | Not linked to an account; removed by expiry | Request counters keyed by the caller's **full network address** (personal data), not by user, so they can't be exported or deleted per account. Each document has an `expire_at` about two minutes after its one-minute window (MongoDB removes it within about a minute after that). Never shown in the app or any diagnostic. |
 | `edge_nonces` | no | Not personal data | Single-use request identifiers of the website proxy (replay protection); expire in about two minutes. No personal data. |
 | `revoked_sessions` | no | Not personal data | Revoked session ids; expire on their own. |
 | `stripe_events` | no | Not personal data | Stripe webhook event log: Stripe event and object ids, event type, what the webhook did with it and when. No names, emails, amounts or user ids; expires after 90 days. |
