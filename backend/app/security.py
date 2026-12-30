@@ -42,15 +42,16 @@ def client_ip(request: Request) -> str:
     Each proxy in front of us appends the address it saw to X-Forwarded-For, so only the entries from the right are
     trustworthy and everything left of them is whatever the caller chose to send. That is why uvicorn's own rewrite
     (--forwarded-allow-ips='*' trusts the LEFTMOST entry) must not be used for this. Our own infrastructure (Render's
-    internal load balancer, Cloudflare) is skipped, and TRUSTED_PROXY_HOPS counts the public proxies after that. With 0
-    hops, or no usable entry, the socket peer is used.
+    internal load balancer) is skipped, Cloudflare's only as far as TRUSTED_CLOUDFLARE_HOPS says (default 0), and
+    TRUSTED_PROXY_HOPS counts the entries after that. With 0 hops, or a chain of an unexpected shape, the socket peer
+    is used.
     """
     edge_ip = getattr(request.state, "edge_ip", None)
     if edge_ip:
         return edge_ip           # the website's proxy signed this address (edge.py): no hop counting needed
     peer = request.client.host if request.client else "unknown"
     chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
-    return clientip.pick(chain, get_settings().trusted_proxy_hops, peer)[:64]
+    return clientip.pick(chain, get_settings().trusted_proxy_hops, peer, get_settings().trusted_cloudflare_hops)[:64]
 
 
 _client_ip = client_ip   # old name

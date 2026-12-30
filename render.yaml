@@ -40,10 +40,12 @@ services:
       # false, direct requests to this API address are still accepted (their limits use the address Render appends).
       - key: REQUIRE_EDGE_PROOF
         value: "false"
-      # PUBLIC proxies that append to X-Forwarded-For for a request that does NOT carry a valid edge proof (a direct
-      # request). Render's internal load balancer (10.x) and Cloudflare's edge are recognised and skipped without being
-      # counted (app/clientip.py), so 1 = the first public entry from the right is the caller. Confirm with
-      # GET /api/diag/forwarding (set DIAG_FORWARDING=true, as the platform owner; shows shapes, never addresses).
+      # Proxies that append to X-Forwarded-For for a request that does NOT carry a valid edge proof (a direct request).
+      # Render's internal load balancer (10.x) is skipped without being counted; Cloudflare's edge entries are skipped
+      # only as many as TRUSTED_CLOUDFLARE_HOPS (default 0, not set here; app/clientip.py), because a caller's own
+      # Cloudflare Worker could otherwise get a forged entry trusted. 1 = the first remaining entry from the right is the
+      # caller. Confirm with GET /api/diag/forwarding (set DIAG_FORWARDING=true, as the platform owner; shows shapes,
+      # never addresses) before setting TRUSTED_CLOUDFLARE_HOPS.
       - key: TRUSTED_PROXY_HOPS
         value: "1"
       # Per-IP request counters are shared through MongoDB, so more than one API instance is safe.

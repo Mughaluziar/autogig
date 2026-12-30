@@ -194,11 +194,12 @@ async def diag_forwarding(request: Request):
     position = None                                    # which entry from the right the address in use is
     if not edge:
         for i, entry in enumerate(reversed(entries), start=1):
-            if clientip.parse(entry) == chosen and clientip.kind(entry) == "public":
+            if clientip.parse(entry) == chosen and clientip.kind(entry) in ("public", "proxy"):
                 position = i
                 break
     return {
         "trustedProxyHops": hops,
+        "trustedCloudflareHops": app_settings().trusted_cloudflare_hops,
         "edgeProof": getattr(request.state, "edge_reason", "n/a"),
         "usedSignedEdgeAddress": edge,
         "forwardedEntries": len(raw),
