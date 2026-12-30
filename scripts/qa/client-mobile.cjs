@@ -64,6 +64,7 @@ const testListing={id:"sample",title:"React frontend developer",source:"We Work 
  await page.getByRole("button",{name:"Shopify",exact:true}).click();
  await page.getByRole("button",{name:/Shopify.*(Gig|Job)/i}).first().click();
  await page.getByRole("textbox",{name:/example proposal/i}).fill("Sample proposal");
+ page.once("dialog", dialog => dialog.accept());
  await page.getByText("Back to matches").click();
  await snap("landing");
  await page.getByRole("link",{name:"See how it works",exact:true}).first().click();

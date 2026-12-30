@@ -35,7 +35,7 @@ const views = [
     "See the skills a project calls for, where you match and what to ask the client. Save the best opportunities for later.",
     "Explore freelance opportunities",
     "React dashboard",
-    "$2,500 fixed · $45/hr alternative",
+    "$2,500 fixed · 3-week delivery",
     "React",
     "TypeScript",
     "GraphQL",
@@ -83,7 +83,7 @@ export default function Workspace({
   const marked = saved.includes(selected);
   return (
     <section className="ag-section ag-alt ag-reveal" id="features">
-      <div className="ag-bound ag-show">
+      <div className="ag-bound ag-show" id="radar">
         <div className="ag-show-text">
           <p className="ag-kicker">Your workspace</p>
           <h2>One place for every opportunity.</h2>

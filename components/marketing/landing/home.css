@@ -83,7 +83,7 @@
 .ag-home h4 {
   font-size: 18px;
 }
-.ag-home section[id] {
+.ag-home :is(section[id], #radar, #workforce, #demo) {
   scroll-margin-top: 74px;
 }
 .ag-bound {
@@ -261,8 +261,8 @@
 }
 .ag-home h1 {
   font-weight: 720;
-  font-size: clamp(48px, 5.35vw, 76px);
-  letter-spacing: -0.065em;
+  font-size: clamp(48px, 5.23vw, 74px);
+  letter-spacing: -0.052em;
   line-height: 1.07;
   margin: 24px 0 22px;
   text-wrap: initial;
@@ -311,6 +311,8 @@
   container-type: inline-size;
 }
 .ag-orbit {
+  /* Contain the rotating sweep’s square bounds in mobile WebKit. */
+  overflow: hidden;
   position: absolute;
   width: 91%;
   aspect-ratio: 1;
@@ -593,6 +595,7 @@ body:has(.ag-home) .assistant-anchor > [role="dialog"] {
   border-color: transparent;
 }
 .ag-stage {
+  overflow-wrap: anywhere;
   padding: 32px 5%;
 }
 .ag-stage h3 {
@@ -653,6 +656,8 @@ body:has(.ag-home) .assistant-anchor > [role="dialog"] {
   color: var(--ag-muted);
 }
 .ag-stage input {
+  min-width: 0;
+  width: 0;
   flex: 1;
   background: none;
   min-height: 44px;
@@ -1061,6 +1066,26 @@ body:has(.ag-home) .assistant-anchor > [role="dialog"] {
 .ag-faq details p {
   padding: 4px 8px 14px 0;
   line-height: 1.65;
+}
+.ag-cards {
+  --ag-muted: #c1bfd6;
+  color-scheme: dark;
+}
+.ag-cards #cards button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+.ag-cards #cards input {
+  min-width: 0;
+}
+.ag-cards #cards .container {
+  width: min(1200px, 90%);
+  padding-inline: 0;
+}
+.ag-cards #cards .font-mono {
+  font-size: clamp(10px, 3.4vw, 15px);
+  letter-spacing: 0.14em;
 }
 .ag-final {
   padding-block: 82px;
@@ -1503,13 +1528,19 @@ body:has(.ag-home) .assistant-anchor > [role="dialog"] {
   }
 }
 @media (max-width: 355px) {
+  .ag-scope {
+    aspect-ratio: 0.96;
+  }
+  .ag-scope .ag-draft-tag {
+    width: 44px;
+    font-size: 0;
+    gap: 0;
+    bottom: 5%;
+  }
   .ag-intro .ag-btn {
     width: 100%;
   }
-  .ag-scope .ag-draft-tag {
-    font-size: 11px;
-    bottom: 5%;
-  }
+
   .ag-scope .ag-float {
     padding: 8px;
     gap: 4px 6px;

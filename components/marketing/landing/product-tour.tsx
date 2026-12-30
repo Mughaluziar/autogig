@@ -92,7 +92,7 @@ function Scope({ onPick }: { onPick: (skill: string, index: number) => void }) {
           <ArrowUpRight className="ag-open" size={16} />
         </button>
       ))}
-      <button className="ag-draft-tag" onClick={() => onPick("React", 1)}>
+      <button className="ag-draft-tag" aria-label="Draft ready" onClick={() => onPick("React", 1)}>
         <WandSparkles size={16} /> Draft ready <ArrowRight size={14} />
       </button>
       <figcaption>

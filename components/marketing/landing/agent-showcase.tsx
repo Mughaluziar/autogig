@@ -45,8 +45,8 @@ export default function AgentShowcase() {
   const [name, Icon, title, desc, example] = people[active];
   return (
     <section className="ag-bound ag-section ag-show ag-agents ag-reveal" id="agents">
-      <div className="ag-show-text">
-        <p className="ag-kicker">Agent Fleet</p>
+      <div className="ag-show-text" id="workforce">
+        <p className="ag-kicker">AI-powered workforce</p>
         <h2>Meet your AI assistants.</h2>
         <p>Pick an agent to see its role. You set the schedule and decide what reaches a client.</p>
         <div key={name} className="ag-agent-copy" aria-live="polite">

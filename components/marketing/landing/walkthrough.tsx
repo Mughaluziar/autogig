@@ -99,28 +99,20 @@ const examples: Record<string, string[]> = {
 const stages = ["Skills", "Scan", "Matches", "Proposal"];
 const prices = ["Remote · Full-time", "$2,500 fixed", "$45 / hour"];
 type Preset = { skill: string; index: number };
-function proposal(title: string, action: string, tone: string, version: number) {
+function proposal(title: string, action: string, tone: string, version: number, isJob: boolean) {
+  const subject = isJob ? "the " + title + " role" : "“" + title + "”";
   const intro =
     tone === "Friendly"
-      ? "Hi there! I’d love to hear more about"
+      ? "Hi there! I’d love to hear more about " + subject + "."
       : tone === "Concise"
-        ? "My approach to"
-        : "Thank you for sharing the brief for";
+        ? "My approach to " + subject + " would be simple."
+        : "Thank you for sharing the details of " + subject + ".";
   const question =
     version % 2
       ? "Which constraint should guide the first version?"
       : "What would make the first version a success for you?";
-  return (
-    intro +
-    " your " +
-    title.toLowerCase() +
-    " project.\n\nI would " +
-    action +
-    ". " +
-    (tone === "Concise" ? "" : "After your review, I would refine the result and document the handoff. ") +
-    "\n\n" +
-    question
-  );
+  const followUp = tone === "Concise" ? "" : " After your review, I’d refine the result and document the handoff.";
+  return intro + "\n\nFirst, I’d " + action + "." + followUp + "\n\n" + question;
 }
 export function Demo({ initial }: { initial: Preset | null }) {
   const [skill, setSkill] = useState(initial?.skill ?? "React");
@@ -154,7 +146,7 @@ export function Demo({ initial }: { initial: Preset | null }) {
   );
   useEffect(() => {
     if (step !== 3 || edited) return;
-    const text = proposal(title, action, tone, version);
+    const text = proposal(title, action, tone, version, index === 0);
     const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let cursor = instant ? text.length : 10;
     setDraft(text.slice(0, cursor));
@@ -165,7 +157,7 @@ export function Demo({ initial }: { initial: Preset | null }) {
       if (cursor >= text.length) clearInterval(id);
     }, 20);
     return () => clearInterval(id);
-  }, [step, title, action, tone, version, edited]);
+  }, [step, title, action, tone, version, edited, index]);
   function scan(next: string) {
     if (!next.trim()) return;
     setSkill(next.trim());
@@ -201,7 +193,7 @@ export function Demo({ initial }: { initial: Preset | null }) {
         <h2>From a skill to a proposal.</h2>
         <p>Try a sample search before you sign up. Nothing is sent.</p>
       </div>
-      <div className="ag-demo-box">
+      <div className="ag-demo-box" id="demo">
         <ol className="ag-progress">
           {stages.map((s, i) => (
             <li aria-current={step === i ? "step" : undefined} key={s} data-done={step > i}>
@@ -233,7 +225,7 @@ export function Demo({ initial }: { initial: Preset | null }) {
                   value={typed}
                   maxLength={32}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder="Or enter your own skill"
+                  placeholder="Enter a skill"
                 />
                 <button className="ag-btn ag-primary" disabled={!!typed && !typed.trim()}>
                   Scan <ArrowRight size={15} />

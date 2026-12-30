@@ -1,19 +1,18 @@
-# Landing page
+# AutoGig landing page
 
-_Rebuilt 2026-12-21 for the client presentation. Page: `app/(marketing)/page.tsx`. Components: `components/marketing/landing/` (`new-home.tsx`, `scan-demo.tsx`). Plans and prices: `lib/landing.ts` (`LANDING_PLANS`, from the same source as /pricing)._
+The root route in `app/(marketing)/page.tsx` renders `NewHome`. It owns its navigation, theme switch, footer and help button. Other marketing pages keep the shared dark layout. Homepage styles live in `components/marketing/landing/home.css`.
 
-## What it shows
-Hero ("Stop hunting for work. Let the work find you.") with an email field that goes to signup, an interactive scan demo, Job Radar and Gig Radar previews, proposal drafting, the five agents, how it works, freelancer and agency benefits, the three plans, FAQ, final call to action and footer.
+## Visitor flow
 
-## Honesty rules
-- The scan demo is labelled "Simulated demo". It uses made-up listings; nothing is searched or sent.
-- Radar previews are labelled "Example listings".
-- No claims about number of platforms, continuous scanning, insurance, payment protection or live integrations.
-- Plans show the real prices; checkout is described as not open yet. Features listed are only those that exist (bids, profiles, Gig Builder).
-- Agents draft; nothing reaches a client without the member's approval.
+- The hero opens signup or the interactive tour. Selecting a radar listing opens its sample proposal.
+- The demo in `walkthrough.tsx` uses local examples. Visitors can choose or enter a skill, explore three matches, edit a draft, change its tone and copy it. Replacing an edited draft requires confirmation. The demo makes no search or submission requests.
+- The workspace shows Job Radar, Gig Radar, proposals, contracts and earnings. The agent diagram explains each of the five roles. The member reviews the pitch before submission.
+- The pricing section reads `LANDING_PLANS`, `PACK_PRICE` and `SUBSCRIPTIONS_LIVE`. When checkout is disabled, paid plan links open the pricing page.
+- The card waitlist and credit questionnaire remain separate from the demo. Cards are planned and the financial examples are simulated. The final email field hands the address to signup using session storage.
+- Existing links to `#radar`, `#workforce`, `#demo`, `#cards`, `#pricing` and `#faq` remain usable.
 
-## Theme
-Dark violet with cyan and emerald accents, shared by the public pages, sign-in pages and the dashboards (`app/globals.css` tokens, `components/ui/button.tsx` gradient variant). Public and sign-in pages are always dark.
+## Local browser checks
 
-## Checks
-Browser suite covers the landing page (headline, CTA, no unsupported claims, no horizontal overflow). Screenshots were reviewed at 360, 390, 768, 1024, 1440 and 1920 px.
+Build the site with `npm run build` and start it with `npm run start -- -H 127.0.0.1 -p 3187`. Run `node scripts/qa/landing.cjs` with Playwright, Chrome and the Playwright WebKit browser available. Optionally set `QA_OUT` to a screenshot directory.
+
+The checks cover 320 to 1920 CSS pixels, mobile navigation, themes, offline draft editing, preview tabs, assistant access, the quiz entry and internal links. They leave the waitlist, billing and signup forms unsubmitted.
